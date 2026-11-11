@@ -112,9 +112,9 @@ export function ftcScene(ox: number, oy: number): Scene {
   const ANGLE = (35 * Math.PI) / 180;
   const FACING = { pp: SOUTH - ANGLE, cs: SOUTH + ANGLE, itd: SOUTH + (135 * Math.PI) / 180 };
   const STOP = {
-    itd: at(34, -20), // front left
-    cs: at(82, -20), // front right
-    pp: at(58, -44), // behind them, in the middle
+    itd: at(12, -52), // front left
+    cs: at(60, -52), // front right
+    pp: at(36, -76), // behind them, in the middle
   };
 
   // ---- Power Play (left wedge): junction poles on the tile corners, cone stacks to feed them, and the robot that works them
@@ -165,10 +165,9 @@ export function ftcScene(ox: number, oy: number): Scene {
         f(-70, -4),
         at(-2, 28),
         at(-3, 12),
-        at(12, 0),
-        at(36, -1),
-        at(58, -14),
-        at(62, -32),
+        at(14, -2),
+        at(36, -14),
+        at(36, -40),
         STOP.pp,
       ],
       heading: FACING.pp,
@@ -217,8 +216,9 @@ export function ftcScene(ox: number, oy: number): Scene {
         f(50, -48),
         f(50, -WALL),
         f(52, -72),
-        at(112, -4),
-        at(96, -17),
+        at(112, -8),
+        at(96, -30),
+        at(78, -44),
         STOP.cs,
       ],
       heading: FACING.cs,
@@ -281,8 +281,8 @@ export function ftcScene(ox: number, oy: number): Scene {
         f(-80, 28),
         at(-18, 70),
         at(-18, 0),
-        at(-18, -22),
-        at(14, -20),
+        at(-18, -40),
+        at(-2, -50),
         STOP.itd,
       ],
       heading: FACING.itd,
