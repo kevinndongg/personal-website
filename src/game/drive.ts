@@ -136,13 +136,41 @@ export function attachLap(model: Group, path: { x: number; y: number }[], visit?
       rebound = false;
       if (visit && wanted && tr.phase === "back" && Math.hypot(poseNow().x - home.x, poseNow().z - home.z) > 70) {
         const here = poseNow();
-        const stop = visit.toStop[visit.toStop.length - 1];
-        const swing = uTurn(here, stop, TURN_R);
-        const end = swing[swing.length - 1];
-        tr.legs = [
-          ...(swing.length > 2 ? [makeLeg(swing, { speed: CAR_SPEED, brake: false })] : []),
-          legThrough(end, [stop], { speed: CAR_SPEED, brake: true }),
-        ];
+        // It parks exactly as it does when the card is simply opened: in the same place, facing the same way. Far enough away it comes in by the
+        // same last stretch as on the way out. Close to its place (it has only just pulled away) it goes straight there, and its heading eases round
+        // to the parked one over the last bit, as a car swinging into a space does: a loop out and back to line up would be a long way round.
+        const ts = visit.toStop;
+        const stop = ts[ts.length - 1];
+        const full = ts.slice(-3);
+        const parkedHeading = Math.atan2(stop.y - ts[ts.length - 2].y, stop.x - ts[ts.length - 2].x);
+        let swing = uTurn(here, full[0], TURN_R);
+        let end = swing[swing.length - 1];
+        const lined = Math.hypot(full[0].x - end.x, full[0].y - end.z) >= 50 && pointsAhead(end, full).length === full.length;
+        if (!lined) {
+          swing = uTurn(here, stop, TURN_R);
+          end = swing[swing.length - 1];
+        }
+        if (lined) {
+          tr.legs = [
+            ...(swing.length > 2 ? [makeLeg(swing, { speed: CAR_SPEED, brake: false })] : []),
+            legThrough(end, full, { speed: CAR_SPEED, brake: true }),
+          ];
+        } else {
+          // (one leg, the turn and the straight run in, so that it brakes for its place from the start of it: it has only just pulled away at speed)
+          const run = legThrough(end, [stop], { speed: CAR_SPEED, brake: true });
+          const poses = [...swing, ...run.poses.slice(1)];
+          const there = poses[poses.length - 1];
+          if (Math.hypot(there.x - stop.x, there.z - stop.y) > 0.3) poses.push({ x: stop.x, z: stop.y, h: parkedHeading });
+          const leg = makeLeg(poses, { speed: CAR_SPEED, brake: true });
+          const EASE = Math.min(30, leg.len * 0.5); // px
+          let along = 0;
+          poses.forEach((p, i) => {
+            if (i > 0) along += Math.hypot(p.x - poses[i - 1].x, p.z - poses[i - 1].z);
+            const left = leg.len - along;
+            if (left < EASE) p.h += wrap(parkedHeading - p.h) * smooth(1 - left / EASE);
+          });
+          tr.legs = [leg];
+        }
         tr.i = 0;
         tr.s = 0;
         tr.phase = "out";
