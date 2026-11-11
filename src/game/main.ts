@@ -85,7 +85,9 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     // while the name's card is up the car and the robots stand beside it: pressing one opens its project. For the robots that is anywhere on the
     // ground under the three of them (the ellipse of light), so the middle, between them, works as well
     if (openZone?.kind === "about") {
-      const zoneId = hit?.propId && VISITOR_GROUP[hit.propId] && hit.zoneId ? hit.zoneId : hit ? renderer.overRobots(hit.x, hit.y) : null;
+      // (a vehicle that is still driving there cannot be pressed: the car once it has parked, the robots once all three have)
+      const pressed = hit?.propId && VISITOR_GROUP[hit.propId] && renderer.visitorReady(VISITOR_GROUP[hit.propId]);
+      const zoneId = pressed && hit?.zoneId ? hit.zoneId : hit ? renderer.overRobots(hit.x, hit.y) : null;
       const zone = zoneId ? zoneById(zoneId) : undefined;
       if (zone) {
         open(zone);
@@ -100,6 +102,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     // (a vehicle beside the name is a link to its project, and so is the ground under the three robots; with another card open only the car can be
     // pressed, to send it round its lap)
     let group = propId ? (openZone?.kind === "about" ? VISITOR_GROUP[propId] : propId === "formula" ? "car" : undefined) : undefined;
+    if (openZone?.kind === "about" && group && !renderer.visitorReady(group)) group = undefined; // (still driving there: nothing to hover)
     if (!group && openZone?.kind === "about" && over && renderer.overRobots(over.x, over.y)) group = "robots";
     backdrop.style.cursor = group ? "pointer" : "";
     renderer.hoverVisitor(group ?? null);

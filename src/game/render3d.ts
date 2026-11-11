@@ -1054,6 +1054,19 @@ export class Renderer3D {
     return ((x - rg.cx) / rg.rx) ** 2 + ((z - rg.cz) / rg.rz) ** 2 <= 1 ? rg.zoneId : null;
   }
 
+  /** Whether every vehicle of a group ("car", "robots") that drives to the name is standing at its place there: until then it cannot be hovered or pressed. */
+  visitorReady(group: string): boolean {
+    let n = 0;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) {
+        if (m.userData.visitGroup !== group) continue;
+        n++;
+        if (typeof m.userData.visitParked !== "function" || !m.userData.visitParked()) return false;
+      }
+    }
+    return n > 0;
+  }
+
   private robotsParked(): boolean {
     let n = 0;
     for (const list of this.zoneModels.values()) {
