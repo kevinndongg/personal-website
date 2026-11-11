@@ -267,6 +267,9 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     // the gallery is a roll with a start and an end: opening it begins at the start (a turn of the window, which opens it
     // again, does not)
     if (zone.kind === "gallery" && !(panel.isOpen && openZone === zone)) filmRig(zone).reset();
+    // a project opened from the name's card (by pressing the car or a robot) takes the card's place in the history, not a new entry on top of it:
+    // closing the project, or going back, then lands on the map, rather than on the card that was only a doorway to it
+    const fromAbout = panel.isOpen && openZone?.kind === "about" && zone.kind !== "about";
     openZone = zone;
     openSide = side;
     renderer.focus(zone.id, side, panel.coverage(side, zone));
@@ -279,8 +282,13 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     hint?.classList.add("gone");
     renderer.setInvite(false);
     if (!fromUrl && location.hash.slice(1) !== zone.id) {
-      ownEntry = true;
-      void navigate(`#${zone.id}`);
+      if (fromAbout) {
+        // (whether the card's entry was ours, to be popped when this closes, or the page was opened on it, which closing just drops the hash of, is unchanged)
+        void navigate(`#${zone.id}`, { history: "replace" });
+      } else {
+        ownEntry = true;
+        void navigate(`#${zone.id}`);
+      }
     }
   }
 
