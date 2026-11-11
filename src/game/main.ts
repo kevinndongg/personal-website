@@ -83,7 +83,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   panel.onBackdropPress = (e) => {
     const hit = renderer.pick(e.clientX, e.clientY);
     // while the name's card is up the car and the robots stand beside it: pressing one opens its project
-    if (openZone?.kind === "about" && hit?.propId && VISITOR_SPRITES.has(hit.propId) && hit.zoneId) {
+    if (openZone?.kind === "about" && hit?.propId && VISITOR_GROUP[hit.propId] && hit.zoneId) {
       const zone = zoneById(hit.zoneId);
       if (zone) {
         open(zone);
@@ -94,11 +94,10 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   };
   const backdropMove = oncePerFrame((e: PointerEvent) => {
     const propId = renderer.pick(e.clientX, e.clientY)?.propId;
-    const onCar = propId === "formula";
-    // (a vehicle beside the name is a link to its project)
-    const onVisitor = openZone?.kind === "about" && !!propId && VISITOR_SPRITES.has(propId);
-    backdrop.style.cursor = onCar || onVisitor ? "pointer" : "";
-    renderer.hoverCar(onCar && !onVisitor);
+    // (a vehicle beside the name is a link to its project; with another card open only the car can be pressed, to send it round its lap)
+    const group = propId ? (openZone?.kind === "about" ? VISITOR_GROUP[propId] : propId === "formula" ? "car" : undefined) : undefined;
+    backdrop.style.cursor = group ? "pointer" : "";
+    renderer.hoverVisitor(group ?? null);
   }, signal);
   backdrop.addEventListener(
     "pointermove",
@@ -129,39 +128,14 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     return el;
   });
 
-  // The tags under the car and the robots once they are parked beside the name: each one is a button that opens the project the vehicle belongs to
-  // (the vehicles themselves can be pressed too: see `onBackdropPress`).
-  const visitorsEl = root.querySelector<HTMLElement>("[data-visitors]")!;
-  const VISITOR_SPRITES = new Set(["formula", "ftc-robot-pp", "ftc-robot-cs", "ftc-robot-itd"]);
-  const tags = new Map<string, HTMLButtonElement>();
-  function updateVisitors() {
-    const showing = panel.isOpen && openZone?.kind === "about";
-    if (!showing && !tags.size) return;
-    for (const v of renderer.visitors()) {
-      let tag = tags.get(v.key);
-      if (!tag) {
-        tag = document.createElement("button");
-        tag.type = "button";
-        tag.className = "visitor-tag";
-        tag.textContent = v.label;
-        const zoneId = v.zoneId;
-        tag.addEventListener("click", () => {
-          const zone = zoneById(zoneId);
-          if (zone) open(zone);
-        });
-        visitorsEl.append(tag);
-        tags.set(v.key, tag);
-      }
-      const on = showing && v.parked;
-      // (placed only while it is showing or fading out: placing asks the page for the canvas's size)
-      if (on || tag.classList.contains("visible")) {
-        const p = renderer.project(v.x, 0, v.z + 11);
-        tag.style.transform = `translate(calc(${p.x}px - 50%), ${p.y}px)`;
-      }
-      tag.classList.toggle("visible", on);
-      tag.tabIndex = on ? 0 : -1;
-    }
-  }
+  // The vehicles that stand beside the name while its card is up: the car on its own, and the three FTC robots as one group (hovering one lights
+  // up all three, and pressing any of them opens the FTC project). Pressing opens the project the vehicle belongs to: see `onBackdropPress`.
+  const VISITOR_GROUP: Record<string, string> = {
+    formula: "car",
+    "ftc-robot-pp": "robots",
+    "ftc-robot-cs": "robots",
+    "ftc-robot-itd": "robots",
+  };
 
   const galleryZone = world.zones.find((z) => z.kind === "gallery");
   let swipe: { id: number; x: number; y: number } | null = null; // a touch that began while zoomed into a photo
@@ -906,7 +880,6 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
       hint.style.setProperty("--pulse", renderer.invitePulse.toFixed(3));
     }
     updateLabels();
-    updateVisitors();
     updateFilmHints();
     if (import.meta.env.DEV) {
       gaps.push(gap);
@@ -982,8 +955,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
             renderer.draw(time);
           }
           updateLabels();
-          updateVisitors();
-        },
+              },
       },
     });
 
@@ -1039,7 +1011,6 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     abort.abort();
     renderer.dispose();
     labels.forEach((el) => el.remove());
-    tags.forEach((el) => el.remove());
     root.classList.remove("ready");
   };
 }
