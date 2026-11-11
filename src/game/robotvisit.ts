@@ -189,7 +189,6 @@ export function attachRobotVisit(model: Group, visit: RobotVisit) {
   let v = 0;
   let a = 0; // acceleration along the path (px/s^2)
   let stopAt = Infinity; // brake to a stop here (the card was closed on the way out, or opened again on the way home)
-  let glow = 0; // the hover glow (see glow.ts): up while it is parked beside the name and the pointer is over it, or over another robot
   let turnBack = false; // opened again on the way home: it is braking to a stop, to go back out from there
 
   model.userData.sendOut = () => {
@@ -201,6 +200,8 @@ export function attachRobotVisit(model: Group, visit: RobotVisit) {
   model.userData.visitPhase = () => phase;
   /** Parked at its spot (the trip's end): what the tag under it waits for. */
   model.userData.visitParked = () => phase === "away" && !!leg && s >= leg.len - 1;
+  /** Parked beside the name and so something to hover and press: it rises when the pointer is over it (see `draw` in render3d.ts). */
+  model.userData.inviting = () => phase === "away" && !!leg && s >= leg.len - 1;
 
   const poseNow = (): Pose => ({ x: model.position.x, z: model.position.z, h: -model.rotation.y });
   const place = (p: Pose) => {
@@ -316,9 +317,6 @@ export function attachRobotVisit(model: Group, visit: RobotVisit) {
     const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     if (cycleT < 0) cycleT = t;
-    const parked = phase === "away" && !!leg && s >= leg.len - 1;
-    glow += (((model.userData.hovered === true && parked) ? 1 : 0) - glow) * (1 - Math.exp(-dt * 10));
-    (model.userData.setGlow as ((amount: number, t: number) => void) | undefined)?.(glow < 0.002 ? 0 : glow, t);
     if (wanted) {
       if (wantedSince < 0) wantedSince = t;
     } else wantedSince = -1;

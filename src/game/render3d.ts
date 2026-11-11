@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   AmbientLight,
   BoxGeometry,
   CanvasTexture,
@@ -41,7 +42,7 @@ import { attachPowerPlay } from "./ppcycle";
 import { attachCenterStage } from "./cscycle";
 import { attachCycle } from "./robotcycle";
 import { attachRobotVisit } from "./robotvisit";
-import { addHoverGlow } from "./glow";
+import { addHitBox } from "./glow";
 import { GROUND_MARGIN, buildGroundLayer } from "./ground";
 import { createModel, tireModel, woodTexture } from "./models";
 import type { AnimCtx } from "./models";
@@ -353,6 +354,8 @@ export class Renderer3D {
   private zoneGlow = new Map<string, Mesh>();
   /** The pulsing halo round the racing area that says "start here" (`on` until the viewer opens something). */
   private invite: { mesh: Mesh; on: boolean; amount: number } | null = null;
+  /** The light on the ground in the middle of the three FTC robots when they stand beside the name and the pointer is over them (it eases in and out). */
+  private robotsGlow: { mesh: Mesh; amount: number } | null = null;
   /** Per-model animation callbacks (see `userData.animate` in models.ts) grouped by zone. */
   private animators: { fn: (c: AnimCtx) => void; zoneId: string; pauseOnHover: boolean }[] = [];
   /** Props that grow and move while their project is zoomed into (`Prop.focus`), with the placement they start from. */
@@ -603,7 +606,7 @@ export class Renderer3D {
         if (p.robotVisit) attachRobotVisit(model, p.robotVisit); // (after its cycle: it wraps that)
         if (VISITOR_GROUP[p.sprite]) model.userData.visitGroup = VISITOR_GROUP[p.sprite];
         // (the robots light up when hovered, parked beside the name: the car has its glow built into its model)
-        if (VISITOR_GROUP[p.sprite] === "robots") addHoverGlow(model, { w: 30, d: 30 }, { w: 16, h: 18, d: 16 });
+        if (VISITOR_GROUP[p.sprite] === "robots") addHitBox(model, { w: 16, h: 18, d: 16 });
         model.traverse((o) => {
           if (typeof o.userData.animate === "function") {
             this.animators.push({ fn: o.userData.animate, zoneId: zone.id, pauseOnHover: !!zone.scene.animation?.pauseOnHover });
@@ -642,6 +645,38 @@ export class Renderer3D {
       glow.visible = false;
       map.add(glow);
       this.zoneGlow.set(zone.id, glow);
+    }
+
+    // the robots' glow: one soft warm pool of light on the ground under the middle of the three, where they park (see `visitor` in ftc.ts)
+    {
+      const stops: { x: number; y: number }[] = [];
+      for (const zone of world.zones) for (const p of zone.scene.props) if (p.robotVisit) stops.push(p.robotVisit.path[p.robotVisit.path.length - 1]);
+      if (stops.length) {
+        const cx = stops.reduce((s, p) => s + p.x, 0) / stops.length;
+        const cz = stops.reduce((s, p) => s + p.y, 0) / stops.length;
+        const spanX = Math.max(...stops.map((p) => p.x)) - Math.min(...stops.map((p) => p.x));
+        const spanZ = Math.max(...stops.map((p) => p.y)) - Math.min(...stops.map((p) => p.y));
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const x = c.getContext("2d")!;
+        const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, "rgba(255,217,166,1)");
+        g.addColorStop(0.55, "rgba(255,217,166,0.55)");
+        g.addColorStop(1, "rgba(255,217,166,0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, 128, 128);
+        const mesh = new Mesh(
+          new PlaneGeometry(spanX + 56, spanZ + 52),
+          new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(cx, 0.2, cz);
+        mesh.renderOrder = 1;
+        mesh.userData.noPick = true;
+        mesh.visible = false;
+        map.add(mesh);
+        this.robotsGlow = { mesh, amount: 0 };
+      }
     }
 
     // the invitation: a halo round the racing area, pulsing until something is opened (see `setInvite`)
@@ -1249,6 +1284,36 @@ export class Renderer3D {
 
     // animations
     const pixel = 0.7; // motion in the models is continuous now; this is just a small unit
+    // The vehicles beside the name rise when the pointer is over them (the robots together), and the robots' pool of light comes up on the ground
+    // once all three are standing there and hovered. (A vehicle that is on the move, or away from its spot, is neither.)
+    let robots = 0;
+    let robotsUp = 0;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) {
+        if (!m.userData.visitGroup) continue;
+        const up = m.userData.hovered === true && typeof m.userData.inviting === "function" && m.userData.inviting() ? 1 : 0;
+        const cur: number = m.userData.visitLift ?? 0;
+        const next = cur + (up - cur) * (1 - Math.exp(-dt * 10));
+        m.userData.visitLift = Math.abs(up - next) < 0.002 ? up : next;
+        // (the zone's own hover lift and this one add: the car's project may be hovered as well)
+        const cfg = this.world.zones.find((z) => z.id === m.userData.zoneId)?.scene.hover;
+        const zoneLift = (this.hoverAmount.get(m.userData.zoneId) ?? 0) * (cfg?.lift ?? LIFT / 2) * 2;
+        m.position.y = (m.userData.baseY ?? 0) + zoneLift + m.userData.visitLift * LIFT;
+        if (m.userData.visitGroup === "robots") {
+          robots++;
+          robotsUp += up;
+        }
+      }
+    }
+    const rg = this.robotsGlow;
+    if (rg) {
+      const goal = robots > 0 && robotsUp === robots ? 1 : 0;
+      rg.amount += (goal - rg.amount) * (1 - Math.exp(-dt * 8));
+      if (Math.abs(goal - rg.amount) < 0.002) rg.amount = goal;
+      rg.mesh.visible = rg.amount > 0.001;
+      (rg.mesh.material as MeshBasicMaterial).opacity = rg.amount * (0.55 + 0.12 * Math.sin(time * 4));
+    }
+
     for (const a of this.animators) {
       const hover = this.hoverAmount.get(a.zoneId) ?? 0;
       const focus = this.zoneFocus.get(a.zoneId) ?? 0;

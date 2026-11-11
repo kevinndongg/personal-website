@@ -107,6 +107,8 @@ export function attachLap(model: Group, path: { x: number; y: number }[], visit?
   };
   /** Parked beside the name (the trip's end): what the tag under it waits for. */
   model.userData.visitParked = () => !!trip && trip.dwell;
+  /** Parked in its bay or beside the name, so something to hover and press (it glows and rises when the pointer is over it). */
+  model.userData.inviting = () => (start < 0 && !requested && !trip) || (!!trip && trip.dwell);
 
   carWatch.driving = false;
 
@@ -253,7 +255,7 @@ export function attachLap(model: Group, path: { x: number; y: number }[], visit?
     const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     // (it glows when hovered, parked in its bay or beside the name: a click would send it out, or open its project)
-    const inviting = model.userData.hovered === true && ((start < 0 && !requested && !trip) || (!!trip && trip.dwell));
+    const inviting = model.userData.hovered === true && (model.userData.inviting as () => boolean)();
     glow += ((inviting ? 1 : 0) - glow) * (1 - Math.exp(-dt * 10));
     (model.userData.setGlow as ((amount: number, t: number) => void) | undefined)?.(glow < 0.002 ? 0 : glow, t);
     if (next < 0) next = t + between(FIRST);
