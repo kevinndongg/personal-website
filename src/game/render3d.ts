@@ -355,7 +355,7 @@ export class Renderer3D {
   /** The pulsing halo round the racing area that says "start here" (`on` until the viewer opens something). */
   private invite: { mesh: Mesh; on: boolean; amount: number } | null = null;
   /** The light on the ground in the middle of the three FTC robots when they stand beside the name and the pointer is over them (it eases in and out). */
-  private robotsGlow: { mesh: Mesh; amount: number } | null = null;
+  private robotsGlow: { mesh: Mesh; amount: number; cx: number; cz: number; rx: number; rz: number; zoneId: string } | null = null;
   /** Per-model animation callbacks (see `userData.animate` in models.ts) grouped by zone. */
   private animators: { fn: (c: AnimCtx) => void; zoneId: string; pauseOnHover: boolean }[] = [];
   /** Props that grow and move while their project is zoomed into (`Prop.focus`), with the placement they start from. */
@@ -675,7 +675,9 @@ export class Renderer3D {
         mesh.userData.noPick = true;
         mesh.visible = false;
         map.add(mesh);
-        this.robotsGlow = { mesh, amount: 0 };
+        const zoneId = world.zones.find((z) => z.scene.props.some((p) => p.robotVisit))!.id;
+        // (the ellipse the pool of light fills, a little inside its soft edge: that is where the robots can be hovered and pressed, however empty it is between them)
+        this.robotsGlow = { mesh, amount: 0, cx, cz, rx: ((spanX + 56) / 2) * 0.85, rz: ((spanZ + 52) / 2) * 0.85, zoneId };
       }
     }
 
@@ -1043,6 +1045,25 @@ export class Renderer3D {
   /** Tells the zone's car whether the pointer is over it (it glows while it is parked and could be sent out). */
   hoverCar(on: boolean) {
     this.hoverVisitor(on ? "car" : null);
+  }
+
+  /** The FTC project's id, when the point of the map (px) is within the ellipse under the three robots and they are all standing there (else null). */
+  overRobots(x: number, z: number): string | null {
+    const rg = this.robotsGlow;
+    if (!rg || !this.robotsParked()) return null;
+    return ((x - rg.cx) / rg.rx) ** 2 + ((z - rg.cz) / rg.rz) ** 2 <= 1 ? rg.zoneId : null;
+  }
+
+  private robotsParked(): boolean {
+    let n = 0;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) {
+        if (m.userData.visitGroup !== "robots") continue;
+        n++;
+        if (typeof m.userData.visitParked !== "function" || !m.userData.visitParked()) return false;
+      }
+    }
+    return n > 0;
   }
 
   /** Tells the vehicles that drive to the name which group the pointer is over ("car", "robots", or none): the whole group lights up. */

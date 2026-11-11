@@ -413,17 +413,6 @@ export function formulaModel(): Group {
   const g = new Group();
   g.add(car);
 
-  // The car's own copies of its toon materials (the cached ones are shared with other props), so that it alone can glow.
-  const own = new Map<Material, MeshToonMaterial>();
-  car.traverse((o) => {
-    const m = o as Mesh;
-    if (!m.isMesh || !(m.material instanceof MeshToonMaterial)) return;
-    let copy = own.get(m.material);
-    if (!copy) own.set(m.material, (copy = m.material.clone()));
-    m.material = copy;
-  });
-  const lit = [...own.values()];
-
   // a soft halo on the floor under the car
   const [halo, haloCtx] = canvasOf(128, 128);
   const fade = haloCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -439,7 +428,7 @@ export function formulaModel(): Group {
     blending: AdditiveBlending,
     depthWrite: false,
   });
-  const glow = new Mesh(new PlaneGeometry(60, 38), haloMat);
+  const glow = new Mesh(new PlaneGeometry(72, 46), haloMat);
   glow.rotation.x = -Math.PI / 2;
   glow.position.set(-0.5, 0.2, 0);
   glow.renderOrder = 1;
@@ -447,13 +436,9 @@ export function formulaModel(): Group {
   glow.visible = false;
   g.add(glow);
 
-  /** The hover glow, `amount` 0..1: the car lights up from within and its halo comes up (a gentle pulse, so it reads as live). */
+  /** The hover glow, `amount` 0..1: the pool of light on the floor under the car comes up (a gentle pulse, so it reads as live). The car itself does not light up. */
   g.userData.setGlow = (amount: number, t: number) => {
-    for (const m of lit) {
-      m.emissive.set("#ff9a70");
-      m.emissiveIntensity = amount * 0.45;
-    }
-    haloMat.opacity = amount * (0.55 + 0.15 * Math.sin(t * 4));
+    haloMat.opacity = amount * (0.7 + 0.15 * Math.sin(t * 4));
     glow.visible = amount > 0.001;
   };
 

@@ -82,9 +82,11 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   // with a project open the backdrop lies over the scene, but the car behind it can still be clicked
   panel.onBackdropPress = (e) => {
     const hit = renderer.pick(e.clientX, e.clientY);
-    // while the name's card is up the car and the robots stand beside it: pressing one opens its project
-    if (openZone?.kind === "about" && hit?.propId && VISITOR_GROUP[hit.propId] && hit.zoneId) {
-      const zone = zoneById(hit.zoneId);
+    // while the name's card is up the car and the robots stand beside it: pressing one opens its project. For the robots that is anywhere on the
+    // ground under the three of them (the ellipse of light), so the middle, between them, works as well
+    if (openZone?.kind === "about") {
+      const zoneId = hit?.propId && VISITOR_GROUP[hit.propId] && hit.zoneId ? hit.zoneId : hit ? renderer.overRobots(hit.x, hit.y) : null;
+      const zone = zoneId ? zoneById(zoneId) : undefined;
       if (zone) {
         open(zone);
         return true;
@@ -93,9 +95,12 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     return hit?.propId === "formula" && !!hit.zoneId && renderer.driveCar(hit.zoneId);
   };
   const backdropMove = oncePerFrame((e: PointerEvent) => {
-    const propId = renderer.pick(e.clientX, e.clientY)?.propId;
-    // (a vehicle beside the name is a link to its project; with another card open only the car can be pressed, to send it round its lap)
-    const group = propId ? (openZone?.kind === "about" ? VISITOR_GROUP[propId] : propId === "formula" ? "car" : undefined) : undefined;
+    const over = renderer.pick(e.clientX, e.clientY);
+    const propId = over?.propId;
+    // (a vehicle beside the name is a link to its project, and so is the ground under the three robots; with another card open only the car can be
+    // pressed, to send it round its lap)
+    let group = propId ? (openZone?.kind === "about" ? VISITOR_GROUP[propId] : propId === "formula" ? "car" : undefined) : undefined;
+    if (!group && openZone?.kind === "about" && over && renderer.overRobots(over.x, over.y)) group = "robots";
     backdrop.style.cursor = group ? "pointer" : "";
     renderer.hoverVisitor(group ?? null);
   }, signal);
