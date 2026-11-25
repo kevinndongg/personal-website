@@ -762,6 +762,13 @@ html:has(.game) body {
   margin-top: 0;
 }
 
+/* the introduction under the heading: a sentence to read, so a little bigger and darker than the other cards' role line */
+.panel[data-kind="about"] .role {
+  font-size: calc(16px * var(--card-scale, 1));
+  line-height: 1.4;
+  color: var(--ink);
+}
+
 .panel[data-kind="about"] .kicker {
   font-family: var(--font-display, serif);
   font-size: calc(clamp(22px, 2vw, 28px) * var(--card-scale, 1)); /* ("Computer Science at CMU" on one line in the narrower card) */
