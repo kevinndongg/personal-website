@@ -152,15 +152,11 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
 
   model.userData.animate = ({ t }: AnimCtx) => {
     if (t <= 0) {
-      // reduced motion: the drone sits on its pad with the parcel beside it
+      // reduced motion (and the very first frame, when the clock still reads 0): the drone sits on its pad with the parcel beside it. This must
+      // not touch the world: the drone only leaves its hangar while no parcel is waiting, and the first frame must not leave one there.
       model.visible = true;
       model.position.x = P.x;
       model.position.z = P.z;
-      w.parcel = "pad";
-      w.slide = 1;
-      w.drone.x = P.x;
-      w.drone.z = P.z;
-      w.drone.alt = 0;
       setFlight({ alt: 0, power: 0, alert: 0, aim, dt: 0, t: 0 });
       return;
     }
