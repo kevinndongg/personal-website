@@ -1,64 +1,25 @@
 // The movers of the urban landing area (see uav.ts). A delivery drone brings a parcel to a landing pad in a busy street:
 //
-//   1. it flies in from the north-east, high above the roofs, and starts to come down over the pad;
+//   1. it leaves its hangar on a roof, comes out of the bay door and crosses the street, and starts to come down over the pad;
 //   2. its camera watches the pad's keep-out ring (RING). Whatever walks, rides or drives into it (or is about to) is FLAGGED: a red box
 //      goes round it, the ring turns red, and the drone climbs a little and waits until the way has been clear for a moment, then
 //      comes down again. The drone's own schedule sends something through the ring on every delivery, so that it is always seen to happen;
-//   3. it lands, sets the parcel on the ground beside it, and takes off again, leaving by the way it came;
+//   3. it lands, sets the parcel on the ground beside it, and takes off again, going back to its hangar;
 //   4. as it leaves, the person who ordered the parcel comes out of the door, walks to it, picks it up and takes it indoors. Once they
 //      have it, the next drone is on its way.
 //
+// Everybody in the street goes from a door to a door (or through one of the buildings across the road): every route starts and ends
+// inside a building, where the building's walls hide it, so nobody ever appears from nowhere. Cars stop for whoever is in their way.
+//
 // Like drive.ts and errand.ts, the movers only set the prop's x and z (and the heading); the hover lift owns its height. The drone is
 // told how high it is (`userData.setFlight`), a walker how it walks (`userData.pose`); a mover that has been flagged is told so by
-// `userData.setAlert`. They share the state in `uav`.
+// `userData.setAlert`. They share the state in their `UavWorld` (uavworld.ts).
 import type { CatmullRomCurve3, Group } from "three";
 import { lapCurve } from "./drive";
 import type { AnimCtx } from "./models";
 import type { UavActor } from "./scenes";
-
-/** The pad's keep-out ring: the drone will not come down while anything is inside it (world px). */
-export const RING = 20;
-
-export type MoverKind = "ped" | "cyclist" | "car";
-
-/** What a mover leaves for the drone to see: where it is (world px, z being the world's y), how big, how fast, and when it last said so. */
-export interface MoverInfo {
-  x: number;
-  z: number;
-  r: number;
-  speed: number;
-  t: number;
-}
-
-export interface Launcher {
-  id: number;
-  kind: MoverKind;
-  busy(): boolean;
-  /** Seconds from setting off to being inside the drone's reach of the pad, going each way (null: it never gets there). */
-  lead: { fwd: number | null; rev: number | null };
-  launch(at: number, rev: boolean): void;
-}
-
-export const uav = {
-  pad: { x: 0, z: 0 },
-  parcelAt: { x: 0, z: 0 },
-  drone: { x: 0, z: 0, alt: 0 },
-  /** Where the parcel is: on the drone, sliding out of it, on the ground, in the recipient's hands, or nowhere. */
-  parcel: "none" as "none" | "drone" | "sliding" | "pad" | "carried",
-  slide: 0, // 0..1, how far the parcel has slid out
-  recipientGo: false,
-  spawnAt: -1,
-  /** The movers the drone has flagged: id -> the time until which the flag stays up. */
-  alerts: new Map<number, number>(),
-  movers: new Map<number, MoverInfo>(),
-  launchers: [] as Launcher[],
-};
-
-/** Whether anything is flagged at time `t`. */
-export function alertActive(t: number): boolean {
-  for (const until of uav.alerts.values()) if (until > t) return true;
-  return false;
-}
+import { RING, alertActive } from "./uavworld";
+import type { MoverKind, UavWorld } from "./uavworld";
 
 export interface DronePose {
   alt: number; // height above its pad, px
@@ -78,7 +39,7 @@ export interface WalkPose {
   t: number;
 }
 
-/** What the cyclist and the cars are told each frame: how far the wheels have turned. */
+/** What the cyclists and the cars are told each frame: how far the wheels have turned. */
 export interface RidePose {
   phase: number;
   t: number;
@@ -90,11 +51,13 @@ const MOVER = {
   car: { speed: 46, r: 7.6, wheel: 1.7 },
 } as const;
 
-/** The drone treats something as in its way this far before it is inside the ring, if it is moving (seconds of travel). */
-const FORESEE = 0.5;
+/** The drone flags whatever is in the ring, or will be within this long (seconds, at the speed it is going). */
+const FORESEE = 1.0;
 
 // the drone
-const CRUISE = 40; // the height it comes in at (px): clear of the roofs
+const HUB_ALT = 25; // the height it sits at in its hangar (px)
+const BAY_ALT = 30; // and as it comes out of the bay door
+const CRUISE = 36; // the height it comes in over the pad at
 const ALERT_ALT = 15; // the height at which the intruder is meant to arrive in the ring
 const ARRIVE_SPEED = 32;
 const DEPART_SPEED = 30;
@@ -111,37 +74,19 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Seconds to come down from `from` to `to` (it slows as it nears the ground: speed = 3 + 0.2 * height px/s). */
 const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 + 0.2 * from) / (3 + 0.2 * to)) / 0.2);
 
-let nextId = 1;
-
-function reset(pad: { x: number; y: number }, parcelAt: { x: number; y: number }) {
-  uav.pad = { x: pad.x, z: pad.y };
-  uav.parcelAt = { x: parcelAt.x, z: parcelAt.y };
-  uav.drone.x = pad.x;
-  uav.drone.z = pad.y;
-  uav.drone.alt = 0;
-  uav.parcel = "none";
-  uav.slide = 0;
-  uav.recipientGo = false;
-  uav.spawnAt = -1;
-  uav.alerts.clear();
-  uav.movers.clear();
-  uav.launchers.length = 0;
-}
-
 /** Gives `model` the part it plays in the scene. */
 export function attachUav(model: Group, a: UavActor) {
   switch (a.kind) {
     case "pad":
-      reset(a.pad, a.parcelAt);
-      return;
+      return; // (it only reads the world: see padModel)
     case "drone":
       attachDrone(model, a);
       return;
     case "parcel":
-      attachParcel(model);
+      attachParcel(model, a.world);
       return;
     case "recipient":
-      attachRecipient(model, a.route);
+      attachRecipient(model, a.world, a.route);
       return;
     case "mover":
       attachMover(model, a);
@@ -151,21 +96,23 @@ export function attachUav(model: Group, a: UavActor) {
 
 // ---------------------------------------------------------------- the drone
 
-type Phase = "away" | "arrive" | "descend" | "hold" | "landed" | "takeoff" | "depart";
-const INTRUDERS: MoverKind[] = ["ped", "car", "cyclist", "ped", "cyclist", "car"];
+type Phase = "away" | "launch" | "arrive" | "descend" | "hold" | "landed" | "takeoff" | "depart" | "dock";
+const INTRUDERS: MoverKind[] = ["ped", "cyclist", "car", "ped", "cyclist", "ped", "car", "cyclist"];
 
 function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
+  const w = a.world;
   const setFlight = model.userData.setFlight as (p: DronePose) => void;
-  const P = { x: a.pad.x, z: a.pad.y };
-  const FROM = { x: a.from.x, z: a.from.y };
-  const EXIT = { x: a.exit.x, z: a.exit.y };
-  const away = Math.hypot(P.x - FROM.x, P.z - FROM.z);
-  const arriveDur = (away / ARRIVE_SPEED) * 1.3;
-  const departDur = (Math.hypot(EXIT.x - P.x, EXIT.z - P.z) / DEPART_SPEED) * 1.3;
+  const P = w.pad;
+  const HUB = { x: a.hub.x, z: a.hub.y };
+  const BAY = { x: a.bay.x, z: a.bay.y };
+  const launchDur = 1.8;
+  const dockDur = 1.8;
+  const arriveDur = (Math.hypot(P.x - BAY.x, P.z - BAY.z) / ARRIVE_SPEED) * 1.3;
+  const departDur = (Math.hypot(P.x - BAY.x, P.z - BAY.z) / DEPART_SPEED) * 1.3;
 
   let phase: Phase = "away";
   let since = 0;
-  let alt = 0;
+  let alt = HUB_ALT;
   let power = 0;
   let holdTo = 0;
   let clearFor = 0;
@@ -173,27 +120,31 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
   let departAlt = 0;
   let deliveries = 0;
   let last = -1;
-  const pos = { x: P.x, z: P.z };
+  const pos = { x: HUB.x, z: HUB.z };
   const aim = { dx: 0, dz: 0 };
 
   /** Sends a mover of this kind through the ring so that it gets there when the drone is at about ALERT_ALT. */
   const schedule = (t: number, kind: MoverKind) => {
-    const free = uav.launchers.filter((l) => l.kind === kind && !l.busy() && (l.lead.fwd !== null || l.lead.rev !== null));
+    // (a car keeps to its lane, so it only goes the one way)
+    const free = w.launchers.filter((l) => l.kind === kind && !l.busy() && (kind === "car" ? l.lead.fwd !== null : l.lead.fwd !== null || l.lead.rev !== null));
     if (!free.length) return;
     const l = free[Math.floor(Math.random() * free.length)];
-    const rev = l.lead.fwd === null ? true : l.lead.rev === null ? false : Math.random() < 0.5;
+    const rev = kind === "car" ? false : l.lead.fwd === null ? true : l.lead.rev === null ? false : Math.random() < 0.5;
     const lead = (rev ? l.lead.rev : l.lead.fwd) ?? 0;
     l.launch(Math.max(t + 0.15, t + descentTime(alt, ALERT_ALT) - lead), rev);
   };
 
-  /** Looks at the ring: flags every mover that is in it or about to be. Returns how many. */
+  /** Looks at the ring: flags every mover that is in it, or will be within a moment if it goes on as it is. Returns how many. */
   const scan = (t: number) => {
     let n = 0;
-    for (const [id, m] of uav.movers) {
+    for (const [id, m] of w.movers) {
       if (t - m.t > 0.4) continue;
-      if (Math.hypot(m.x - P.x, m.z - P.z) < RING + m.r + m.speed * FORESEE) {
-        uav.alerts.set(id, t + 0.7);
-        n++;
+      for (const h of [0, 0.35, 0.7, FORESEE]) {
+        if (Math.hypot(m.x + m.vx * h - P.x, m.z + m.vz * h - P.z) < RING + m.r) {
+          w.alerts.set(id, t + 0.7);
+          n++;
+          break;
+        }
       }
     }
     return n;
@@ -205,40 +156,50 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
       model.visible = true;
       model.position.x = P.x;
       model.position.z = P.z;
-      uav.parcel = "pad";
-      uav.slide = 1;
-      uav.drone.x = P.x;
-      uav.drone.z = P.z;
-      uav.drone.alt = 0;
+      w.parcel = "pad";
+      w.slide = 1;
+      w.drone.x = P.x;
+      w.drone.z = P.z;
+      w.drone.alt = 0;
       setFlight({ alt: 0, power: 0, alert: 0, aim, dt: 0, t: 0 });
       return;
     }
     const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
     last = t;
-    if (uav.spawnAt < 0) uav.spawnAt = t + 1.2;
+    if (w.spawnAt < 0) w.spawnAt = t + 0.6;
     const e = t - since;
     let alerting = false;
 
     if (phase === "away") {
-      model.visible = false;
+      model.visible = false; // (in its hangar)
       power = 0;
-      if (t >= uav.spawnAt && (uav.parcel === "none" || uav.parcel === "carried")) {
-        phase = "arrive";
+      if (t >= w.spawnAt && (w.parcel === "none" || w.parcel === "carried")) {
+        phase = "launch";
         since = t;
         model.visible = true;
-        uav.parcel = "drone";
-        uav.slide = 0;
-        pos.x = FROM.x;
-        pos.z = FROM.z;
-        alt = CRUISE + 4;
-        power = 1;
+        w.parcel = "drone";
+        w.slide = 0;
+        pos.x = HUB.x;
+        pos.z = HUB.z;
+        alt = HUB_ALT;
+      }
+    } else if (phase === "launch") {
+      // out of the bay door
+      const k = smooth(e / launchDur);
+      pos.x = lerp(HUB.x, BAY.x, k);
+      pos.z = lerp(HUB.z, BAY.z, k);
+      alt = lerp(HUB_ALT, BAY_ALT, k);
+      power = Math.min(1, e / 0.6);
+      if (e >= launchDur) {
+        phase = "arrive";
+        since = t;
       }
     } else if (phase === "arrive") {
       const u = Math.min(1, e / arriveDur);
       const k = smooth(u);
-      pos.x = lerp(FROM.x, P.x, k);
-      pos.z = lerp(FROM.z, P.z, k);
-      alt = CRUISE + 4 * (1 - k);
+      pos.x = lerp(BAY.x, P.x, k);
+      pos.z = lerp(BAY.z, P.z, k);
+      alt = lerp(BAY_ALT, CRUISE, k);
       power = 1;
       if (u >= 1) {
         phase = "descend";
@@ -264,19 +225,19 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
       const n = scan(t);
       clearFor = n > 0 ? 0 : clearFor + dt;
       alt += Math.min(CLIMB * dt, Math.max(0, holdTo - alt));
-      alerting = n > 0 || alertActive(t);
+      alerting = n > 0 || alertActive(w, t);
       if (clearFor > 0.8 && alt >= holdTo - 0.2) {
         phase = "descend";
         if (Math.random() < 0.35) schedule(t, INTRUDERS[Math.floor(Math.random() * INTRUDERS.length)]); // sometimes another one turns up
       }
     } else if (phase === "landed") {
       power = Math.max(0, 1 - e / 0.9);
-      if (e > 0.5 && uav.parcel === "drone") uav.parcel = "sliding";
-      if (uav.parcel === "sliding") {
-        uav.slide = smooth((e - 0.5) / 1.0);
-        if (uav.slide >= 1) uav.parcel = "pad";
+      if (e > 0.5 && w.parcel === "drone") w.parcel = "sliding";
+      if (w.parcel === "sliding") {
+        w.slide = smooth((e - 0.5) / 1.0);
+        if (w.slide >= 1) w.parcel = "pad";
       }
-      if (e >= 2.8) {
+      if (e >= 2.4) {
         phase = "takeoff";
         since = t;
       }
@@ -287,16 +248,27 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
         phase = "depart";
         since = t;
         departAlt = alt;
-        uav.recipientGo = true; // the drone is clear of the pad: the person can come out for their parcel
+        w.recipientGo = true; // the drone is clear of the pad: the person can come out for their parcel
       }
-    } else {
+    } else if (phase === "depart") {
       const u = Math.min(1, e / departDur);
       const k = smooth(u);
-      pos.x = lerp(P.x, EXIT.x, k);
-      pos.z = lerp(P.z, EXIT.z, k);
-      alt = lerp(departAlt, CRUISE + 4, k);
+      pos.x = lerp(P.x, BAY.x, k);
+      pos.z = lerp(P.z, BAY.z, k);
+      alt = lerp(departAlt, BAY_ALT, k);
       power = 1;
       if (u >= 1) {
+        phase = "dock";
+        since = t;
+      }
+    } else {
+      // back in through the bay door
+      const k = smooth(e / dockDur);
+      pos.x = lerp(BAY.x, HUB.x, k);
+      pos.z = lerp(BAY.z, HUB.z, k);
+      alt = lerp(BAY_ALT, HUB_ALT, k);
+      power = Math.max(0, Math.min(1, (dockDur - e) / 0.6));
+      if (e >= dockDur) {
         phase = "away";
         model.visible = false;
         power = 0;
@@ -305,8 +277,8 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
 
     // the flag: which mover it is looking at (the nearest flagged one), and how far it is locked on
     let best = Infinity;
-    for (const [id, until] of uav.alerts) {
-      const m = uav.movers.get(id);
+    for (const [id, until] of w.alerts) {
+      const m = w.movers.get(id);
       if (until <= t || !m || t - m.t > 0.4) continue;
       const d = Math.hypot(m.x - pos.x, m.z - pos.z);
       if (d < best) {
@@ -319,39 +291,39 @@ function attachDrone(model: Group, a: Extract<UavActor, { kind: "drone" }>) {
 
     model.position.x = pos.x;
     model.position.z = pos.z;
-    uav.drone.x = pos.x;
-    uav.drone.z = pos.z;
-    uav.drone.alt = alt;
+    w.drone.x = pos.x;
+    w.drone.z = pos.z;
+    w.drone.alt = alt;
     setFlight({ alt, power, alert: alertAmt < 0.01 ? 0 : alertAmt, aim, dt, t });
   };
 }
 
 // ---------------------------------------------------------------- the parcel
 
-function attachParcel(model: Group) {
+function attachParcel(model: Group, w: UavWorld) {
   const setCarry = model.userData.setCarry as (y: number) => void;
   model.userData.animate = ({ t }: AnimCtx) => {
-    const s = uav.parcel;
+    const s = w.parcel;
     if (t <= 0) {
       model.visible = true;
-      model.position.x = uav.parcelAt.x;
-      model.position.z = uav.parcelAt.z;
+      model.position.x = w.parcelAt.x;
+      model.position.z = w.parcelAt.z;
       setCarry(0);
       return;
     }
     model.visible = s === "drone" || s === "sliding" || s === "pad";
     if (!model.visible) return;
     if (s === "drone") {
-      model.position.x = uav.drone.x;
-      model.position.z = uav.drone.z;
-      setCarry(uav.drone.alt + 0.45); // slung between the drone's legs, under its body
+      model.position.x = w.drone.x;
+      model.position.z = w.drone.z;
+      setCarry(w.drone.alt + 0.45); // slung between the drone's legs, under its body
     } else if (s === "sliding") {
-      model.position.x = lerp(uav.pad.x, uav.parcelAt.x, uav.slide);
-      model.position.z = lerp(uav.pad.z, uav.parcelAt.z, uav.slide);
-      setCarry(0.45 * (1 - uav.slide));
+      model.position.x = lerp(w.pad.x, w.parcelAt.x, w.slide);
+      model.position.z = lerp(w.pad.z, w.parcelAt.z, w.slide);
+      setCarry(0.45 * (1 - w.slide));
     } else {
-      model.position.x = uav.parcelAt.x;
-      model.position.z = uav.parcelAt.z;
+      model.position.x = w.parcelAt.x;
+      model.position.z = w.parcelAt.z;
       setCarry(0);
     }
   };
@@ -359,14 +331,14 @@ function attachParcel(model: Group) {
 
 // ---------------------------------------------------------------- the person who collects it
 
-function attachRecipient(model: Group, route: { x: number; y: number }[]) {
-  const id = nextId++;
+function attachRecipient(model: Group, w: UavWorld, route: { x: number; y: number }[]) {
+  const id = w.nextId++;
   const pose = model.userData.pose as (p: WalkPose) => void;
   const curve = lapCurve(route);
   const L = curve.getLength();
   const door = curve.getPointAt(0);
   const goal = curve.getPointAt(1);
-  const faceParcel = Math.atan2(uav.parcelAt.z - goal.z, uav.parcelAt.x - goal.x);
+  const faceParcel = Math.atan2(w.parcelAt.z - goal.z, w.parcelAt.x - goal.x);
   const setAlert = model.userData.setAlert as ((amount: number, t: number) => void) | undefined;
 
   let mode: "in" | "out" | "pick" | "back" = "in";
@@ -378,7 +350,17 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
   let last = -1;
   model.visible = false;
 
-  const publish = (t: number, speed: number) => uav.movers.set(id, { x: model.position.x, z: model.position.z, r: MOVER.ped.r, speed, t });
+  const publish = (t: number, speed: number) =>
+    w.movers.set(id, {
+      kind: "ped",
+      x: model.position.x,
+      z: model.position.z,
+      r: MOVER.ped.r,
+      speed,
+      vx: Math.cos(heading) * speed,
+      vz: Math.sin(heading) * speed,
+      t,
+    });
 
   model.userData.animate = ({ t }: AnimCtx) => {
     if (t <= 0) return; // reduced motion: nobody comes out
@@ -386,9 +368,9 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
     last = t;
     if (mode === "in") {
       model.visible = false;
-      uav.movers.delete(id);
-      if (!uav.recipientGo) return;
-      uav.recipientGo = false;
+      w.movers.delete(id);
+      if (!w.recipientGo) return;
+      w.recipientGo = false;
       mode = "out";
       start = t;
       model.visible = true;
@@ -407,7 +389,7 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
       model.position.x = p.x;
       model.position.z = p.z;
       wantHeading = Math.atan2(d.z, d.x);
-      swing = Math.min(1, (t - start) / 0.3);
+      swing = 1;
       if (s >= L) {
         mode = "pick";
         start = t;
@@ -418,9 +400,9 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
       model.position.z = goal.z;
       wantHeading = faceParcel;
       bend = smooth(k / 0.6) * (1 - smooth((k - 0.9) / 0.6));
-      if (k >= 0.7 && uav.parcel === "pad") {
-        uav.parcel = "carried"; // the next drone is sent for as soon as the parcel has gone
-        uav.spawnAt = t + between([1.2, 2.4]);
+      if (k >= 0.7 && w.parcel === "pad") {
+        w.parcel = "carried"; // the next drone is sent for as soon as the parcel has gone
+        w.spawnAt = t + between([1.2, 2.4]);
       }
       if (k >= 0.8) carry = smooth((k - 0.8) / 0.4);
       if (k >= 1.6) {
@@ -434,7 +416,7 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
       model.position.x = p.x;
       model.position.z = p.z;
       wantHeading = Math.atan2(-d.z, -d.x);
-      swing = Math.min(1, (t - start) / 0.4);
+      swing = 1;
       carry = 1;
       if (s <= 0.01) {
         // through the door
@@ -442,8 +424,8 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
         model.visible = false;
         model.position.x = door.x;
         model.position.z = door.z;
-        uav.movers.delete(id);
-        if (uav.parcel === "carried") uav.parcel = "none";
+        w.movers.delete(id);
+        if (w.parcel === "carried") w.parcel = "none";
         return;
       }
     }
@@ -452,7 +434,7 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
     phase += dt * 0.4 * WALK * swing;
     pose({ phase, swing, bend, carry, t });
     // (the drone flags them too, if they are still in its ring when it comes down)
-    alertAmt += (((uav.alerts.get(id) ?? 0) > t ? 1 : 0) - alertAmt) * (1 - Math.exp(-dt * 10));
+    alertAmt += (((w.alerts.get(id) ?? 0) > t ? 1 : 0) - alertAmt) * (1 - Math.exp(-dt * 10));
     setAlert?.(alertAmt < 0.01 ? 0 : alertAmt, t);
     publish(t, swing * WALK);
   };
@@ -460,27 +442,30 @@ function attachRecipient(model: Group, route: { x: number; y: number }[]) {
 
 // ---------------------------------------------------------------- the street
 
-/** Seconds from setting off, along `curve` (length L) at `speed`, until the mover is within the drone's reach of the pad, going each way. */
-function leads(curve: CatmullRomCurve3, L: number, speed: number, r: number) {
+/** Seconds from setting off, along `curve` (length L) at `speed`, until the drone flags the mover (it is in the ring, or will be within FORESEE), going each way. */
+function leads(w: UavWorld, curve: CatmullRomCurve3, L: number, speed: number, r: number) {
   const N = Math.max(2, Math.round(L));
-  const reach = RING + r + speed * FORESEE;
+  const ahead = Math.round(speed * FORESEE);
+  const pts = Array.from({ length: N + 1 }, (_, i) => curve.getPointAt(i / N));
+  const inRing = (i: number) => Math.hypot(pts[i].x - w.pad.x, pts[i].z - w.pad.z) < RING + r;
   let first = -1;
   let last = -1;
   for (let i = 0; i <= N; i++) {
-    const p = curve.getPointAt(i / N);
-    if (Math.hypot(p.x - uav.pad.x, p.z - uav.pad.z) < reach) {
-      if (first < 0) first = i;
-      last = i;
+    if (inRing(i) || inRing(Math.min(N, i + ahead))) {
+      if (first < 0) first = i; // going forward
     }
+    if (inRing(i) || inRing(Math.max(0, i - ahead))) last = i; // going back
   }
   if (first < 0) return { fwd: null, rev: null };
   return { fwd: ((first / N) * L) / speed, rev: (((N - last) / N) * L) / speed };
 }
 
 function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
-  const id = nextId++;
+  const w = a.world;
+  const id = w.nextId++;
   const cfg = MOVER[a.mover];
   const speed = a.speed ?? cfg.speed;
+  const r = a.r ?? cfg.r;
   const curve = lapCurve(a.path);
   const L = curve.getLength();
   const pose = model.userData.pose as ((p: WalkPose & RidePose) => void) | undefined;
@@ -490,7 +475,8 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
 
   let active = false;
   let rev = false;
-  let start = 0;
+  let s = 0; // how far along its route (px), whichever way it goes
+  let v = 0; // how fast it is going now (px/s): a car that stops for somebody is not at its speed
   let next = -1;
   let pending: { at: number; rev: boolean } | null = null;
   let phase = 0;
@@ -499,13 +485,13 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
   model.visible = false;
 
   if (!ambient) {
-    uav.launchers.push({
+    w.launchers.push({
       id,
       kind: a.mover,
       busy: () => active || pending !== null,
-      lead: leads(curve, L, speed, cfg.r),
-      launch: (at, r) => {
-        pending = { at, rev: r };
+      lead: leads(w, curve, L, speed, r),
+      launch: (at, rv) => {
+        pending = { at, rev: rv };
       },
     });
   }
@@ -515,49 +501,83 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
     const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
     last = t;
     if (!active) {
-      if (ambient) {
-        if (next < 0) next = t + between([1, gap[1]]);
-        if (t >= next) {
-          active = true;
-          start = t;
+      // nobody leaves while somebody is still in the way at the start of the route (two cars in a lane, two people at a door)
+      const clear = () => {
+        const q = curve.getPointAt((pending ? pending.rev : rev) ? 1 : 0);
+        const room = a.mover === "car" ? r + 6 : r + 3;
+        for (const [oid, o] of w.movers) {
+          if (oid !== id && t - o.t < 0.4 && Math.hypot(o.x - q.x, o.z - q.z) < room + o.r) return false;
         }
+        return true;
+      };
+      if (ambient) {
+        if (next < 0) next = t + between([0.5, gap[1]]);
+        if (t >= next) {
+          if (clear()) {
+            active = true;
+            s = 0;
+            v = speed;
+          } else next = t + 0.4;
+        }
+      } else if (pending && t >= pending.at && !clear()) {
+        pending.at = t + 0.4;
       } else if (pending && t >= pending.at) {
         active = true;
-        start = t;
+        s = 0;
+        v = speed;
         rev = pending.rev;
         pending = null;
       }
       if (!active) {
         model.visible = false;
-        uav.movers.delete(id);
+        w.movers.delete(id);
         return;
       }
       model.visible = true;
     }
-    const s = (t - start) * speed;
     if (s >= L) {
+      // it has gone in at the other end, behind a wall
       active = false;
       model.visible = false;
-      uav.movers.delete(id);
+      w.movers.delete(id);
       if (ambient) {
         next = t + between(gap);
-        if (a.mover === "ped") rev = !rev; // (a person goes back the other way next time; the traffic keeps to its lane)
+        if (a.mover !== "car") rev = !rev; // (a person or a cyclist comes back the other way next time; the traffic keeps to its lane)
       }
       return;
     }
     const u = rev ? 1 - s / L : s / L;
     const p = curve.getPointAt(u);
     const d = curve.getTangentAt(u);
+    const hx = rev ? -d.x : d.x;
+    const hz = rev ? -d.z : d.z;
+
+    // a car stops for whoever (or whatever) is in its way
+    let want = speed;
+    if (a.mover === "car") {
+      for (const [oid, o] of w.movers) {
+        if (oid === id || t - o.t > 0.4) continue;
+        const dx = o.x - p.x;
+        const dz = o.z - p.z;
+        const ahead = dx * hx + dz * hz;
+        const aside = Math.abs(-dx * hz + dz * hx);
+        if (ahead > 0 && ahead < r + o.r + 5 + v * 0.4 && aside < 3.5 + o.r * 0.7) {
+          want = 0;
+          break;
+        }
+      }
+    }
+    v += (want - v) * (1 - Math.exp(-dt * (want < v ? 7 : 3)));
+    s += v * dt;
+
     model.position.x = p.x;
     model.position.z = p.z;
-    model.rotation.y = -(rev ? Math.atan2(-d.z, -d.x) : Math.atan2(d.z, d.x));
-    // it comes and goes at the edges of the street, so it grows in and out of nothing
-    model.scale.setScalar(Math.max(0.001, Math.min(1, s / 6, (L - s) / 6)));
-    phase += a.mover === "ped" ? dt * 0.4 * speed : (dt * speed) / (cfg.wheel || 1);
-    pose?.({ phase, swing: 1, bend: 0, carry: 0, t });
-    const flagged = (uav.alerts.get(id) ?? 0) > t;
+    model.rotation.y = -Math.atan2(hz, hx);
+    phase += a.mover === "ped" ? dt * 0.4 * v : (dt * v) / (cfg.wheel || 1);
+    pose?.({ phase, swing: Math.min(1, v / speed), bend: 0, carry: 0, t });
+    const flagged = (w.alerts.get(id) ?? 0) > t;
     alertAmt += ((flagged ? 1 : 0) - alertAmt) * (1 - Math.exp(-dt * 10));
     setAlert?.(alertAmt < 0.01 ? 0 : alertAmt, t);
-    uav.movers.set(id, { x: p.x, z: p.z, r: cfg.r, speed, t });
+    w.movers.set(id, { kind: a.mover, x: p.x, z: p.z, r, speed: v, vx: hx * v, vz: hz * v, t });
   };
 }

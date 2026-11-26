@@ -1717,7 +1717,7 @@ export function sceneryModel(id: string, footprint: Footprint | undefined, prop:
   if (ftc) return ftc;
   const dtc = dtcModel(id);
   if (dtc) return dtc;
-  const urban = uavModel(id, w, d);
+  const urban = uavModel(id, w, d, prop);
   if (urban) return urban;
   const zone = zones.find((z) => z.kind === "gallery");
   const rig = zone ? filmRig(zone) : new FilmRig();

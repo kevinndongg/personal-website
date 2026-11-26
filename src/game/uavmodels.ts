@@ -1,12 +1,14 @@
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { markMoving } from "./bake";
 import { box, cyl, mesh, toon } from "./models";
-import { RING, alertActive } from "./uavflight";
-import type { DronePose, RidePose, WalkPose } from "./uavflight";
 import type { AnimCtx } from "./models";
+import type { Prop } from "./scenes";
+import type { DronePose, RidePose, WalkPose } from "./uavflight";
+import { RING, alertActive } from "./uavworld";
+import type { UavWorld } from "./uavworld";
 
 // Models for the urban landing area (see uav.ts and uavflight.ts): the delivery drone and its parcel, the pad with its keep-out
-// ring, the people, the cyclist and the cars of the street, and the buildings and street furniture round them. Same conventions as
+// ring, the people, the cyclists and the cars of the street, and the buildings and street furniture round them. Same conventions as
 // models.ts: 1 unit = 1 world px, origin at the footprint centre on the ground, +x = front. Anything that moves is moved by
 // uavflight.ts and animates itself through `userData` (`setFlight`, `pose`, `setAlert`, `setCarry`).
 
@@ -14,11 +16,6 @@ const RED = "#ff3b30";
 const LIME = "#3dff8a";
 const DARK = "#2c2f38";
 const UP = new Vector3(0, 1, 0);
-
-const smooth = (k: number) => {
-  const c = Math.min(1, Math.max(0, k));
-  return c * c * (3 - 2 * c);
-};
 
 const redMat = new MeshBasicMaterial({ color: RED });
 
@@ -57,6 +54,8 @@ function wheelGroup(r: number, w: number): Group {
 
 // ---------------------------------------------------------------- the drone and its parcel
 
+const DRONE_SCALE = 0.85;
+
 /**
  * The delivery drone: white with orange trim, four rotors, long legs for a parcel to hang between, and a camera under its nose that
  * looks down at the pad. When it flags something the lens turns red and a thin red beam runs down to it. See `attachUav`.
@@ -67,6 +66,7 @@ export function droneModel(): Group {
   const BLUE = "#2f74e0";
   const g = new Group();
   const rig = new Group(); // everything that flies, lifted as one
+  rig.scale.setScalar(DRONE_SCALE);
   g.add(rig);
 
   // landing gear: two skids on four legs, tall enough for the parcel to hang between them
@@ -113,7 +113,7 @@ export function droneModel(): Group {
   g.add(beam);
   const lensOff = new Color("#7fe8ff");
   const lensOn = new Color(RED);
-  const camera = new Vector3(5.4, 0, 0);
+  const camera = new Vector3(5.4 * DRONE_SCALE, 0, 0);
   const target = new Vector3();
   const along = new Vector3();
 
@@ -126,7 +126,7 @@ export function droneModel(): Group {
     lensMat.color.copy(lensOff).lerp(lensOn, alert);
     beam.visible = alert > 0.02;
     if (beam.visible) {
-      camera.y = rig.position.y + 4.9;
+      camera.y = rig.position.y + 4.9 * DRONE_SCALE;
       target.set(aim.dx, 0.4, aim.dz);
       along.subVectors(camera, target);
       const len = along.length();
@@ -163,7 +163,7 @@ export function parcelModel(): Group {
  * and green while the way is clear, and red (and flashing) while the drone has flagged something in it. The pad itself is painted
  * on the ground (see uav.ts).
  */
-export function padModel(): Group {
+export function padModel(world: UavWorld): Group {
   const g = new Group();
   const WHITE = "#f4f4f4";
   g.add(box(1.6, 0.2, 9, WHITE, -2.8, 0.05, 0));
@@ -201,7 +201,7 @@ export function padModel(): Group {
     if (t <= 0) return; // reduced motion: clear
     const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
     last = t;
-    amount += ((alertActive(t) ? 1 : 0) - amount) * (1 - Math.exp(-dt * 12));
+    amount += ((alertActive(world, t) ? 1 : 0) - amount) * (1 - Math.exp(-dt * 12));
     const k = amount < 0.01 ? 0 : amount;
     ringMat.color.copy(white).lerp(red, k);
     beaconMat.color.copy(lime).lerp(red, k);
@@ -220,6 +220,7 @@ const PEDS: Record<string, { shirt: string; pants: string; skin: string; hair: s
   b: { shirt: "#2f74e0", pants: "#3a3a44", skin: "#c98f68", hair: "#16161d" },
   c: { shirt: "#8a4fd0", pants: "#24262e", skin: "#8d5a3b", hair: "#16161d" },
   d: { shirt: "#e8a317", pants: "#2a3a6a", skin: "#f0c8a0", hair: "#7a4a22" },
+  e: { shirt: "#f4f4f4", pants: "#4a4d57", skin: "#e8b890", hair: "#16161d" },
   recipient: { shirt: "#2fa84f", pants: "#2a2d36", skin: "#e8b890", hair: "#5a3a22" },
 };
 
@@ -274,20 +275,27 @@ export function pedModel(key: string): Group {
   return g;
 }
 
-// ---------------------------------------------------------------- the cyclist
+// ---------------------------------------------------------------- the cyclists
 
-/** A cyclist in a yellow jacket and a blue helmet, facing +x. `userData.pose` turns the wheels and the pedalling legs. */
-export function cyclistModel(): Group {
-  const FRAME = "#2f74e0";
+// the jacket and the helmet
+const RIDERS: Record<string, { jacket: string; helmet: string; frame: string }> = {
+  a: { jacket: "#d8f23c", helmet: "#2f74e0", frame: "#2f74e0" },
+  b: { jacket: "#e8873c", helmet: "#f4f4f4", frame: "#2fa84f" },
+  c: { jacket: "#d8322c", helmet: "#16161d", frame: "#f4f4f4" },
+};
+
+/** A cyclist, facing +x. `userData.pose` turns the wheels and the pedalling legs. */
+export function cyclistModel(key: string): Group {
+  const c = RIDERS[key] ?? RIDERS.a;
   const g = new Group();
   const wheelF = wheelGroup(2.7, 0.9);
   wheelF.position.set(4.4, 2.7, 0);
   const wheelR = wheelGroup(2.7, 0.9);
   wheelR.position.set(-4.4, 2.7, 0);
   g.add(wheelF, wheelR);
-  g.add(box(7.2, 0.6, 0.6, FRAME, -0.4, 5.2, 0)); // the frame
-  g.add(box(4, 0.5, 0.5, FRAME, -2.4, 2.5, 0));
-  g.add(box(0.6, 3.2, 0.6, FRAME, -0.8, 2.5, 0));
+  g.add(box(7.2, 0.6, 0.6, c.frame, -0.4, 5.2, 0)); // the frame
+  g.add(box(4, 0.5, 0.5, c.frame, -2.4, 2.5, 0));
+  g.add(box(0.6, 3.2, 0.6, c.frame, -0.8, 2.5, 0));
   g.add(box(0.6, 3.6, 0.6, "#3d4048", 4.1, 2.5, 0)); // the fork
   g.add(box(0.6, 1.2, 0.6, "#3d4048", 3.7, 5.2, 0));
   g.add(box(0.6, 0.6, 3.6, "#16161d", 3.5, 6.3, 0)); // the handlebars
@@ -296,15 +304,15 @@ export function cyclistModel(): Group {
   const upper = new Group(); // the rider's body, leaning into the wind
   upper.position.set(-1.2, 6, 0);
   upper.rotation.z = -0.75;
-  upper.add(box(2.2, 4.6, 3.6, "#d8f23c", 0, 0, 0));
+  upper.add(box(2.2, 4.6, 3.6, c.jacket, 0, 0, 0));
   upper.add(box(2.8, 2.6, 2.8, "#e8b890", 0, 4.6, 0));
-  upper.add(box(3.3, 1.5, 3.3, "#2f74e0", 0, 6.8, 0));
+  upper.add(box(3.3, 1.5, 3.3, c.helmet, 0, 6.8, 0));
   g.add(upper);
   for (const z of [-1.8, 1.8]) {
     const arm = new Group();
     arm.position.set(1.66, 9.07, z);
     arm.rotation.z = 0.57; // from the shoulder to the handlebars
-    arm.add(box(1, 3.4, 1, "#d8f23c", 0, -3.4, 0));
+    arm.add(box(1, 3.4, 1, c.jacket, 0, -3.4, 0));
     g.add(arm);
   }
   const legs = [-1.1, 1.1].map((z) => {
@@ -336,11 +344,8 @@ const CARS: Record<string, { body: string; roof?: string }> = {
   white: { body: "#e9ecf2" },
 };
 
-/**
- * A small car facing +x. With `alertable` it carries the detection box and turns its wheels when it is told (`userData.pose`,
- * `userData.setAlert`); a parked one is plain and can be joined with the rest of the street.
- */
-export function carModel(key: string, alertable = true): Group {
+/** A small car facing +x, with the detection box, turning its wheels when it is told (`userData.pose`, `userData.setAlert`). */
+export function carModel(key: string): Group {
   const c = CARS[key] ?? CARS.blue;
   const g = new Group();
   g.add(box(15, 2.6, 7, c.body, 0, 1, 0));
@@ -363,26 +368,67 @@ export function carModel(key: string, alertable = true): Group {
       g.add(w);
       wheels.push(w);
     }
-  if (alertable) {
-    const det = detectionBox(g, 9.6, 5.6, 3.8);
-    g.userData.setAlert = det.set;
-    g.userData.pose = ({ phase }: RidePose) => {
-      for (const w of wheels) w.rotation.z = -phase;
-    };
-    markMoving(g, ...wheels, det.bbox);
+  const det = detectionBox(g, 9.6, 5.6, 3.8);
+  g.userData.setAlert = det.set;
+  g.userData.pose = ({ phase }: RidePose) => {
+    for (const w of wheels) w.rotation.z = -phase;
+  };
+  markMoving(g, ...wheels, det.bbox);
+  return g;
+}
+
+/** A delivery van facing +x: white with a blue stripe, a short bonnet and a tall box behind the cab. */
+export function vanModel(): Group {
+  const g = new Group();
+  g.add(box(18, 6.6, 7, "#e9ecf2", 0, 1.4, 0));
+  g.add(box(18.1, 1.1, 7.1, "#2f74e0", 0, 3.4, 0)); // the stripe
+  g.add(box(0.3, 2.4, 5.8, "#1b2a4a", 9.0, 5.4, 0)); // the windscreen
+  g.add(box(4.2, 2.2, 7.2, "#1b2a4a", 6.6, 5.4, 0)); // the cab's side windows
+  g.add(box(0.2, 5.2, 0.3, "#9aa0ab", -3, 1.8, 3.55)); // the rear door's seam
+  for (const z of [-2.4, 2.4]) {
+    g.add(box(0.3, 0.8, 1.3, "#fff6c8", 9.05, 2.4, z));
+    g.add(box(0.3, 0.8, 1.3, "#ff5a4a", -9.05, 2.4, z));
   }
+  const wheels: Group[] = [];
+  for (const x of [-5.6, 5.6])
+    for (const z of [-3.4, 3.4]) {
+      const w = wheelGroup(1.9, 1.3);
+      w.position.set(x, 1.9, z);
+      g.add(w);
+      wheels.push(w);
+    }
+  const det = detectionBox(g, 10.8, 5.8, 4);
+  g.userData.setAlert = det.set;
+  g.userData.pose = ({ phase }: RidePose) => {
+    for (const w of wheels) w.rotation.z = -phase;
+  };
+  markMoving(g, ...wheels, det.bbox);
   return g;
 }
 
 // ---------------------------------------------------------------- the buildings and the street
 
-const BUILDINGS: Record<string, { color: string; roof: string; trim: string; h: number }> = {
-  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24 }, // brick, with the front door the parcel is taken in at
-  b: { color: "#6f7f94", roof: "#3a4250", trim: "#c4ccd8", h: 32 }, // an office, the tallest
-  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 20 }, // a shop with a striped awning
+interface BuildingStyle {
+  color: string;
+  roof: string;
+  trim: string;
+  h: number;
+  /** Height of the first row of windows, and how far apart the rows are. */
+  y0: number;
+  rowStep: number;
+}
+
+const BUILDINGS: Record<string, BuildingStyle> = {
+  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24, y0: 11, rowStep: 7 }, // brick, with the front door the parcel is taken in at
+  b: { color: "#6f7f94", roof: "#3a4250", trim: "#c4ccd8", h: 32, y0: 9, rowStep: 7 }, // an office, the tallest
+  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 22, y0: 12, rowStep: 7 }, // a shop, with the drone hub on its roof
+  sl: { color: "#b9805a", roof: "#5a4034", trim: "#e0cfb4", h: 16, y0: 4, rowStep: 6.5 }, // across the road
+  sr: { color: "#7f9a8a", roof: "#3f524a", trim: "#d4dcd6", h: 16, y0: 4, rowStep: 6.5 },
+  d: { color: "#3a6ea5", roof: "#2a4a70", trim: "#c9d6e6", h: 12, y0: 3, rowStep: 6 }, // the bike station at the end of the passage
+  e: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 18, y0: 4, rowStep: 7 }, // a block built over the end of the road
 };
 
-/** A block of the street, `w` wide and `d` deep, its front (+z, the south) to the street. */
+/** A block of the street, `w` wide and `d` deep, its front (+z, the south) to the camera and its back door on the north side. */
 export function buildingModel(key: string, w: number, d: number): Group {
   const c = BUILDINGS[key] ?? BUILDINGS.a;
   const g = new Group();
@@ -393,25 +439,42 @@ export function buildingModel(key: string, w: number, d: number): Group {
   // windows in rows, a few of them lit
   const cols = Math.max(2, Math.floor((w - 6) / 8));
   const step = (w - 6) / cols;
-  const y0 = key === "c" ? 12 : key === "b" ? 9 : 11;
-  for (let row = 0; y0 + row * 7 + 3.6 <= c.h - 2; row++)
+  for (let row = 0; c.y0 + row * c.rowStep + 3.6 <= c.h - 1.5; row++)
     for (let i = 0; i < cols; i++) {
       const lit = (i * 7 + row * 13 + key.charCodeAt(0)) % 5 === 0;
-      g.add(box(4.4, 3.6, 0.4, lit ? "#f3d98a" : "#27344d", -w / 2 + 3 + step * (i + 0.5), y0 + row * 7, d / 2 + 0.2));
+      g.add(box(4.4, 3.6, 0.4, lit ? "#f3d98a" : "#27344d", -w / 2 + 3 + step * (i + 0.5), c.y0 + row * c.rowStep, d / 2 + 0.2));
     }
 
+  const door = (x: number, z: number) => g.add(box(6, 9, 0.6, "#3b2a1e", x, 0, z)); // a door on the face at z
   if (key === "a") {
-    g.add(box(6, 9, 0.6, "#3b2a1e", 0, 0, d / 2 + 0.2)); // the door
+    door(0, d / 2 + 0.2);
     g.add(box(9, 0.7, 3.4, "#d8322c", 0, 9.4, d / 2 + 1.5)); // its awning
     g.add(box(8, 0.6, 3, c.trim, 0, 0, d / 2 + 1.7)); // and step
     g.add(box(5, 3, 4, "#9aa0ab", w / 4, c.h + 1.4, 0)); // an air conditioner on the roof
   } else if (key === "b") {
     g.add(box(w - 10, 6, 0.5, "#8fc9dc", 0, 1.6, d / 2 + 0.2)); // the lobby glass
+    door(0, d / 2 + 0.3);
     g.add(cyl(3, 3, 5, "#7a5a3a", w / 4, c.h + 1.4, 0, 12)); // a water tank
-  } else {
+  } else if (key === "c") {
     g.add(box(w - 12, 6, 0.5, "#9fd4e8", 0, 1.6, d / 2 + 0.2)); // the shop window
+    door(0, d / 2 + 0.3);
     const n = 6;
     for (let i = 0; i < n; i++) g.add(box((w - 10) / n, 0.7, 3.2, i % 2 ? "#f4f4f4" : "#d8322c", -(w - 10) / 2 + ((w - 10) / n) * (i + 0.5), 8.5, d / 2 + 1.6));
+    // the drone hub on the roof: a hangar with a bay door in its front, the drone's way out and back
+    const hx = 7;
+    const hz = -1;
+    const top = c.h + 1.4;
+    g.add(box(22, 10, 14, "#c9ccd4", hx, top, hz));
+    g.add(box(23, 0.6, 15, "#5a5e6a", hx, top + 10, hz));
+    g.add(box(14, 6.2, 0.5, "#14161c", hx, top + 0.4, hz + 7.1)); // the bay door, open
+    g.add(box(14.4, 0.8, 0.6, "#ff7a1a", hx, top + 6.8, hz + 7.15)); // the stripe over it
+    g.add(box(1, 1.6, 1, RED, hx - 8, top + 10.6, hz - 5)); // a beacon
+  } else if (key === "d") {
+    g.add(box(w - 8, 5, 0.5, "#9fd4e8", 0, 1.2, d / 2 + 0.2));
+    g.add(box(w - 6, 1.6, 0.6, "#f2c230", 0, c.h - 2.6, d / 2 + 0.3)); // the sign
+  } else if (key === "sl" || key === "sr") {
+    door(key === "sl" ? -5 : 5, -d / 2 - 0.2); // (the doors that open onto the pavement are on the north side: they are out of sight from here)
+    g.add(box(5, 2.4, 4, "#9aa0ab", w / 5, c.h + 1.4, 0)); // an air conditioner on the roof
   }
   return g;
 }
@@ -456,25 +519,35 @@ export function signalModel(): Group {
   return g;
 }
 
+/** A row of bike racks with a couple of bikes locked to them. */
+export function bikeRackModel(): Group {
+  const g = new Group();
+  for (let i = 0; i < 4; i++) g.add(box(0.5, 2.6, 0.5, "#9aa0ab", -4.5 + i * 3, 0, 0));
+  g.add(box(10, 0.5, 0.5, "#9aa0ab", 0, 2.6, 0));
+  return g;
+}
+
 /** Builds the model for an urban landing area prop id, or null when the id is not one of ours. */
-export function uavModel(id: string, w: number, d: number): Group | null {
+export function uavModel(id: string, w: number, d: number, prop: Prop): Group | null {
   if (!id.startsWith("uav-")) return null;
   const key = id.slice(4);
   if (key.startsWith("building-")) return buildingModel(key.slice(9), w, d);
   if (key.startsWith("ped-")) return pedModel(key.slice(4));
+  if (key.startsWith("cyclist-")) return cyclistModel(key.slice(8));
   if (key.startsWith("car-")) return carModel(key.slice(4));
-  if (key.startsWith("parked-")) return carModel(key.slice(7), false);
   switch (key) {
     case "drone":
       return droneModel();
     case "parcel":
       return parcelModel();
-    case "pad":
-      return padModel();
+    case "pad": {
+      if (prop.uav?.kind !== "pad") throw new Error("The landing pad needs its world");
+      return padModel(prop.uav.world);
+    }
     case "recipient":
       return pedModel("recipient");
-    case "cyclist":
-      return cyclistModel();
+    case "van":
+      return vanModel();
     case "lamp":
       return lampModel();
     case "tree":
@@ -483,6 +556,8 @@ export function uavModel(id: string, w: number, d: number): Group | null {
       return benchModel();
     case "signal":
       return signalModel();
+    case "bikerack":
+      return bikeRackModel();
   }
   throw new Error(`Unknown urban landing model: ${id}`);
 }

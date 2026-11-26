@@ -5,6 +5,7 @@ import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
 import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
+import type { UavWorld } from "./uavworld";
 import { photoDeskScene } from "./photodesk";
 
 export interface Rect {
@@ -64,17 +65,29 @@ export interface Prop {
 }
 
 /**
- * The movers of the urban landing area, in world px. A delivery drone flies in from `from`, comes down onto the pad and sets its parcel
- * on the ground, and leaves by `exit`; whatever walks, rides or drives into the pad's keep-out ring while it is coming down makes it climb
- * and wait. `intruder` movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the street on their own.
- * The recipient walks `route` (from the door to where they pick the parcel up) to collect it, and back.
+ * The movers of the urban landing area, in world px, all sharing one `world` (see uavworld.ts). A delivery drone leaves its hangar on a
+ * roof (`hub` is where it sits inside, `bay` just outside the bay door), comes down onto the pad and sets its parcel on the ground, and
+ * goes back; whatever walks, rides or drives into the pad's keep-out ring while it is coming down makes it climb and wait. `intruder`
+ * movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the street on their own. Every route starts and ends
+ * out of sight, inside a building, so that nobody appears from nowhere. The recipient walks `route` (from the door to where they pick
+ * the parcel up) to collect it, and back.
  */
 export type UavActor =
-  | { kind: "pad"; pad: { x: number; y: number }; parcelAt: { x: number; y: number } }
-  | { kind: "drone"; pad: { x: number; y: number }; from: { x: number; y: number }; exit: { x: number; y: number } }
-  | { kind: "parcel" }
-  | { kind: "recipient"; route: { x: number; y: number }[] }
-  | { kind: "mover"; mover: "ped" | "cyclist" | "car"; path: { x: number; y: number }[]; role: "intruder" | "ambient"; gap?: [number, number]; speed?: number };
+  | { kind: "pad"; world: UavWorld }
+  | { kind: "drone"; world: UavWorld; hub: { x: number; y: number }; bay: { x: number; y: number } }
+  | { kind: "parcel"; world: UavWorld }
+  | { kind: "recipient"; world: UavWorld; route: { x: number; y: number }[] }
+  | {
+      kind: "mover";
+      world: UavWorld;
+      mover: "ped" | "cyclist" | "car";
+      path: { x: number; y: number }[];
+      role: "intruder" | "ambient";
+      gap?: [number, number];
+      speed?: number;
+      /** How big it is, for the others to keep clear of it (a bus is bigger than a car). */
+      r?: number;
+    };
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane
