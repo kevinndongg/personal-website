@@ -4,6 +4,7 @@ import { SLAB, nameZone } from "./name";
 import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
+import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
 import { photoDeskScene } from "./photodesk";
 
 export interface Rect {
@@ -58,7 +59,22 @@ export interface Prop {
   scout?: MedicPlan;
   /** A medic: parked at its post, it is sent to casualties the drone and the robot find, and walks the site's paths to them. See dtcflight.ts. */
   medic?: MedicPlan;
+  /** What the prop does in the urban landing area: the pad, the delivery drone, its parcel, the person who collects it, and the traffic. See uavflight.ts. */
+  uav?: UavActor;
 }
+
+/**
+ * The movers of the urban landing area, in world px. A delivery drone flies in from `from`, comes down onto the pad and sets its parcel
+ * on the ground, and leaves by `exit`; whatever walks, rides or drives into the pad's keep-out ring while it is coming down makes it climb
+ * and wait. `intruder` movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the street on their own.
+ * The recipient walks `route` (from the door to where they pick the parcel up) to collect it, and back.
+ */
+export type UavActor =
+  | { kind: "pad"; pad: { x: number; y: number }; parcelAt: { x: number; y: number } }
+  | { kind: "drone"; pad: { x: number; y: number }; from: { x: number; y: number }; exit: { x: number; y: number } }
+  | { kind: "parcel" }
+  | { kind: "recipient"; route: { x: number; y: number }[] }
+  | { kind: "mover"; mover: "ped" | "cyclist" | "car"; path: { x: number; y: number }[]; role: "intruder" | "ambient"; gap?: [number, number]; speed?: number };
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane
@@ -181,7 +197,7 @@ export interface Scene {
   decals: Decal[];
 }
 
-export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc";
+export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc" | "uav";
 
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
@@ -199,6 +215,7 @@ export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
   if (variant === "construction") return { w: 160, h: 144 }; // the same footprint as the generic building
   if (variant === "ftc") return { w: FTC_W, h: FTC_H };
   if (variant === "dtc") return { w: DTC_W, h: DTC_H };
+  if (variant === "uav") return { w: UAV_W, h: UAV_H };
   return { w: BUILDING[variant].w + 32, h: 144 };
 }
 
@@ -405,5 +422,6 @@ export function buildScene(id: string, variant: ZoneVariant, ox: number, oy: num
   if (variant === "construction") return constructionScene(ox, oy, id);
   if (variant === "ftc") return ftcScene(ox, oy);
   if (variant === "dtc") return dtcScene(ox, oy);
+  if (variant === "uav") return uavScene(ox, oy);
   return defaultScene(ox, oy, id, variant);
 }
