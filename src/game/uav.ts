@@ -1,28 +1,32 @@
 import type { Decal, Footprint, Prop, Scene } from "./scenes";
 import { createUavWorld } from "./uavworld";
 
-// The UAV obstacle detection area: a delivery drone shuttles between a depot and a customer on the two banks of a river. Nobody could carry
-// the parcels across (the bridge at the west end is closed, the way round is long), so a drone does it: at each stop it sets down what it
-// brought, a person comes out of a door to swap it for the parcel that goes back, and it flies on across the water. The depot is the
-// pharmacy (the brick building) on the north bank, its pad in the yard in front of it, by the road; the customer is across the river, their
-// pad on the river walk. Coming down onto a pad the drone watches the dashed keep-out ring round it: whoever walks, rides or drives into it
-// (or is about to) gets a red box and the drone climbs and waits until the way is clear (see uavflight.ts).
+// The UAV obstacle detection area: a delivery drone shuttles between a depot and a customer on either side of a warehouse complex that has no
+// way through. The complex (a long windowless warehouse, an office tower and a storage plant, built end to end) runs the whole height of the
+// area, with houses and flats along the south: nobody could carry the parcels across, and the nearest way round is a kilometre, so a drone
+// does it. At each stop it sets down what it brought, a person comes out of a door to swap it for the parcel that goes back, and it flies on
+// over the roofs. The depot is the pharmacy (the brick building) on the west side, its pad in the yard in front of it; the customer is on the
+// east side, across the road from their flat. Each side is a cul-de-sac: its road comes in under a gate house at the edge of the area, goes
+// along the yard, turns round at the warehouse and goes out again, so that every car, bus and truck has somewhere to go (a car parks at the
+// kerb, a bus stops at its stop, a truck at the warehouse). Coming down onto a pad the drone watches the dashed keep-out ring round it:
+// whoever walks, rides or drives into it (or is about to) gets a red box and the drone climbs and waits until the way is clear (see
+// uavflight.ts).
 //
-// The street never stops, and nobody comes from nowhere: everybody goes from a door to a door (the north buildings' fronts face the camera,
-// the south buildings' doors are on their far sides, so whoever uses them comes out from behind the roof), and the traffic, the boats and the
-// cyclists come and go through the blocks built over the east end of the road, the river and the river walk, and the west end of the road
-// and the river walk (the river runs under the closed bridge there). Every route starts and ends inside a building, where its walls hide it.
+// Nobody comes from nowhere: everybody goes from a door to a door (the north buildings' fronts face the camera, the south buildings' doors are
+// on their far sides, so whoever uses them comes out from behind the roof), and the traffic comes and goes through the gate houses. Every
+// route starts and ends inside a building, where its walls hide it.
 // Positions are relative to the area's top-left corner, then shifted by (ox, oy) into world px. The size is kept in step with
 // sceneSize("uav") in scenes.ts.
 //
-//   y   0 ..  22  buildings (north bank): A the pharmacy depot, B an office, C a shop
-//      22 ..  30  pavement                       y 100 .. 102  embankment wall          y 134 .. 142  the river walk (cyclists)
-//      30 ..  70  the yard, with pad A (y = 58)  y 102 .. 132  the river                y 142 .. 178  the customer's square, pad B (y = 154)
-//      70 ..  72  kerb                           y 132 .. 134  embankment wall          y 178 .. 200  buildings (south bank), doors on their north faces
-//      72 .. 100  the road: bike lane 73-78 (y = 75.5), west lane y = 84, centre line y = 90, east lane y = 96
+//   x   0 ..  78  the depot's side                         y   0 ..  20  buildings: the pharmacy (depot) and a kiosk | the shop
+//      78 .. 114  the warehouse complex                       20 ..  28  pavement
+//     114 .. 192  the customer's side                         28 ..  94  the yard, pad A (30, 80) | pad B (160, 80)
+//                                                             94 ..  96  kerb
+//                                                             96 .. 130  the road: in-lane y = 106, out-lane y = 118, parking strip y = 125
+//                                                            130 .. 132  kerb;  132 .. 142 pavement;  142 .. 160 the houses and flats (south)
 
 export const W = 192;
-export const H = 208;
+export const H = 160;
 
 const circle = (r: number): Footprint => ({ kind: "circle", r });
 const rect = (w: number, h: number): Footprint => ({ kind: "rect", w, h });
@@ -33,143 +37,160 @@ export function uavScene(ox: number, oy: number): Scene {
   const route = (...pts: [number, number][]) => pts.map(([x, y]) => at(x, y));
   const props: Prop[] = [];
 
-  // the two stops: the depot's pad in the yard, with the parcel set down west of it (the worker comes from the west), and the customer's on
-  // the river walk's square, with it east of it. Everything shares one world.
-  const padA = at(52, 58);
-  const padB = at(132, 154);
+  // the two stops: the depot's pad in the west yard, with the parcel set down west of it (the worker comes from the north-west), and the
+  // customer's in the east yard, with it east of it (they come from the south-east, across the road). Everything shares one world.
+  const padA = at(30, 80);
+  const padB = at(160, 80);
   const world = createUavWorld([
-    { pad: xz(padA), spot: xz(at(41, 58)), spot2: xz(at(41, 64)) },
-    { pad: xz(padB), spot: xz(at(143, 154)), spot2: xz(at(143, 160)) },
+    { pad: xz(padA), spot: xz(at(19, 80)), spot2: xz(at(19, 86)) },
+    { pad: xz(padB), spot: xz(at(171, 80)), spot2: xz(at(171, 86)) },
   ]);
   props.push({ sprite: "uav-pad", ...padA, angle: 0, uav: { kind: "pad", world, index: 0 } });
   props.push({ sprite: "uav-pad", ...padB, angle: 0, uav: { kind: "pad", world, index: 1 } });
 
-  // ---- the buildings: three along the north (their fronts are the line y = 22), three along the south (22 deep; their fronts, which face the
-  // river walk, are the line y = 178), and the blocks over the ends of the road, the river and the river walk
+  // ---- the buildings. North: the pharmacy (the depot) and a kiosk on the west, the shop on the east (their fronts are the line y = 20). The
+  // warehouse complex between them, from the top of the area to the bottom. South: houses and flats (their fronts, which face the pavement,
+  // are the line y = 142). And a gate house over each road where it comes in at the edge of the area.
   props.push(
-    { sprite: "uav-building-a", ...at(28, 22), solid: rect(56, 20) }, // the pharmacy depot: brick, with its cross and the door the parcels come out of
-    { sprite: "uav-building-b", ...at(91, 22), solid: rect(70, 20) }, // the office
-    { sprite: "uav-building-c", ...at(159, 22), solid: rect(66, 20) }, // the shop
-    { sprite: "uav-building-sl", ...at(32, 200), solid: rect(64, 22) },
-    { sprite: "uav-building-sm", ...at(96, 200), solid: rect(64, 22) },
-    { sprite: "uav-building-sr", ...at(160, 200), solid: rect(64, 22) }, // the customer's
-    { sprite: "uav-building-e", ...at(181, 142), solid: rect(22, 70) }, // east: over the road, the river and the river walk
-    { sprite: "uav-building-e", ...at(11, 100), solid: rect(22, 28) }, // west: over the road...
-    { sprite: "uav-bridge", ...at(11, 134), solid: rect(22, 34) }, // ...the closed bridge, with the river running under it...
-    { sprite: "uav-building-ew", ...at(11, 142), solid: rect(22, 8) } // ...and over the river walk
+    { sprite: "uav-building-a", ...at(30, 20), solid: rect(60, 20) },
+    { sprite: "uav-building-k", ...at(69, 20), solid: rect(18, 20) },
+    { sprite: "uav-building-c", ...at(153, 20), solid: rect(78, 20) },
+    { sprite: "uav-building-wh", ...at(96, 72), solid: rect(36, 72) }, // the warehouse
+    { sprite: "uav-building-of", ...at(96, 112), solid: rect(36, 40) }, // the office tower
+    { sprite: "uav-building-st", ...at(96, 160), solid: rect(36, 48) }, // the storage plant
+    { sprite: "uav-building-sl1", ...at(19, 160), solid: rect(38, 18) },
+    { sprite: "uav-building-sl2", ...at(58, 160), solid: rect(40, 18) },
+    { sprite: "uav-building-sr1", ...at(132, 160), solid: rect(36, 18) },
+    { sprite: "uav-building-sr2", ...at(171, 160), solid: rect(42, 18) }, // the customer's
+    { sprite: "uav-building-gate", ...at(13, 130), solid: rect(26, 34) },
+    { sprite: "uav-building-gate", ...at(179, 130), solid: rect(26, 34) }
   );
 
-  // ---- the street furniture
+  // ---- the yards and the roads: furniture, café tables with people at them, signs that say there is no way through, and parked cars
   props.push(
-    { sprite: "uav-lamp", ...at(20, 68), solid: circle(1.5) },
-    { sprite: "uav-lamp", ...at(96, 68), solid: circle(1.5) },
-    { sprite: "uav-lamp", ...at(150, 68), solid: circle(1.5) },
-    { sprite: "uav-tree", ...at(14, 48), solid: circle(3) },
-    { sprite: "uav-tree", ...at(172, 50), solid: circle(3) },
-    { sprite: "uav-bench", ...at(112, 58), solid: rect(10, 3.2) },
-    { sprite: "uav-signpost", ...at(30, 68), solid: circle(1) }, // the bridge is closed, and the way round is long
-    { sprite: "uav-lamp", ...at(100, 139), angle: Math.PI, solid: circle(1.5) },
-    { sprite: "uav-lamp", ...at(164, 139), angle: Math.PI, solid: circle(1.5) },
-    { sprite: "uav-tree", ...at(24, 162), solid: circle(3) },
-    { sprite: "uav-tree", ...at(174, 162), solid: circle(3) },
-    { sprite: "uav-bench", ...at(80, 166), solid: rect(10, 3.2) },
-    { sprite: "uav-bikerack", ...at(100, 172) }
-  );
-
-  // ---- the river: foam that drifts east, and two boats, a barge that goes east and a small motor boat that goes west (each comes out from
-  // under the bridge or the block and goes in under the other)
-  props.push({ sprite: "uav-ripples", ...at(96, 117), angle: 0, uav: { kind: "ripples" } });
-  const mover = (
-    sprite: string,
-    kind: "ped" | "cyclist" | "car" | "boat",
-    path: { x: number; y: number }[],
-    role: "intruder" | "ambient",
-    extra: { gap?: [number, number]; speed?: number; r?: number } = {}
-  ): Prop => ({ sprite, ...path[0], angle: 0, uav: { kind: "mover", world, mover: kind, path, role, ...extra } });
-  props.push(
-    mover("uav-boat-barge", "boat", route([11, 110], [181, 110]), "ambient", { gap: [12, 22], speed: 12, r: 11 }),
-    mover("uav-boat-small", "boat", route([181, 124], [11, 124]), "ambient", { gap: [9, 18], speed: 20, r: 7 })
+    { sprite: "uav-lamp", ...at(46, 26), solid: circle(1.5) },
+    { sprite: "uav-lamp", ...at(150, 26), solid: circle(1.5) },
+    { sprite: "uav-lamp", ...at(60, 92), solid: circle(1.5) },
+    { sprite: "uav-lamp", ...at(120, 92), solid: circle(1.5) },
+    { sprite: "uav-tree", ...at(8, 36), solid: circle(3) },
+    { sprite: "uav-tree", ...at(8, 92), solid: circle(3) },
+    { sprite: "uav-tree", ...at(70, 88), solid: circle(3) },
+    { sprite: "uav-tree", ...at(184, 52), solid: circle(3) },
+    { sprite: "uav-tree", ...at(184, 92), solid: circle(3) },
+    { sprite: "uav-signpost", ...at(66, 62), solid: circle(1) },
+    { sprite: "uav-signpost", ...at(126, 62), solid: circle(1) },
+    { sprite: "uav-bench", ...at(134, 91), solid: rect(10, 3.2) }, // the bus stop
+    { sprite: "uav-bench", ...at(176, 46), solid: rect(10, 3.2) },
+    { sprite: "uav-cafe-a", ...at(126, 38), angle: 0 },
+    { sprite: "uav-cafe-b", ...at(142, 42), angle: 0 },
+    { sprite: "uav-cafe-c", ...at(158, 38), angle: 0 },
+    { sprite: "uav-parked-red", ...at(33, 125.5), angle: 0 },
+    { sprite: "uav-parked-blue", ...at(67, 125.5), angle: 0 },
+    { sprite: "uav-parked-white", ...at(150, 125.5), angle: 0 },
+    { sprite: "uav-bikerack", ...at(100, 146) }
   );
 
   // ---- the drone, parked on the depot's pad to begin with, and the two parcels (they take turns: one goes out on the drone while the other
-  // comes back), and the people who swap them: the depot's worker out of the pharmacy's door, the customer out of theirs
+  // comes back), and the people who swap them: the depot's worker out of the pharmacy's door, the customer out of their flat's
   props.push({ sprite: "uav-drone", ...padA, angle: 0, uav: { kind: "drone", world } });
   props.push({ sprite: "uav-parcel", ...padA, angle: 0, uav: { kind: "parcel", world, index: 0 } });
   props.push({ sprite: "uav-parcel", ...padA, angle: 0, uav: { kind: "parcel", world, index: 1 } });
-  const toDepot = route([28, 17], [28, 25], [30, 36], [32, 50], [34.5, 58]);
-  const toCustomer = route([152, 183], [152, 176], [158, 166], [153, 157], [149.5, 154]);
+  const toDepot = route([30, 15], [30, 24], [24, 36], [14, 50], [11, 66], [12.5, 80]);
+  const toCustomer = route([166, 147], [166, 141], [166, 134], [168, 129], [170, 112], [172, 98], [176, 88], [177.5, 80]);
   props.push({ sprite: "uav-person", ...toDepot[0], angle: 0, uav: { kind: "person", world, stop: 0, route: toDepot } });
   props.push({ sprite: "uav-customer", ...toCustomer[0], angle: 0, uav: { kind: "person", world, stop: 1, route: toCustomer } });
 
-  // ---- the people and cyclists on the north bank, from door to door (each goes both ways). The drone's schedule sends the intruders through
-  // the depot's ring: two people who go between the office or the shop and the pharmacy by way of the yard, round the north of the pad, and a
-  // cyclist who rides that way too.
-  const officeToDepot = route([91, 17], [91, 25], [84, 34], [70, 38], [58, 40], [46, 40], [34, 36], [28, 28], [28, 17]);
-  const shopToDepot = route([159, 17], [159, 25], [148, 34], [118, 38], [90, 38], [70, 38], [58, 40], [46, 40], [34, 36], [28, 28], [28, 17]);
-  const shopRide = route([159, 17], [159, 25], [146, 34], [110, 40], [80, 42], [52, 41], [36, 36], [28, 28], [28, 17]);
+  const mover = (
+    sprite: string,
+    kind: "ped" | "cyclist" | "car",
+    path: { x: number; y: number }[],
+    role: "intruder" | "ambient",
+    extra: { gap?: [number, number]; speed?: number; r?: number; stops?: { at: number; secs: [number, number] }[] } = {}
+  ): Prop => ({ sprite, ...path[0], angle: 0, uav: { kind: "mover", world, mover: kind, path, role, ...extra } });
+
+  // ---- the depot's side. The drone's schedule sends the intruders through pad A's ring: two people who go from the pharmacy's door round the
+  // east side of the pad to the kiosk, a courier who rides in from the gate to the warehouse's door, and a taxi on the road.
+  const stroll = route([30, 15], [30, 24], [42, 34], [50, 48], [50, 64], [50, 80], [56, 68], [62, 46], [66, 28], [69, 22], [69, 15]);
+  const courier = route([8, 100], [60, 100], [70, 104], [76, 112], [82, 118]);
+  const roadA = route([10, 106], [62, 106], [72, 108], [75, 112], [72, 116], [62, 118], [10, 118]);
   props.push(
-    mover("uav-ped-a", "ped", officeToDepot, "intruder"),
-    mover("uav-ped-d", "ped", shopToDepot, "intruder"),
-    mover("uav-cyclist-a", "cyclist", shopRide, "intruder"),
-    // the pavement along the buildings' fronts, clear of the ring
-    mover("uav-ped-b", "ped", route([159, 17], [159, 25], [150, 26], [100, 26], [91, 25], [91, 17]), "ambient", { gap: [4, 9] }),
-    mover("uav-ped-c", "ped", route([91, 17], [91, 25], [82, 28], [36, 28], [28, 25], [28, 17]), "ambient", { gap: [5, 11] }),
-    // the bike lane along the road's north edge, in and out of the blocks over the road's ends: it runs through the depot's ring
-    mover("uav-cyclist-c", "cyclist", route([8, 75.5], [184, 75.5]), "ambient", { gap: [22, 36] })
+    mover("uav-ped-a", "ped", stroll, "intruder"),
+    mover("uav-ped-d", "ped", stroll, "intruder"),
+    mover("uav-cyclist-a", "cyclist", courier, "intruder"),
+    mover("uav-car-taxi", "car", roadA, "intruder"),
+    // on their own: along the pavement between the pharmacy and the kiosk, along the pavement in front of the flats...
+    mover("uav-ped-b", "ped", route([30, 15], [30, 22], [38, 25], [60, 25], [69, 22], [69, 15]), "ambient", { gap: [5, 10] }),
+    mover("uav-ped-c", "ped", route([19, 147], [19, 140], [26, 136], [52, 136], [58, 140], [58, 147]), "ambient", { gap: [6, 12] }),
+    // ...a car that parks at the kerb for a good while and goes, and a truck for the warehouse, which stops at its end of the road
+    mover("uav-car-blue", "car", route([10, 106], [62, 106], [72, 108], [75, 112], [72, 116], [62, 118], [56, 122], [50, 125.5], [44, 122], [36, 118], [10, 118]), "ambient", {
+      gap: [24, 40],
+      stops: [{ at: 7, secs: [18, 30] }],
+    }),
+    mover("uav-truck", "car", route([10, 106], [58, 106], [66, 106], [72, 108], [75, 112], [72, 116], [62, 118], [10, 118]), "ambient", {
+      gap: [40, 70],
+      speed: 36,
+      r: 12,
+      stops: [{ at: 2, secs: [10, 16] }],
+    })
   );
 
-  // ---- the traffic on the road: a taxi that the schedule sends through the depot's ring on the near lane (westbound, y = 84), and the rest,
-  // which keeps to the lanes whatever the drone is doing. Cars stop for whoever is in their way (a queue).
-  const west = route([181, 84], [11, 84]);
-  const east = route([11, 96], [181, 96]);
+  // ---- the customer's side: two people who go from the flats across the road and past the west side of pad B to the shop, a courier who rides
+  // in from the gate to the warehouse's other door, a taxi on the road, and a bus that stops at its stop
+  const crossing = route([132, 147], [132, 141], [142, 136], [147, 132], [147, 98], [143, 90], [142, 76], [142, 62], [146, 44], [152, 30], [159, 22], [159, 15]);
+  const courierB = route([184, 100], [124, 100], [118, 106], [112, 114]);
+  const roadB = route([182, 106], [130, 106], [122, 108], [119, 112], [122, 116], [130, 118], [182, 118]);
   props.push(
-    mover("uav-car-taxi", "car", west, "intruder"),
-    mover("uav-van", "car", west, "ambient", { gap: [26, 42], speed: 40, r: 9.5 }),
-    mover("uav-car-blue", "car", east, "ambient", { gap: [6, 12] }),
-    mover("uav-car-white", "car", east, "ambient", { gap: [9, 17] })
+    mover("uav-ped-a", "ped", crossing, "intruder"),
+    mover("uav-ped-d", "ped", crossing, "intruder"),
+    mover("uav-cyclist-b", "cyclist", courierB, "intruder"),
+    mover("uav-car-taxi", "car", roadB, "intruder"),
+    mover("uav-ped-e", "ped", route([132, 147], [132, 141], [140, 136], [158, 136], [166, 141], [166, 147]), "ambient", { gap: [6, 12] }),
+    mover("uav-cyclist-c", "cyclist", route([184, 150], [184, 140], [176, 136], [124, 136], [118, 130], [112, 126]), "ambient", { gap: [26, 42] }),
+    mover("uav-bus", "car", route([182, 106], [140, 106], [134, 103.5], [130, 102.5], [124, 106], [118, 109], [116, 112], [118, 115], [124, 118], [182, 118]), "ambient", {
+      gap: [40, 70],
+      speed: 32,
+      r: 12,
+      stops: [{ at: 3, secs: [7, 12] }],
+    })
   );
 
-  // ---- the people and cyclists on the south bank (the customer's): two people who go between the buildings on the river walk's square, by way of
-  // the walk, across the customer's ring, and two cyclists, one along the walk and one who comes out of a door and joins it
-  const acrossSquare = route([32, 183], [32, 176], [44, 152], [64, 146], [86, 142], [106, 140], [124, 139], [150, 139], [160, 146], [160, 164], [152, 176], [152, 183]);
-  props.push(
-    mover("uav-ped-a", "ped", acrossSquare, "intruder"),
-    mover("uav-ped-d", "ped", acrossSquare, "intruder"),
-    mover("uav-cyclist-b", "cyclist", route([182, 137], [10, 137]), "intruder"),
-    mover("uav-cyclist-a", "cyclist", route([32, 183], [32, 176], [50, 160], [88, 148], [112, 140], [140, 137], [182, 137]), "intruder"),
-    // and on their own, clear of the ring
-    mover("uav-ped-c", "ped", route([32, 183], [32, 176], [44, 152], [64, 146], [86, 150], [96, 162], [96, 172], [96, 183]), "ambient", { gap: [6, 13] }),
-    mover("uav-cyclist-c", "cyclist", route([10, 137], [182, 137]), "ambient", { gap: [26, 42] })
-  );
-
-  // ---- the ground: pavements, the yard, the road with its bike lane and centre line, the embankment walls, the river, the river walk and the square
+  // ---- the ground: pavements, the yards, the roads, and the pads
   const strip = (x0: number, y0: number, x1: number, y1: number) => [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
   const PAVEMENT = { fill: "#8c8e98", speckle: ["#7e808a", "#9a9ca6"] };
-  const PLAZA = { fill: "#7d808b", speckle: ["#6e717b", "#8a8d98"] };
+  const YARD = { fill: "#7d808b", speckle: ["#6e717b", "#8a8d98"] };
+  const ROAD = { fill: "#2b2c33", speckle: ["#24252b", "#383a43"] };
   const KERB = "#b4b6bf";
-  const decals: Decal[] = [
-    { kind: "pool", points: strip(0, 22, W, 30), ...PAVEMENT },
-    { kind: "pool", points: strip(10, 30, 182, 70), ...PLAZA }, // the yard
-    { kind: "pool", points: strip(0, 70, W, 72), fill: KERB },
-    { kind: "pool", points: strip(0, 72, W, 100), fill: "#2b2c33", speckle: ["#24252b", "#383a43"] }, // the road
-    { kind: "pool", points: strip(0, 73, W, 78), fill: "#2f6f4a", speckle: ["#285f40", "#38805a"] }, // the bike lane
-    { kind: "pool", points: strip(0, 100, W, 102), fill: KERB },
-    { kind: "pool", points: strip(0, 102, W, 132), fill: "#2f6f9f", speckle: ["#3a80b4", "#295f8c"] }, // the river
-    { kind: "pool", points: strip(0, 132, W, 134), fill: KERB },
-    { kind: "pool", points: strip(0, 134, W, 142), ...PAVEMENT }, // the river walk
-    { kind: "pool", points: strip(10, 142, 182, 178), ...PLAZA }, // the customer's square
-    { kind: "pool", points: strip(0, 178, W, H), ...PAVEMENT },
+  const decals: Decal[] = [];
+  for (const [x0, x1] of [
+    [0, 78],
+    [114, W],
+  ])
+    decals.push(
+      { kind: "pool", points: strip(x0, 20, x1, 28), ...PAVEMENT },
+      { kind: "pool", points: strip(x0, 28, x1, 94), ...YARD },
+      { kind: "pool", points: strip(x0, 94, x1, 96), fill: KERB },
+      { kind: "pool", points: strip(x0, 96, x1, 130), ...ROAD },
+      { kind: "pool", points: strip(x0, 130, x1, 132), fill: KERB },
+      { kind: "pool", points: strip(x0, 132, x1, H), ...PAVEMENT }
+    );
+  decals.push(
     { kind: "frame", ...padA, w: 24, h: 24, angle: 0, color: "#f4f4f4", fill: "#3a3e4a" },
-    { kind: "frame", ...padB, w: 24, h: 24, angle: 0, color: "#f4f4f4", fill: "#3a3e4a" },
-  ];
-  for (let x = 24; x < W - 24; x += 16) decals.push({ kind: "pool", points: strip(x, 89, x + 8, 91), fill: "#c9a921" }); // the road's centre line
+    { kind: "frame", ...padB, w: 24, h: 24, angle: 0, color: "#f4f4f4", fill: "#3a3e4a" }
+  );
+  for (const [x0, x1] of [
+    [30, 70],
+    [124, 160],
+  ])
+    for (let x = x0; x < x1; x += 12) decals.push({ kind: "pool", points: strip(x, 111, x + 7, 113), fill: "#c9a921" }); // the roads' centre lines
+  for (const x of [142, 162])
+    for (let y = 98; y < 128; y += 4) decals.push({ kind: "pool", points: strip(x, y, x + (x === 142 ? 10 : 12), y + 2), fill: "#f4f4f4" }); // the zebra crossings
 
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: { x: ox + 10, y: oy + 30, w: 172, h: 150 },
-    labelAt: { x: ox + 91, y: oy + 8 },
-    labelHeight: 44, // above the office
-    height: 46, // the drone crossing the river
+    building: { x: ox + 10, y: oy + 30, w: 172, h: 100 },
+    labelAt: { x: ox + 96, y: oy + 10 },
+    labelHeight: 42, // above the office tower
+    height: 46, // the drone crossing the roofs
     props,
     decals,
   };

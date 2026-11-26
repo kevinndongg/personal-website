@@ -4,7 +4,7 @@
 /** The pads' keep-out ring: the drone will not come down while anything is inside it (world px). */
 export const RING = 20;
 
-export type MoverKind = "ped" | "cyclist" | "car" | "boat";
+export type MoverKind = "ped" | "cyclist" | "car";
 
 /** What a mover leaves for the others to see: where it is (world px, z being the world's y), how big, which way and how fast, and when it last said so. */
 export interface MoverInfo {

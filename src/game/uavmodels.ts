@@ -345,8 +345,11 @@ const CARS: Record<string, { body: string; roof?: string }> = {
   white: { body: "#e9ecf2" },
 };
 
-/** A small car facing +x, with the detection box, turning its wheels when it is told (`userData.pose`, `userData.setAlert`). */
-export function carModel(key: string): Group {
+/**
+ * A small car facing +x, with the detection box, turning its wheels when it is told (`userData.pose`, `userData.setAlert`). A parked one
+ * (`alertable` false) is plain and can be joined with the rest of the street.
+ */
+export function carModel(key: string, alertable = true): Group {
   const c = CARS[key] ?? CARS.blue;
   const g = new Group();
   g.add(box(15, 2.6, 7, c.body, 0, 1, 0));
@@ -369,12 +372,14 @@ export function carModel(key: string): Group {
       g.add(w);
       wheels.push(w);
     }
-  const det = detectionBox(g, 9.6, 5.6, 3.8);
-  g.userData.setAlert = det.set;
-  g.userData.pose = ({ phase }: RidePose) => {
-    for (const w of wheels) w.rotation.z = -phase;
-  };
-  markMoving(g, ...wheels, det.bbox);
+  if (alertable) {
+    const det = detectionBox(g, 9.6, 5.6, 3.8);
+    g.userData.setAlert = det.set;
+    g.userData.pose = ({ phase }: RidePose) => {
+      for (const w of wheels) w.rotation.z = -phase;
+    };
+    markMoving(g, ...wheels, det.bbox);
+  }
   return g;
 }
 
@@ -414,22 +419,28 @@ interface BuildingStyle {
   roof: string;
   trim: string;
   h: number;
-  /** Height of the first row of windows, and how far apart the rows are. */
+  /** Height of the first row of windows, and how far apart the rows are (none: a blank wall). */
   y0: number;
   rowStep: number;
+  windows?: boolean;
   /** Where the door is, along the building's front (from its middle). */
   doorX?: number;
 }
 
 const BUILDINGS: Record<string, BuildingStyle> = {
-  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24, y0: 11, rowStep: 7 }, // brick: the depot, with its pharmacy cross and the door the parcels come out of
-  b: { color: "#6f7f94", roof: "#3a4250", trim: "#c4ccd8", h: 32, y0: 9, rowStep: 7 }, // an office, the tallest
-  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 22, y0: 12, rowStep: 7 }, // a shop
-  sl: { color: "#b9805a", roof: "#5a4034", trim: "#e0cfb4", h: 15, y0: 4, rowStep: 6.5 }, // across the river
-  sm: { color: "#8a7fa0", roof: "#4a4260", trim: "#d8d2e2", h: 17, y0: 4, rowStep: 6.5 },
-  sr: { color: "#7f9a8a", roof: "#3f524a", trim: "#d4dcd6", h: 15, y0: 4, rowStep: 6.5, doorX: -8 }, // the customer's
-  e: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 18, y0: 4, rowStep: 7 }, // a block built over the road, the river and the river walk at the east end
-  ew: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 12, y0: 3, rowStep: 7 }, // and the pieces of it at the west end
+  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24, y0: 11, rowStep: 7, windows: true }, // brick: the depot, with its pharmacy cross and the door the parcels come out of
+  k: { color: "#d9a93c", roof: "#6a5a2c", trim: "#f0e2b4", h: 16, y0: 7, rowStep: 6, windows: true }, // a kiosk beside it
+  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 22, y0: 12, rowStep: 7, windows: true, doorX: 6 }, // a shop, with café tables in front
+  // the warehouse complex between the two stops, which has no way through: a long windowless warehouse, an office tower, a storage plant
+  wh: { color: "#9ea1a9", roof: "#5a5e6a", trim: "#c8cad2", h: 26, y0: 0, rowStep: 7 },
+  of: { color: "#5f7f9a", roof: "#33424f", trim: "#c4ccd8", h: 30, y0: 6, rowStep: 7, windows: true },
+  st: { color: "#8a8d96", roof: "#4a4d57", trim: "#c8cad2", h: 22, y0: 0, rowStep: 7 },
+  // across the roads, the houses and flats of the two sides: low, so that the road in front of them stays in view
+  sl1: { color: "#b9805a", roof: "#5a4034", trim: "#e0cfb4", h: 12, y0: 3, rowStep: 6, windows: true },
+  sl2: { color: "#8a7fa0", roof: "#4a4260", trim: "#d8d2e2", h: 14, y0: 3, rowStep: 6, windows: true },
+  sr1: { color: "#7f9a8a", roof: "#3f524a", trim: "#d4dcd6", h: 12, y0: 3, rowStep: 6, windows: true },
+  sr2: { color: "#c47a62", roof: "#5a3a34", trim: "#e8d0c4", h: 14, y0: 3, rowStep: 6, windows: true, doorX: -5 }, // the customer's
+  gate: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 18, y0: 4, rowStep: 7, windows: true }, // a gate house built over the road at the edge of the area
 };
 
 /** A block of the street, `w` wide and `d` deep, its front (+z, the south) to the camera and its back door on the north side. */
@@ -441,15 +452,18 @@ export function buildingModel(key: string, w: number, d: number): Group {
   g.add(box(w + 0.6, 1.6, d + 0.6, c.trim, 0, 0, 0));
 
   // windows in rows, a few of them lit
-  const cols = Math.max(2, Math.floor((w - 6) / 8));
-  const step = (w - 6) / cols;
-  for (let row = 0; c.y0 + row * c.rowStep + 3.6 <= c.h - 1.5; row++)
-    for (let i = 0; i < cols; i++) {
-      const lit = (i * 7 + row * 13 + key.charCodeAt(0)) % 5 === 0;
-      g.add(box(4.4, 3.6, 0.4, lit ? "#f3d98a" : "#27344d", -w / 2 + 3 + step * (i + 0.5), c.y0 + row * c.rowStep, d / 2 + 0.2));
-    }
+  if (c.windows) {
+    const cols = Math.max(2, Math.floor((w - 6) / 8));
+    const step = (w - 6) / cols;
+    for (let row = 0; c.y0 + row * c.rowStep + 3.6 <= c.h - 1.5; row++)
+      for (let i = 0; i < cols; i++) {
+        const lit = (i * 7 + row * 13 + key.charCodeAt(0)) % 5 === 0;
+        g.add(box(4.4, 3.6, 0.4, lit ? "#f3d98a" : "#27344d", -w / 2 + 3 + step * (i + 0.5), c.y0 + row * c.rowStep, d / 2 + 0.2));
+      }
+  }
 
   const door = (x: number, z: number) => g.add(box(6, 9, 0.6, "#3b2a1e", x, 0, z)); // a door on the face at z
+  const roof = c.h + 1.4;
   if (key === "a") {
     door(0, d / 2 + 0.2);
     g.add(box(9, 0.7, 3.4, "#d8322c", 0, 9.4, d / 2 + 1.5)); // its awning
@@ -458,99 +472,144 @@ export function buildingModel(key: string, w: number, d: number): Group {
     g.add(box(8, 8, 0.5, "#f4f4f4", 15, 11.5, d / 2 + 0.3));
     g.add(box(5.6, 1.8, 0.6, "#2fa84f", 15, 14.6, d / 2 + 0.35));
     g.add(box(1.8, 5.6, 0.6, "#2fa84f", 15, 12.7, d / 2 + 0.35));
-    g.add(box(5, 3, 4, "#9aa0ab", w / 4, c.h + 1.4, 0)); // an air conditioner on the roof
-  } else if (key === "b") {
-    g.add(box(w - 10, 6, 0.5, "#8fc9dc", 0, 1.6, d / 2 + 0.2)); // the lobby glass
-    door(0, d / 2 + 0.3);
-    g.add(cyl(3, 3, 5, "#7a5a3a", w / 4, c.h + 1.4, 0, 12)); // a water tank
+    g.add(box(5, 3, 4, "#9aa0ab", w / 4, roof, 0)); // an air conditioner on the roof
+  } else if (key === "k") {
+    door(0, d / 2 + 0.2);
+    g.add(box(w - 2, 0.7, 3, "#2f74e0", 0, 9.2, d / 2 + 1.4)); // the awning
   } else if (key === "c") {
-    g.add(box(w - 12, 6, 0.5, "#9fd4e8", 0, 1.6, d / 2 + 0.2)); // the shop window
-    door(0, d / 2 + 0.3);
+    g.add(box(w - 12, 6, 0.5, "#9fd4e8", -6, 1.6, d / 2 + 0.2)); // the shop window
+    door(c.doorX ?? 0, d / 2 + 0.3);
     const n = 6;
     for (let i = 0; i < n; i++) g.add(box((w - 10) / n, 0.7, 3.2, i % 2 ? "#f4f4f4" : "#d8322c", -(w - 10) / 2 + ((w - 10) / n) * (i + 0.5), 8.5, d / 2 + 1.6));
-    g.add(box(5, 3, 4, "#9aa0ab", -w / 4, c.h + 1.4, 0));
-  } else if (key === "sl" || key === "sm" || key === "sr") {
-    door(c.doorX ?? 0, -d / 2 - 0.2); // (the doors that open onto the river walk are on the north side: they are out of sight from the south)
-    g.add(box(5, 2.4, 4, "#9aa0ab", w / 5, c.h + 1.4, 0)); // an air conditioner on the roof
+    g.add(box(5, 3, 4, "#9aa0ab", -w / 4, roof, 0));
+  } else if (key === "wh") {
+    // the warehouse: ribbed walls, skylights and vents on a flat roof, loading doors on both long sides
+    for (let z = -d / 2 + 5; z < d / 2 - 4; z += 14) {
+      g.add(box(0.8, 9, 7, "#4a4d57", -w / 2 - 0.3, 0, z)); // (the doors face the two yards; the camera sees them edge-on)
+      g.add(box(0.8, 9, 7, "#4a4d57", w / 2 + 0.3, 0, z));
+    }
+    for (const z of [-d / 2 + 14, 0, d / 2 - 14]) g.add(box(w - 14, 0.8, 6, "#a8d0e0", 0, roof, z)); // skylights
+    g.add(cyl(2.2, 2.2, 5, "#7a7e8a", w / 2 - 6, roof, -d / 2 + 6, 10)); // a vent
+    g.add(cyl(2.2, 2.2, 5, "#7a7e8a", -w / 2 + 6, roof, d / 2 - 6, 10));
+    g.add(box(w, 1.2, 0.5, "#d8322c", 0, c.h - 3, d / 2 + 0.3)); // a stripe along the end
+  } else if (key === "of") {
+    g.add(box(0.7, 8, 0.7, "#2a2d36", w / 4, roof, 0)); // an aerial
+    g.add(box(8, 3, 6, "#9aa0ab", -w / 4, roof, 0));
+    g.add(box(w - 6, 0.9, 0.5, "#f4f4f4", 0, c.h - 3, d / 2 + 0.3));
+  } else if (key === "st") {
+    // the storage plant: tall tanks beside it and pipes across the roof
+    for (const [x, z, r] of [
+      [-w / 4, -d / 4, 6],
+      [w / 4, d / 5, 5],
+      [-w / 5, d / 3, 4.5],
+    ] as const)
+      g.add(cyl(r, r, c.h + 8, "#c8cad2", x, 0, z, 14));
+    g.add(box(w - 4, 0.8, 1.2, "#d8322c", 0, roof + 1.5, 0));
+  } else if (key.startsWith("sl") || key.startsWith("sr")) {
+    door(c.doorX ?? 0, -d / 2 - 0.2); // (the doors that open onto the pavement are on the north side: they are out of sight from the south)
+    g.add(box(5, 2.4, 4, "#9aa0ab", w / 5, roof, 0)); // an air conditioner on the roof
   }
   return g;
 }
 
-/**
- * The bridge at the west end, closed: a low deck over the river, side walls, a barrier across each end, and a "closed" sign. The river runs
- * under it (east-west), so a boat that goes in at one side is out of sight until it comes out at the other. `w` along the river, `d` across it.
- */
-export function bridgeModel(w: number, d: number): Group {
-  const g = new Group();
-  g.add(box(w, 10, d, "#8f929c", 0, 0, 0));
-  g.add(box(w + 0.6, 0.6, d + 0.4, "#a9acb4", 0, 10, 0));
-  for (const x of [-(w / 2 - 0.6), w / 2 - 0.6]) g.add(box(1.2, 3, d, "#5a5e6a", x, 10.6, 0)); // the walls along its sides
-  for (const z of [-(d / 2 - 3), d / 2 - 3]) {
-    // the barriers across its ends, striped red and white
-    const n = 4;
-    for (let i = 0; i < n; i++) g.add(box((w - 3) / n, 1.8, 1, i % 2 ? "#f4f4f4" : "#d8322c", -(w - 3) / 2 + ((w - 3) / n) * (i + 0.5), 11.6, z));
-    for (const x of [-(w / 2 - 2), w / 2 - 2]) g.add(box(0.8, 3.4, 0.8, "#2a2d36", x, 10.6, z));
-  }
-  g.add(box(0.7, 5, 0.7, "#2a2d36", 0, 10.6, d / 2 - 3.8)); // the sign: a post...
-  g.add(box(9, 3.4, 0.5, "#d8322c", 0, 15.6, d / 2 - 3.8)); // ...a red board...
-  g.add(box(7, 0.9, 0.6, "#f4f4f4", 0, 16.8, d / 2 - 3.8)); // ...with a white bar across it
-  return g;
-}
-
-/** A signpost on the river walk: the bridge is closed, and the way round is a long one. */
+/** A signpost in a yard: there is no way through the block, and the way round is a long one. */
 export function signpostModel(): Group {
   const g = new Group();
   g.add(cyl(0.5, 0.6, 14, "#2a2d36", 0, 0, 0, 8));
-  g.add(box(11, 3.6, 0.5, "#2f74e0", 1.5, 10, 0.5)); // a board pointing the way round...
-  g.add(box(3, 1.6, 0.6, "#f4f4f4", 6.2, 11, 0.55)); // ...with an arrowhead
-  g.add(box(6, 0.8, 0.6, "#f4f4f4", 0, 10.4, 0.55));
-  g.add(box(9, 3.2, 0.5, "#d8322c", -1, 5.8, -0.5)); // and "closed" under it
-  g.add(box(7, 0.8, 0.6, "#f4f4f4", -1, 7, -0.55));
+  g.add(box(9, 3.2, 0.5, "#d8322c", 0, 11, 0.5)); // a red board: no through route...
+  g.add(box(7, 0.8, 0.6, "#f4f4f4", 0, 11, 0.55));
+  g.add(box(11, 3.6, 0.5, "#2f74e0", 1.5, 6.4, 0.5)); // ...and a blue one pointing the long way round
+  g.add(box(3, 1.6, 0.6, "#f4f4f4", 6.2, 7.4, 0.55)); // with an arrowhead
+  g.add(box(6, 0.8, 0.6, "#f4f4f4", 0, 6.8, 0.55));
   return g;
 }
 
-// ---------------------------------------------------------------- the river
+// ---------------------------------------------------------------- the big vehicles
 
-/** A boat on the river, bow at +x. `barge`: a flat barge with containers, 20 long; otherwise a small white motor boat, 12 long. */
-export function boatModel(key: string): Group {
+/** A delivery truck facing +x, for the warehouse: a cab and a long white box with a red stripe. */
+export function truckModel(): Group {
   const g = new Group();
-  if (key === "barge") {
-    g.add(box(20, 2.6, 6.6, "#7a2f2a", 0, 0.2, 0)); // the hull, mostly under the water
-    g.add(box(19.6, 0.6, 6.2, "#2a2d36", 0, 2.8, 0)); // the deck
-    g.add(box(3.4, 4.4, 5.2, "#e9ecf2", -7.4, 3.4, 0)); // the wheelhouse at the stern
-    g.add(box(2.6, 0.6, 5.6, "#2a2d36", -7.4, 7.8, 0));
-    const colors = ["#2f74e0", "#e8873c", "#2fa84f"];
-    for (let i = 0; i < 3; i++) g.add(box(4.2, 3.4, 4.4, colors[i], -1.8 + i * 4.8, 3.4, 0)); // the containers
-    g.add(box(0.5, 2.2, 0.5, "#f4f4f4", 9.4, 3.4, 0)); // a mast at the bow
-  } else {
-    g.add(box(12, 1.8, 4.4, "#e9ecf2", 0, 0.2, 0));
-    g.add(box(12.2, 0.7, 4.6, "#2f74e0", 0, 1.2, 0)); // the stripe
-    g.add(box(4, 2.4, 3.6, "#e9ecf2", -1.4, 2, 0)); // the cabin...
-    g.add(box(0.4, 1.4, 3.2, "#1b2a4a", 0.7, 2.6, 0)); // ...and its windscreen
-    g.add(box(2.4, 1.4, 1.2, "#2a2d36", -5.4, 2, 0)); // the engine
+  g.add(box(14, 7.4, 7.2, "#e9ecf2", -3, 1.6, 0)); // the box
+  g.add(box(14.1, 1.2, 7.3, "#d8322c", -3, 3.8, 0)); // the stripe
+  g.add(box(6, 5.2, 7, "#2f74e0", 7, 1.4, 0)); // the cab
+  g.add(box(0.3, 2.2, 5.8, "#1b2a4a", 10.05, 4.2, 0)); // the windscreen
+  g.add(box(2.6, 2, 7.2, "#1b2a4a", 8.4, 4.2, 0)); // the side windows
+  for (const z of [-2.4, 2.4]) {
+    g.add(box(0.3, 0.8, 1.3, "#fff6c8", 10.05, 2.4, z));
+    g.add(box(0.3, 0.8, 1.3, "#ff5a4a", -10.05, 2.6, z));
   }
+  const wheels: Group[] = [];
+  for (const x of [-7, -2, 7])
+    for (const z of [-3.4, 3.4]) {
+      const w = wheelGroup(2, 1.4);
+      w.position.set(x, 2, z);
+      g.add(w);
+      wheels.push(w);
+    }
+  const det = detectionBox(g, 11.6, 5.8, 4);
+  g.userData.setAlert = det.set;
+  g.userData.pose = ({ phase }: RidePose) => {
+    for (const w of wheels) w.rotation.z = -phase;
+  };
+  markMoving(g, ...wheels, det.bbox);
   return g;
 }
 
-/** Streaks of foam on the water that drift east, go in under the block at that end and come out again from under the bridge. `userData.animate` moves them. */
-export function ripplesModel(): Group {
+/** A city bus facing +x: teal and white, a band of windows, a destination board over the windscreen. */
+export function busModel(): Group {
   const g = new Group();
-  const mat = new MeshBasicMaterial({ color: "#b9dcf0" });
-  const SPAN = 148; // the river between the bridge and the block
-  const streaks = Array.from({ length: 16 }, (_, i) => {
-    const m = new Mesh(new BoxGeometry(2.2 + (i % 3) * 1.1, 0.12, 0.55), mat);
-    const x0 = ((i * 53) % SPAN) - SPAN / 2;
-    const z = (((i * 37) % 24) - 12) * 0.95;
-    m.position.set(x0, 0.12, z);
-    g.add(m);
-    return { m, x0, speed: 4 + ((i * 7) % 5) };
-  });
-  g.userData.animate = ({ t }: AnimCtx) => {
-    for (const s of streaks) {
-      const x = (((s.x0 + SPAN / 2 + t * s.speed) % SPAN) + SPAN) % SPAN;
-      s.m.position.x = x - SPAN / 2;
+  g.add(box(24, 3.2, 7.4, "#2fa8a0", 0, 1.4, 0));
+  g.add(box(23.6, 4.4, 7.2, "#e9ecf2", 0, 4.6, 0));
+  g.add(box(21, 2.2, 7.5, "#1b2a4a", -0.8, 5.4, 0)); // the band of windows
+  g.add(box(0.3, 2.8, 6.2, "#1b2a4a", 11.8, 5.2, 0)); // the windscreen
+  g.add(box(0.3, 1, 5, "#f2c230", 11.85, 8, 0)); // the destination board
+  g.add(box(23.8, 0.5, 7.2, "#cfd3da", 0, 9, 0)); // the roof
+  g.add(box(6, 0.6, 2.4, "#9aa0ab", -5, 9.5, 0));
+  for (const z of [-2.6, 2.6]) {
+    g.add(box(0.3, 0.8, 1.3, "#fff6c8", 12, 2.4, z));
+    g.add(box(0.3, 0.8, 1.3, "#ff5a4a", -12, 2.4, z));
+  }
+  const wheels: Group[] = [];
+  for (const x of [-7.5, 7.5])
+    for (const z of [-3.5, 3.5]) {
+      const w = wheelGroup(2, 1.4);
+      w.position.set(x, 2, z);
+      g.add(w);
+      wheels.push(w);
     }
+  const det = detectionBox(g, 13.4, 5.8, 4.4);
+  g.userData.setAlert = det.set;
+  g.userData.pose = ({ phase }: RidePose) => {
+    for (const w of wheels) w.rotation.z = -phase;
   };
+  markMoving(g, ...wheels, det.bbox);
+  return g;
+}
+
+// ---------------------------------------------------------------- the café
+
+/** A café table under an umbrella with two people sitting at it (`key` picks their clothes). Nothing moves. */
+export function cafeModel(key: string): Group {
+  const g = new Group();
+  const a = PEDS[key] ?? PEDS.a;
+  const b = PEDS[key === "b" ? "d" : "b"];
+  g.add(cyl(3.4, 3.4, 0.6, "#f4f4f4", 0, 4.4, 0, 14)); // the table top
+  g.add(cyl(0.5, 0.5, 4.4, "#2a2d36", 0, 0, 0, 8)); // its leg
+  g.add(cyl(0.3, 0.3, 11, "#2a2d36", 0, 0, 0, 6)); // the umbrella's pole
+  g.add(cyl(0.4, 6.2, 1.8, key === "a" ? "#d8322c" : key === "b" ? "#2f74e0" : "#2fa84f", 0, 10.2, 0, 12)); // the umbrella
+  // two people, sitting either side: legs forward, back up, hands on the table
+  for (const [sx, who] of [
+    [-1, a],
+    [1, b],
+  ] as const) {
+    const px = sx * 6;
+    g.add(box(3, 0.6, 3, "#3b2a1e", px, 2.2, 0)); // the chair
+    g.add(box(2.4, 2.2, 3.4, who.pants, px - sx * 0.2, 2.8, 0)); // lap
+    g.add(box(2.4, 1.2, 1.2, who.pants, px + sx * -1.4, 1.6, -1)); // knees
+    g.add(box(2.2, 4.4, 3.6, who.shirt, px + sx * 0.6, 5, 0)); // torso
+    g.add(box(2.8, 2.8, 2.8, who.skin, px + sx * 0.6, 9.4, 0)); // head
+    g.add(box(3.1, 0.9, 3.1, who.hair, px + sx * 0.6, 12, 0));
+  }
   return g;
 }
 
@@ -610,7 +669,8 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
   if (key.startsWith("ped-")) return pedModel(key.slice(4));
   if (key.startsWith("cyclist-")) return cyclistModel(key.slice(8));
   if (key.startsWith("car-")) return carModel(key.slice(4));
-  if (key.startsWith("boat-")) return boatModel(key.slice(5));
+  if (key.startsWith("parked-")) return carModel(key.slice(7), false);
+  if (key.startsWith("cafe-")) return cafeModel(key.slice(5));
   switch (key) {
     case "drone":
       return droneModel();
@@ -624,12 +684,12 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
       return pedModel("worker");
     case "customer":
       return pedModel("customer");
-    case "bridge":
-      return bridgeModel(w, d);
     case "signpost":
       return signpostModel();
-    case "ripples":
-      return ripplesModel();
+    case "truck":
+      return truckModel();
+    case "bus":
+      return busModel();
     case "van":
       return vanModel();
     case "lamp":

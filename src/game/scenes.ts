@@ -66,28 +66,30 @@ export interface Prop {
 
 /**
  * The movers of the urban landing area, in world px, all sharing one `world` (see uavworld.ts). A delivery drone shuttles between two pads
- * on opposite banks of a river (so nobody could walk the parcels across): at each one it sets down what it brought, a person comes out of a
- * door to swap it for the parcel that goes back, and it flies on. Coming down, it watches the pad's keep-out ring: whatever walks, rides or
- * drives into it makes it climb and wait. `intruder` movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the
- * street on their own. Every route starts and ends out of sight, inside a building or under a block over the road or the river, so that
- * nobody appears from nowhere. A `person` walks `route` (from the door to where they stand to swap the parcels) and back.
+ * on either side of a warehouse complex that has no way through (so nobody could carry the parcels across): at each one it sets down what
+ * it brought, a person comes out of a door to swap it for the parcel that goes back, and it flies on over the roofs. Coming down, it watches
+ * the pad's keep-out ring: whatever walks, rides or drives into it makes it climb and wait. `intruder` movers are sent into the ring by the
+ * drone's own schedule, `ambient` ones keep to the street on their own. Every route starts and ends out of sight, inside a building or
+ * under a gate house over the road, so that nobody appears from nowhere. A `person` walks `route` (from the door to where they stand to
+ * swap the parcels) and back.
  */
 export type UavActor =
   | { kind: "pad"; world: UavWorld; index: 0 | 1 }
   | { kind: "drone"; world: UavWorld }
   | { kind: "parcel"; world: UavWorld; index: 0 | 1 }
   | { kind: "person"; world: UavWorld; stop: 0 | 1; route: { x: number; y: number }[] }
-  | { kind: "ripples" }
   | {
       kind: "mover";
       world: UavWorld;
-      mover: "ped" | "cyclist" | "car" | "boat";
+      mover: "ped" | "cyclist" | "car";
       path: { x: number; y: number }[];
       role: "intruder" | "ambient";
       gap?: [number, number];
       speed?: number;
-      /** How big it is, for the others to keep clear of it (a van is bigger than a car). */
+      /** How big it is, for the others to keep clear of it (a bus is bigger than a car). */
       r?: number;
+      /** Where it stops for a while on the way: the index of the waypoint, and how long (seconds, a range): a bus at its stop, a car parking. */
+      stops?: { at: number; secs: [number, number] }[];
     };
 
 /**

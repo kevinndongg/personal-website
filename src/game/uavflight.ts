@@ -1,16 +1,17 @@
-// The movers of the urban landing area (see uav.ts). A delivery drone shuttles between a depot and a customer on opposite banks of a river
-// (so nobody could just walk the parcels across), carrying a parcel each way:
+// The movers of the urban landing area (see uav.ts). A delivery drone shuttles between a depot and a customer on either side of a warehouse
+// complex that has no way through (so nobody could just walk the parcels across), carrying a parcel each way:
 //
 //   1. at a stop it sits on the pad. The parcel it brought is slid out onto the ground; the person at that stop (the depot's worker, the
 //      customer) comes out of a door carrying the parcel that goes back, bends down, puts it on the ground beside the pad and picks up the
 //      one the drone brought, and walks away with it;
-//   2. the new parcel is slid in under the drone, which takes off and flies across the river to the other stop;
+//   2. the new parcel is slid in under the drone, which takes off and flies over the roofs to the other stop;
 //   3. coming down there it watches the pad's keep-out ring (RING). Whatever walks, rides or drives into it (or is about to) is FLAGGED: a red
 //      box goes round it, the ring turns red, and the drone climbs a little and waits until the way has been clear for a moment, then
 //      comes down again. The drone's own schedule sends something through the ring on every landing, so that it is always seen to happen.
 //
-// Everybody in the street goes from a door to a door; every route starts and ends inside a building (or under a block built over the road or
-// the river), where the walls hide it, so nobody ever appears from nowhere. Cars stop for whoever is in their way.
+// Everybody in the street goes from a door to a door; every route starts and ends inside a building (or under a gate house over the road),
+// where the walls hide it, so nobody ever appears from nowhere. Cars stop for whoever is in their way, and a bus or a parking car stops where it
+// is going for a while.
 //
 // Like drive.ts and errand.ts, the movers only set the prop's x and z (and the heading); the hover lift owns its height. The drone is
 // told how high it is (`userData.setFlight`), a walker how it walks (`userData.pose`); a mover that has been flagged is told so by
@@ -50,14 +51,13 @@ const MOVER = {
   ped: { speed: 19, r: 2.6, wheel: 0 },
   cyclist: { speed: 38, r: 4.6, wheel: 2.6 },
   car: { speed: 46, r: 7.6, wheel: 1.7 },
-  boat: { speed: 14, r: 10, wheel: 0 },
 } as const;
 
 /** The drone flags whatever is in the ring, or will be within this long (seconds, at the speed it is going). */
 const FORESEE = 1.0;
 
 // the drone
-const CRUISE = 30; // the height it crosses the river at (px)
+const CRUISE = 36; // the height it crosses the roofs at (px): clear of the tallest building in the block
 const ALERT_ALT = 15; // the height at which the intruder is meant to arrive in the ring
 const FLY_SPEED = 32; // px/s between the pads
 const CLIMB = 16; // px/s
@@ -87,8 +87,6 @@ export function attachUav(model: Group, a: UavActor) {
     case "person":
       attachPerson(model, a.world, a.stop, a.route);
       return;
-    case "ripples":
-      return; // (it flows by itself: see ripplesModel)
     case "mover":
       attachMover(model, a);
       return;
@@ -100,8 +98,8 @@ export function attachUav(model: Group, a: UavActor) {
 type Phase = "landed" | "takeoff" | "cruise" | "descend" | "hold";
 /** What is sent through a pad's ring as the drone comes down onto it, in turn. */
 const INTRUDERS: MoverKind[][] = [
-  ["ped", "car", "cyclist", "ped", "cyclist", "car"], // the depot, by the road
-  ["ped", "cyclist", "ped", "cyclist"], // the customer, on the river walk
+  ["ped", "car", "cyclist", "ped", "cyclist", "car"], // the depot, by its road
+  ["ped", "cyclist", "car", "ped", "cyclist"], // the customer, by theirs
 ];
 
 function attachDrone(model: Group, w: UavWorld) {
@@ -481,7 +479,7 @@ function attachPerson(model: Group, w: UavWorld, stop: 0 | 1, route: { x: number
   };
 }
 
-// ---------------------------------------------------------------- the street and the river
+// ---------------------------------------------------------------- the street
 
 /** Seconds from setting off, along `curve` (length L) at `speed`, until the drone flags the mover at each pad (it is in the ring, or will be within FORESEE), going each way. */
 function leads(w: UavWorld, curve: CatmullRomCurve3, L: number, speed: number, r: number) {
@@ -516,6 +514,14 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
   const setAlert = model.userData.setAlert as ((amount: number, t: number) => void) | undefined;
   const ambient = a.role === "ambient";
   const gap = a.gap ?? [10, 20];
+  // where it stops for a while (a bus at its stop, a car parking): how far along the route that is, and for how long
+  const lengths = curve.getLengths();
+  const stops = (a.stops ?? []).map((st) => ({
+    s: lengths[Math.round((st.at / (a.path.length - 1)) * (lengths.length - 1))],
+    secs: st.secs,
+    until: 0,
+    done: false,
+  }));
 
   let active = false;
   let rev = false;
@@ -561,6 +567,10 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
             active = true;
             s = 0;
             v = speed;
+            for (const st of stops) {
+              st.done = false;
+              st.until = 0;
+            }
           } else next = t + 0.4;
         }
       } else if (pending && t >= pending.at && !clear()) {
@@ -571,6 +581,10 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
         v = speed;
         rev = pending.rev;
         pending = null;
+        for (const st of stops) {
+          st.done = false;
+          st.until = 0;
+        }
       }
       if (!active) {
         model.visible = false;
@@ -586,7 +600,7 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
       w.movers.delete(id);
       if (ambient) {
         next = t + between(gap);
-        if (a.mover !== "car" && a.mover !== "boat") rev = !rev; // (a person or a cyclist comes back the other way next time; the traffic keeps to its lane)
+        if (a.mover !== "car") rev = !rev; // (a person or a cyclist comes back the other way next time; the traffic keeps to its lane)
       }
       return;
     }
@@ -596,8 +610,19 @@ function attachMover(model: Group, a: Extract<UavActor, { kind: "mover" }>) {
     const hx = rev ? -d.x : d.x;
     const hz = rev ? -d.z : d.z;
 
-    // a car stops for whoever (or whatever) is in its way
+    // it slows into the place it is going to stop at, waits there, and goes on
     let want = speed;
+    if (!rev) {
+      const st = stops.find((x) => !x.done);
+      if (st) {
+        const toStop = st.s - s;
+        if (st.until > 0 && t < st.until) want = 0;
+        else if (st.until > 0) st.done = true;
+        else if (toStop < 0.8) st.until = t + between(st.secs);
+        else want = Math.min(want, toStop * 2.2);
+      }
+    }
+    // a car stops for whoever (or whatever) is in its way
     if (a.mover === "car") {
       for (const [oid, o] of w.movers) {
         if (oid === id || t - o.t > 0.4) continue;
