@@ -65,27 +65,28 @@ export interface Prop {
 }
 
 /**
- * The movers of the urban landing area, in world px, all sharing one `world` (see uavworld.ts). A delivery drone leaves its hangar on a
- * roof (`hub` is where it sits inside, `bay` just outside the bay door), comes down onto the pad and sets its parcel on the ground, and
- * goes back; whatever walks, rides or drives into the pad's keep-out ring while it is coming down makes it climb and wait. `intruder`
- * movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the street on their own. Every route starts and ends
- * out of sight, inside a building, so that nobody appears from nowhere. The recipient walks `route` (from the door to where they pick
- * the parcel up) to collect it, and back.
+ * The movers of the urban landing area, in world px, all sharing one `world` (see uavworld.ts). A delivery drone shuttles between two pads
+ * on opposite banks of a river (so nobody could walk the parcels across): at each one it sets down what it brought, a person comes out of a
+ * door to swap it for the parcel that goes back, and it flies on. Coming down, it watches the pad's keep-out ring: whatever walks, rides or
+ * drives into it makes it climb and wait. `intruder` movers are sent into the ring by the drone's own schedule, `ambient` ones keep to the
+ * street on their own. Every route starts and ends out of sight, inside a building or under a block over the road or the river, so that
+ * nobody appears from nowhere. A `person` walks `route` (from the door to where they stand to swap the parcels) and back.
  */
 export type UavActor =
-  | { kind: "pad"; world: UavWorld }
-  | { kind: "drone"; world: UavWorld; hub: { x: number; y: number }; bay: { x: number; y: number } }
-  | { kind: "parcel"; world: UavWorld }
-  | { kind: "recipient"; world: UavWorld; route: { x: number; y: number }[] }
+  | { kind: "pad"; world: UavWorld; index: 0 | 1 }
+  | { kind: "drone"; world: UavWorld }
+  | { kind: "parcel"; world: UavWorld; index: 0 | 1 }
+  | { kind: "person"; world: UavWorld; stop: 0 | 1; route: { x: number; y: number }[] }
+  | { kind: "ripples" }
   | {
       kind: "mover";
       world: UavWorld;
-      mover: "ped" | "cyclist" | "car";
+      mover: "ped" | "cyclist" | "car" | "boat";
       path: { x: number; y: number }[];
       role: "intruder" | "ambient";
       gap?: [number, number];
       speed?: number;
-      /** How big it is, for the others to keep clear of it (a bus is bigger than a car). */
+      /** How big it is, for the others to keep clear of it (a van is bigger than a car). */
       r?: number;
     };
 

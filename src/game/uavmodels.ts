@@ -163,7 +163,7 @@ export function parcelModel(): Group {
  * and green while the way is clear, and red (and flashing) while the drone has flagged something in it. The pad itself is painted
  * on the ground (see uav.ts).
  */
-export function padModel(world: UavWorld): Group {
+export function padModel(world: UavWorld, index: number): Group {
   const g = new Group();
   const WHITE = "#f4f4f4";
   g.add(box(1.6, 0.2, 9, WHITE, -2.8, 0.05, 0));
@@ -201,7 +201,7 @@ export function padModel(world: UavWorld): Group {
     if (t <= 0) return; // reduced motion: clear
     const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
     last = t;
-    amount += ((alertActive(world, t) ? 1 : 0) - amount) * (1 - Math.exp(-dt * 12));
+    amount += ((alertActive(world, t, index) ? 1 : 0) - amount) * (1 - Math.exp(-dt * 12));
     const k = amount < 0.01 ? 0 : amount;
     ringMat.color.copy(white).lerp(red, k);
     beaconMat.color.copy(lime).lerp(red, k);
@@ -221,7 +221,8 @@ const PEDS: Record<string, { shirt: string; pants: string; skin: string; hair: s
   c: { shirt: "#8a4fd0", pants: "#24262e", skin: "#8d5a3b", hair: "#16161d" },
   d: { shirt: "#e8a317", pants: "#2a3a6a", skin: "#f0c8a0", hair: "#7a4a22" },
   e: { shirt: "#f4f4f4", pants: "#4a4d57", skin: "#e8b890", hair: "#16161d" },
-  recipient: { shirt: "#2fa84f", pants: "#2a2d36", skin: "#e8b890", hair: "#5a3a22" },
+  worker: { shirt: "#2fa84f", pants: "#2a2d36", skin: "#e8b890", hair: "#5a3a22" }, // the depot's worker
+  customer: { shirt: "#e8873c", pants: "#2a3a6a", skin: "#c98f68", hair: "#16161d" },
 };
 
 /**
@@ -416,16 +417,19 @@ interface BuildingStyle {
   /** Height of the first row of windows, and how far apart the rows are. */
   y0: number;
   rowStep: number;
+  /** Where the door is, along the building's front (from its middle). */
+  doorX?: number;
 }
 
 const BUILDINGS: Record<string, BuildingStyle> = {
-  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24, y0: 11, rowStep: 7 }, // brick, with the front door the parcel is taken in at
+  a: { color: "#a85a43", roof: "#4a3a34", trim: "#d8c8b0", h: 24, y0: 11, rowStep: 7 }, // brick: the depot, with its pharmacy cross and the door the parcels come out of
   b: { color: "#6f7f94", roof: "#3a4250", trim: "#c4ccd8", h: 32, y0: 9, rowStep: 7 }, // an office, the tallest
-  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 22, y0: 12, rowStep: 7 }, // a shop, with the drone hub on its roof
-  sl: { color: "#b9805a", roof: "#5a4034", trim: "#e0cfb4", h: 16, y0: 4, rowStep: 6.5 }, // across the road
-  sr: { color: "#7f9a8a", roof: "#3f524a", trim: "#d4dcd6", h: 16, y0: 4, rowStep: 6.5 },
-  d: { color: "#3a6ea5", roof: "#2a4a70", trim: "#c9d6e6", h: 12, y0: 3, rowStep: 6 }, // the bike station at the end of the passage
-  e: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 18, y0: 4, rowStep: 7 }, // a block built over the end of the road
+  c: { color: "#cdb98e", roof: "#6a5a44", trim: "#f0e6cc", h: 22, y0: 12, rowStep: 7 }, // a shop
+  sl: { color: "#b9805a", roof: "#5a4034", trim: "#e0cfb4", h: 15, y0: 4, rowStep: 6.5 }, // across the river
+  sm: { color: "#8a7fa0", roof: "#4a4260", trim: "#d8d2e2", h: 17, y0: 4, rowStep: 6.5 },
+  sr: { color: "#7f9a8a", roof: "#3f524a", trim: "#d4dcd6", h: 15, y0: 4, rowStep: 6.5, doorX: -8 }, // the customer's
+  e: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 18, y0: 4, rowStep: 7 }, // a block built over the road, the river and the river walk at the east end
+  ew: { color: "#8f929c", roof: "#4a4d57", trim: "#c8cad2", h: 12, y0: 3, rowStep: 7 }, // and the pieces of it at the west end
 };
 
 /** A block of the street, `w` wide and `d` deep, its front (+z, the south) to the camera and its back door on the north side. */
@@ -450,6 +454,10 @@ export function buildingModel(key: string, w: number, d: number): Group {
     door(0, d / 2 + 0.2);
     g.add(box(9, 0.7, 3.4, "#d8322c", 0, 9.4, d / 2 + 1.5)); // its awning
     g.add(box(8, 0.6, 3, c.trim, 0, 0, d / 2 + 1.7)); // and step
+    // the pharmacy's cross, on the front beside the door
+    g.add(box(8, 8, 0.5, "#f4f4f4", 15, 11.5, d / 2 + 0.3));
+    g.add(box(5.6, 1.8, 0.6, "#2fa84f", 15, 14.6, d / 2 + 0.35));
+    g.add(box(1.8, 5.6, 0.6, "#2fa84f", 15, 12.7, d / 2 + 0.35));
     g.add(box(5, 3, 4, "#9aa0ab", w / 4, c.h + 1.4, 0)); // an air conditioner on the roof
   } else if (key === "b") {
     g.add(box(w - 10, 6, 0.5, "#8fc9dc", 0, 1.6, d / 2 + 0.2)); // the lobby glass
@@ -460,22 +468,89 @@ export function buildingModel(key: string, w: number, d: number): Group {
     door(0, d / 2 + 0.3);
     const n = 6;
     for (let i = 0; i < n; i++) g.add(box((w - 10) / n, 0.7, 3.2, i % 2 ? "#f4f4f4" : "#d8322c", -(w - 10) / 2 + ((w - 10) / n) * (i + 0.5), 8.5, d / 2 + 1.6));
-    // the drone hub on the roof: a hangar with a bay door in its front, the drone's way out and back
-    const hx = 7;
-    const hz = -1;
-    const top = c.h + 1.4;
-    g.add(box(22, 10, 14, "#c9ccd4", hx, top, hz));
-    g.add(box(23, 0.6, 15, "#5a5e6a", hx, top + 10, hz));
-    g.add(box(14, 6.2, 0.5, "#14161c", hx, top + 0.4, hz + 7.1)); // the bay door, open
-    g.add(box(14.4, 0.8, 0.6, "#ff7a1a", hx, top + 6.8, hz + 7.15)); // the stripe over it
-    g.add(box(1, 1.6, 1, RED, hx - 8, top + 10.6, hz - 5)); // a beacon
-  } else if (key === "d") {
-    g.add(box(w - 8, 5, 0.5, "#9fd4e8", 0, 1.2, d / 2 + 0.2));
-    g.add(box(w - 6, 1.6, 0.6, "#f2c230", 0, c.h - 2.6, d / 2 + 0.3)); // the sign
-  } else if (key === "sl" || key === "sr") {
-    door(key === "sl" ? -5 : 5, -d / 2 - 0.2); // (the doors that open onto the pavement are on the north side: they are out of sight from here)
+    g.add(box(5, 3, 4, "#9aa0ab", -w / 4, c.h + 1.4, 0));
+  } else if (key === "sl" || key === "sm" || key === "sr") {
+    door(c.doorX ?? 0, -d / 2 - 0.2); // (the doors that open onto the river walk are on the north side: they are out of sight from the south)
     g.add(box(5, 2.4, 4, "#9aa0ab", w / 5, c.h + 1.4, 0)); // an air conditioner on the roof
   }
+  return g;
+}
+
+/**
+ * The bridge at the west end, closed: a low deck over the river, side walls, a barrier across each end, and a "closed" sign. The river runs
+ * under it (east-west), so a boat that goes in at one side is out of sight until it comes out at the other. `w` along the river, `d` across it.
+ */
+export function bridgeModel(w: number, d: number): Group {
+  const g = new Group();
+  g.add(box(w, 10, d, "#8f929c", 0, 0, 0));
+  g.add(box(w + 0.6, 0.6, d + 0.4, "#a9acb4", 0, 10, 0));
+  for (const x of [-(w / 2 - 0.6), w / 2 - 0.6]) g.add(box(1.2, 3, d, "#5a5e6a", x, 10.6, 0)); // the walls along its sides
+  for (const z of [-(d / 2 - 3), d / 2 - 3]) {
+    // the barriers across its ends, striped red and white
+    const n = 4;
+    for (let i = 0; i < n; i++) g.add(box((w - 3) / n, 1.8, 1, i % 2 ? "#f4f4f4" : "#d8322c", -(w - 3) / 2 + ((w - 3) / n) * (i + 0.5), 11.6, z));
+    for (const x of [-(w / 2 - 2), w / 2 - 2]) g.add(box(0.8, 3.4, 0.8, "#2a2d36", x, 10.6, z));
+  }
+  g.add(box(0.7, 5, 0.7, "#2a2d36", 0, 10.6, d / 2 - 3.8)); // the sign: a post...
+  g.add(box(9, 3.4, 0.5, "#d8322c", 0, 15.6, d / 2 - 3.8)); // ...a red board...
+  g.add(box(7, 0.9, 0.6, "#f4f4f4", 0, 16.8, d / 2 - 3.8)); // ...with a white bar across it
+  return g;
+}
+
+/** A signpost on the river walk: the bridge is closed, and the way round is a long one. */
+export function signpostModel(): Group {
+  const g = new Group();
+  g.add(cyl(0.5, 0.6, 14, "#2a2d36", 0, 0, 0, 8));
+  g.add(box(11, 3.6, 0.5, "#2f74e0", 1.5, 10, 0.5)); // a board pointing the way round...
+  g.add(box(3, 1.6, 0.6, "#f4f4f4", 6.2, 11, 0.55)); // ...with an arrowhead
+  g.add(box(6, 0.8, 0.6, "#f4f4f4", 0, 10.4, 0.55));
+  g.add(box(9, 3.2, 0.5, "#d8322c", -1, 5.8, -0.5)); // and "closed" under it
+  g.add(box(7, 0.8, 0.6, "#f4f4f4", -1, 7, -0.55));
+  return g;
+}
+
+// ---------------------------------------------------------------- the river
+
+/** A boat on the river, bow at +x. `barge`: a flat barge with containers, 20 long; otherwise a small white motor boat, 12 long. */
+export function boatModel(key: string): Group {
+  const g = new Group();
+  if (key === "barge") {
+    g.add(box(20, 2.6, 6.6, "#7a2f2a", 0, 0.2, 0)); // the hull, mostly under the water
+    g.add(box(19.6, 0.6, 6.2, "#2a2d36", 0, 2.8, 0)); // the deck
+    g.add(box(3.4, 4.4, 5.2, "#e9ecf2", -7.4, 3.4, 0)); // the wheelhouse at the stern
+    g.add(box(2.6, 0.6, 5.6, "#2a2d36", -7.4, 7.8, 0));
+    const colors = ["#2f74e0", "#e8873c", "#2fa84f"];
+    for (let i = 0; i < 3; i++) g.add(box(4.2, 3.4, 4.4, colors[i], -1.8 + i * 4.8, 3.4, 0)); // the containers
+    g.add(box(0.5, 2.2, 0.5, "#f4f4f4", 9.4, 3.4, 0)); // a mast at the bow
+  } else {
+    g.add(box(12, 1.8, 4.4, "#e9ecf2", 0, 0.2, 0));
+    g.add(box(12.2, 0.7, 4.6, "#2f74e0", 0, 1.2, 0)); // the stripe
+    g.add(box(4, 2.4, 3.6, "#e9ecf2", -1.4, 2, 0)); // the cabin...
+    g.add(box(0.4, 1.4, 3.2, "#1b2a4a", 0.7, 2.6, 0)); // ...and its windscreen
+    g.add(box(2.4, 1.4, 1.2, "#2a2d36", -5.4, 2, 0)); // the engine
+  }
+  return g;
+}
+
+/** Streaks of foam on the water that drift east, go in under the block at that end and come out again from under the bridge. `userData.animate` moves them. */
+export function ripplesModel(): Group {
+  const g = new Group();
+  const mat = new MeshBasicMaterial({ color: "#b9dcf0" });
+  const SPAN = 148; // the river between the bridge and the block
+  const streaks = Array.from({ length: 16 }, (_, i) => {
+    const m = new Mesh(new BoxGeometry(2.2 + (i % 3) * 1.1, 0.12, 0.55), mat);
+    const x0 = ((i * 53) % SPAN) - SPAN / 2;
+    const z = (((i * 37) % 24) - 12) * 0.95;
+    m.position.set(x0, 0.12, z);
+    g.add(m);
+    return { m, x0, speed: 4 + ((i * 7) % 5) };
+  });
+  g.userData.animate = ({ t }: AnimCtx) => {
+    for (const s of streaks) {
+      const x = (((s.x0 + SPAN / 2 + t * s.speed) % SPAN) + SPAN) % SPAN;
+      s.m.position.x = x - SPAN / 2;
+    }
+  };
   return g;
 }
 
@@ -535,6 +610,7 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
   if (key.startsWith("ped-")) return pedModel(key.slice(4));
   if (key.startsWith("cyclist-")) return cyclistModel(key.slice(8));
   if (key.startsWith("car-")) return carModel(key.slice(4));
+  if (key.startsWith("boat-")) return boatModel(key.slice(5));
   switch (key) {
     case "drone":
       return droneModel();
@@ -542,10 +618,18 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
       return parcelModel();
     case "pad": {
       if (prop.uav?.kind !== "pad") throw new Error("The landing pad needs its world");
-      return padModel(prop.uav.world);
+      return padModel(prop.uav.world, prop.uav.index);
     }
-    case "recipient":
-      return pedModel("recipient");
+    case "person":
+      return pedModel("worker");
+    case "customer":
+      return pedModel("customer");
+    case "bridge":
+      return bridgeModel(w, d);
+    case "signpost":
+      return signpostModel();
+    case "ripples":
+      return ripplesModel();
     case "van":
       return vanModel();
     case "lamp":
