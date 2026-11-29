@@ -3,6 +3,7 @@ import { constructionScene } from "./construction";
 import { SLAB, nameZone } from "./name";
 import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
+import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
 import { photoDeskScene } from "./photodesk";
 
 export interface Rect {
@@ -51,6 +52,12 @@ export interface Prop {
   ppCycle?: PowerPlayCycle;
   /** A robot that takes two pixels from the east wall to the backdrop, over and over (the Center Stage robot). See cscycle.ts. */
   csCycle?: CenterStageCycle;
+  /** The survey the drone flies, over and over (world px; the first and last points are its pad; a point with a `hold` is a casualty it stops over for that many seconds). See dtcflight.ts. */
+  flight?: { x: number; y: number; hold?: number }[];
+  /** The robot: parked at its post, it goes to casualties the drone finds, scans them and so sends the medics; it walks the same paths. See dtcflight.ts. */
+  scout?: MedicPlan;
+  /** A medic: parked at its post, it is sent to casualties the drone and the robot find, and walks the site's paths to them. See dtcflight.ts. */
+  medic?: MedicPlan;
 }
 
 /**
@@ -120,6 +127,23 @@ export interface RobotJob {
   score: { at: { x: number; y: number }; target: { x: number; y: number }; rim: number; basket: number };
 }
 
+/** Something in the walkers' way: a rectangle (centre, size, turned `angle` radians) or a circle. World px. */
+export type NavShape = { kind: "rect"; x: number; y: number; w: number; h: number; angle?: number } | { kind: "circle"; x: number; y: number; r: number };
+
+/**
+ * What the robot and the medics know of the site: the ground they can walk and what stands in the way (`obstacles`: the wreck, the tent,
+ * the cones), some named points (their posts, and where each stands beside a casualty), the node each is parked at, and the casualties
+ * they can be sent to: where each lies (`at`) and how (`angle`), where the medic kneels (`node`, facing `face`) and where the robot stands
+ * to scan them (`spot`). They find their own way between the points, round the obstacles and the casualties' bodies. See dtcflight.ts.
+ */
+export interface MedicPlan {
+  home: string;
+  nodes: Record<string, { x: number; y: number }>;
+  area: { x: number; y: number; w: number; h: number };
+  obstacles: NavShape[];
+  calls: { at: { x: number; y: number }; angle: number; node: string; face: number; spot?: { node: string; face: number } }[];
+}
+
 export interface PropFocus {
   /** Uniform scale at full zoom (default 1). */
   scale?: number;
@@ -157,7 +181,7 @@ export interface Scene {
   decals: Decal[];
 }
 
-export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc";
+export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc";
 
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
@@ -174,6 +198,7 @@ export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
   if (variant === "slab") return { w: SLAB.w, h: SLAB.areaH };
   if (variant === "construction") return { w: 160, h: 144 }; // the same footprint as the generic building
   if (variant === "ftc") return { w: FTC_W, h: FTC_H };
+  if (variant === "dtc") return { w: DTC_W, h: DTC_H };
   return { w: BUILDING[variant].w + 32, h: 144 };
 }
 
@@ -379,5 +404,6 @@ export function buildScene(id: string, variant: ZoneVariant, ox: number, oy: num
   if (variant === "slab") return slabScene(ox, oy, id);
   if (variant === "construction") return constructionScene(ox, oy, id);
   if (variant === "ftc") return ftcScene(ox, oy);
+  if (variant === "dtc") return dtcScene(ox, oy);
   return defaultScene(ox, oy, id, variant);
 }

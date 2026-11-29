@@ -1,10 +1,12 @@
 import {
+  AdditiveBlending,
   AmbientLight,
   BoxGeometry,
   CanvasTexture,
   Color,
   ColorManagement,
   DirectionalLight,
+  ExtrudeGeometry,
   Group,
   HalfFloatType,
   HemisphereLight,
@@ -24,6 +26,7 @@ import {
   RepeatWrapping,
   Scene,
   ShaderMaterial,
+  Shape,
   ShadowMaterial,
   Texture,
   UnsignedByteType,
@@ -36,11 +39,16 @@ import {
 } from "three";
 import { bakeStatic, canJoinAcross, joinAcross } from "./bake";
 import { attachLap } from "./drive";
+import { attachFlight, attachMedic, attachScout } from "./dtcflight";
 import { attachErrand } from "./errand";
 import { attachPowerPlay } from "./ppcycle";
 import { attachCenterStage } from "./cscycle";
 import { attachCycle } from "./robotcycle";
-import { GROUND_MARGIN, buildGroundLayer } from "./ground";
+import { FOREST_REACH, buildForest } from "./forest";
+import type { Forest, ForestReach } from "./forest";
+import { FTC_APRON } from "./ftc";
+import { GROUND_MARGIN, buildApron, buildGroundLayer, buildLot } from "./ground";
+import type { Lot } from "./ground";
 import { createModel, tireModel, woodTexture } from "./models";
 import type { AnimCtx } from "./models";
 import { sceneryModel } from "./scenery";
@@ -113,6 +121,7 @@ const POST_FS = `
   uniform vec4 focusRect; // focused project box in screen uv (minX, minY, maxX, maxY)
   uniform float focusAmt;
   uniform float pure; // 0 the graded picture .. 1 the scene's own pixels (zoomed right into a photo)
+  uniform float golden; // 0 the usual grade .. 1 an amber cast over it (late afternoon)
   uniform vec3 voidCol;
   varying vec2 vUv;
 
@@ -143,6 +152,7 @@ const POST_FS = `
     c = mix(vec3(l), c, 0.86);
     c += vec3(0.010, 0.030, 0.026) * (1.0 - l);        // shadows lean green/teal
     c *= mix(vec3(1.0), vec3(1.07, 1.02, 0.90), l);     // highlights lean warm
+    c = mix(c, c * vec3(1.05, 0.99, 0.91), golden);     // late afternoon (the forest preview): the whole picture a touch amber
     c = (c - 0.5) * 1.05 + 0.5;
     c *= 1.14; // a little exposure: the scene is lit low and warm, keep it from going muddy
 
@@ -178,6 +188,22 @@ const POST_FS = `
 export type EdgeMode = "cut" | "slab" | "fade";
 const SLAB_H = 28; // thickness of the board in "slab" mode
 const VOID = "#1d1e24"; // the dark surface the map sits on
+
+/**
+ * The forest is its own page (`/forest`): the projects living in a forest clearing, with no square yard under them. The camera
+ * backs off by `FOREST_PAD` to take the first trees in, whose tops reach `FOREST_TOP`: the big trees are taller than that, and
+ * their tops run off the top and sides of the screen on purpose. Everywhere else, the map is the grey yard.
+ */
+const FOREST_PAD = 3 * TILE;
+/** How far past the map the shadow-catching sheet reaches in the forest: the longest shadow (a crane about 80 high at a 24 degree sun) is about 190. */
+const FOREST_SHADOW_PAD = 260;
+/** The paved lot's sheet lies at this height (over the ground's layers, which reach 0.13); its glow lies this much above it. */
+const LOT_Y = 0.14;
+const LOT_GLOW_LIFT = 0.25;
+const FOREST_TOP = 70;
+function inForest(): boolean {
+  return typeof location !== "undefined" && /(^|\/)forest\/?$/.test(location.pathname);
+}
 const SHADOW_PAD = 3 * TILE; // how far the drop shadow's texture reaches past the map
 
 /** Defaults for the hover effect on a project box (a scene can override via `scene.hover`). */
@@ -264,14 +290,53 @@ function blurredRectTexture(total: number, inner: number, blur: number): CanvasT
   return new CanvasTexture(c);
 }
 
+/**
+ * A pool of warm light with no edge to speak of (the forest preview's glow: a ring round a rectangle needs a border to sit on,
+ * and on the lawn there is none). Brightest in the middle, fading out well before the texture's edge, in a rounded-square shape
+ * that follows a project's box without showing its corners. `peak` is how bright it is at its middle (0..1).
+ */
+function spotlightTexture(peak: number): CanvasTexture {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(S, S);
+  const P = 2.6; // 2 is an ellipse, higher is squarer
+  for (let j = 0; j < S; j++) {
+    for (let i = 0; i < S; i++) {
+      const u = Math.abs(((i + 0.5) / S) * 2 - 1);
+      const v = Math.abs(((j + 0.5) / S) * 2 - 1);
+      const r = Math.pow(Math.pow(u, P) + Math.pow(v, P), 1 / P);
+      const t = Math.min(1, Math.max(0, (r - 0.25) / 0.75));
+      const a = peak * (1 - t * t * (3 - 2 * t));
+      const o = (j * S + i) * 4;
+      img.data[o] = 255;
+      img.data[o + 1] = 226;
+      img.data[o + 2] = 168;
+      img.data[o + 3] = Math.round(255 * a);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.minFilter = t.magFilter = LinearFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+
 /** A soft warm halo just outside a rectangle (the glow that invites a click): `w` x `h` units, the rectangle `margin` in from each edge. */
-function haloTexture(w: number, h: number, margin: number): CanvasTexture {
+function haloTexture(w: number, h: number, margin: number, radius = 0): CanvasTexture {
   const size = 512;
   const k = size / w;
   const c = document.createElement("canvas");
   c.width = size;
   c.height = Math.max(2, Math.round(h * k));
   const ctx = c.getContext("2d")!;
+  // (with a `radius` the outline's corners are rounded, which the forest preview wants: no hard square glowing in it)
+  const outline = (x: number, y: number) => {
+    ctx.beginPath();
+    if (radius > 0) ctx.roundRect(x, y, (w - 2 * margin) * k, (h - 2 * margin) * k, radius * k);
+    else ctx.rect(x, y, (w - 2 * margin) * k, (h - 2 * margin) * k);
+  };
   // as in blurredRectTexture: only the shadow is wanted, so the outline is drawn far off-canvas and its shadow cast back in
   const far = size * 4;
   ctx.shadowColor = "rgb(255, 243, 214)";
@@ -279,8 +344,7 @@ function haloTexture(w: number, h: number, margin: number): CanvasTexture {
   ctx.shadowOffsetX = far;
   ctx.lineWidth = margin * 0.35 * k;
   ctx.strokeStyle = "#fff";
-  ctx.beginPath();
-  ctx.rect(margin * k - far, margin * k, (w - 2 * margin) * k, (h - 2 * margin) * k);
+  outline(margin * k - far, margin * k);
   ctx.stroke();
   ctx.stroke(); // (twice: one pass of a shadow is too faint to read on the dark ground)
   ctx.stroke();
@@ -289,8 +353,7 @@ function haloTexture(w: number, h: number, margin: number): CanvasTexture {
   ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
   ctx.globalCompositeOperation = "destination-out";
-  ctx.beginPath();
-  ctx.rect(margin * k, margin * k, (w - 2 * margin) * k, (h - 2 * margin) * k);
+  outline(margin * k, margin * k);
   ctx.fill();
   return new CanvasTexture(c);
 }
@@ -336,6 +399,9 @@ export class Renderer3D {
   private center: Vector3;
   private pickables: Object3D[] = [];
   private zoneModels = new Map<string, Object3D[]>();
+  /** The projects that stand on a lifting lot (the forest preview), and the one the invitation glow belongs to. */
+  private lotZones = new Set<string>();
+  private inviteZone = "";
   private zoneGlow = new Map<string, Mesh>();
   /** The pulsing halo round the racing area that says "start here" (`on` until the viewer opens something). */
   private invite: { mesh: Mesh; on: boolean; amount: number } | null = null;
@@ -384,6 +450,9 @@ export class Renderer3D {
   private dapple: CanvasTexture;
   private mapSize: number;
   private edge: EdgeMode = "cut";
+  private forest = false;
+  private forestScene: Forest | null = null;
+  private leafMask: CanvasTexture | null = null;
   private groundMesh!: Mesh;
   private catcherMesh!: Mesh;
   private leavesMesh!: Mesh;
@@ -448,6 +517,7 @@ export class Renderer3D {
         focusRect: { value: new Vector4(0, 0, 0, 0) },
         focusAmt: { value: 0 },
         pure: { value: 0 },
+        golden: { value: 0 },
         voidCol: { value: new Color(VOID) },
       },
       depthTest: false,
@@ -467,19 +537,25 @@ export class Renderer3D {
     this.blurScene.add(new Mesh(new PlaneGeometry(2, 2), this.blurQuad));
 
     this.dapple = dappleTexture();
+    this.forest = inForest();
+    this.quad.uniforms.golden.value = this.forest ? 1 : 0;
     this.buildScene();
     const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("edge") : null;
-    this.setEdge(q === "slab" || q === "fade" ? q : "cut");
+    // (the forest's floor runs right up to the yard, so the board's side and the fade have no place in it)
+    this.setEdge(!this.forest && (q === "slab" || q === "fade") ? q : "cut");
   }
 
   private buildScene() {
     const { scene, world, mapSize } = this;
 
-    // low warm sun from the front-left (long soft shadows toward the back-right) plus a cool sky fill
-    scene.add(new HemisphereLight("#d8e4ff", "#8d826f", 0.95));
+    // low warm sun from the front-left (long soft shadows toward the back-right) plus a cool sky fill. In the forest preview it
+    // is late afternoon: the sun is lower (24 degrees, not 28: the shadow map's bounds below hold at that, they only grow looser),
+    // deeper in color, and a little stronger, as the lower it is the less it lights what faces up.
+    const late = !!this.forest;
+    scene.add(new HemisphereLight(late ? "#c9d4ef" : "#d8e4ff", late ? "#807660" : "#8d826f", late ? 0.85 : 0.95));
     scene.add(new AmbientLight("#ffffff", 0.22));
-    const sun = (this.sun = new DirectionalLight("#ffd9a6", 2.4));
-    sun.position.set(mapSize / 2 - 420, 300, mapSize / 2 + 380);
+    const sun = (this.sun = new DirectionalLight(late ? "#ffc994" : "#ffd9a6", late ? 2.7 : 2.4));
+    sun.position.set(mapSize / 2 - 420, late ? 252 : 300, mapSize / 2 + 380);
     sun.target.position.copy(this.center);
     sun.castShadow = true;
     sun.shadow.radius = 4;
@@ -508,28 +584,44 @@ export class Renderer3D {
 
     // ground: the 2D floor drawing as a smooth texture, a shadow-catching overlay and drifting leaf-shade
     // (the texture also holds a margin of plain asphalt past the map, which only "fade" mode reveals)
-    const tex = new CanvasTexture(buildGroundLayer(world));
+    // (in the forest preview it holds only what is painted on the ground, on a clear sheet over the forest floor: see setEdge)
+    const tex = new CanvasTexture(buildGroundLayer(world, !!this.forest));
     tex.minFilter = LinearMipmapLinearFilter;
     tex.magFilter = LinearFilter;
     tex.generateMipmaps = true;
     tex.anisotropy = 8;
+    tex.premultiplyAlpha = !!this.forest; // (so the clear parts do not darken the edges of what is painted)
     this.groundTex = tex;
-    const ground = new Mesh(new PlaneGeometry(mapSize, mapSize), new MeshBasicMaterial({ map: tex }));
+    const ground = new Mesh(new PlaneGeometry(mapSize, mapSize), new MeshBasicMaterial({ map: tex, premultipliedAlpha: !!this.forest }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.copy(this.center);
     ground.renderOrder = -1;
     map.add(ground);
     this.groundMesh = ground;
-    const shadowCatcher = new Mesh(new PlaneGeometry(mapSize, mapSize), new ShadowMaterial({ color: "#0b1220", opacity: 0.4 }));
+    // (in the forest the catcher reaches well past the map, to the north and east where the shadows of the cranes and the garage
+    // fall, which are the way the sun throws them: over the forest floor, not off the edge of a square. The shadow map already
+    // covers that ground: see the frustum above)
+    const catcherSize = this.forest ? mapSize + 2 * FOREST_SHADOW_PAD : mapSize;
+    const shadowCatcher = new Mesh(new PlaneGeometry(catcherSize, catcherSize), new ShadowMaterial({ color: "#0b1220", opacity: 0.4 }));
     shadowCatcher.rotation.x = -Math.PI / 2;
     shadowCatcher.position.set(this.center.x, 0.05, this.center.z);
     shadowCatcher.receiveShadow = true;
     map.add(shadowCatcher);
     this.catcherMesh = shadowCatcher;
-    const leaves = new Mesh(
-      new PlaneGeometry(mapSize, mapSize),
-      new MeshBasicMaterial({ map: this.dapple, transparent: true, opacity: 0.34, depthWrite: false })
-    );
+    // (in the forest the leaf shade is not a square: it reaches past the map, with the same blobs in the same places as on the map)
+    const leafSize = this.forest ? mapSize + 2 * FOREST_PAD * 2 : mapSize;
+    const leafGeo = new PlaneGeometry(leafSize, leafSize);
+    if (this.forest) {
+      const uv = leafGeo.attributes.uv;
+      // (the plane's own 0..1 coordinates are kept as a second set, for the mask that says where the shade is: see below)
+      leafGeo.setAttribute("uv1", uv.clone());
+      for (let i = 0; i < uv.count; i++) {
+        const x = this.center.x + leafGeo.attributes.position.getX(i);
+        const z = this.center.z - leafGeo.attributes.position.getY(i);
+        uv.setXY(i, x / mapSize, 1 - z / mapSize);
+      }
+    }
+    const leaves = new Mesh(leafGeo, new MeshBasicMaterial({ map: this.dapple, transparent: true, opacity: 0.34, depthWrite: false }));
     leaves.rotation.x = -Math.PI / 2;
     leaves.position.set(this.center.x, 0.08, this.center.z);
     leaves.renderOrder = 0.5;
@@ -558,7 +650,7 @@ export class Renderer3D {
         model.scale.setScalar(VISUAL_SCALE[p.sprite.split("-")[0]] ?? 1);
         // a prop that never changes, and is not moved by anything else, is not added on its own: its meshes are joined with those of
         // the others of its zone (they rise together on hover, so one group does for all)
-        if (!p.focus && !p.drive && !p.errand && !p.cycle && !p.ppCycle && !p.csCycle && canJoinAcross(model)) {
+        if (!p.focus && !p.drive && !p.errand && !p.cycle && !p.ppCycle && !p.csCycle && !p.flight && !p.scout && !p.medic && canJoinAcross(model)) {
           model.updateMatrix();
           still.push({ model, matrix: model.matrix.clone() });
           stillMeshes += baked.to;
@@ -584,6 +676,9 @@ export class Renderer3D {
         if (p.cycle) attachCycle(model, p.cycle);
         if (p.ppCycle) attachPowerPlay(model, p.ppCycle);
         if (p.csCycle) attachCenterStage(model, p.csCycle);
+        if (p.flight) attachFlight(model, p.flight);
+        if (p.scout) attachScout(model, p.scout);
+        if (p.medic) attachMedic(model, p.medic);
         model.traverse((o) => {
           if (typeof o.userData.animate === "function") {
             this.animators.push({ fn: o.userData.animate, zoneId: zone.id, pauseOnHover: !!zone.scene.animation?.pauseOnHover });
@@ -591,6 +686,27 @@ export class Renderer3D {
         });
         map.add(model);
         this.pickables.push(model);
+        let list = this.zoneModels.get(zone.id);
+        if (!list) this.zoneModels.set(zone.id, (list = []));
+        list.push(model);
+      }
+      // (the forest: a project with a car stands on a paved lot, which rises with it on hover)
+      // (and the FTC project's stacks and driver station on a patch of gravel under them, the field itself on the grass)
+      const lots: Lot[] = [];
+      const carLot = this.forest ? buildLot(zone.scene.props) : null;
+      if (carLot) {
+        lots.push(carLot);
+        this.lotZones.add(zone.id); // (its glows ride up with it)
+      }
+      if (this.forest && zone.variant === "ftc") {
+        const a = zone.scene.area;
+        lots.push(buildApron({ x: a.x + FTC_APRON.x, y: a.y + FTC_APRON.y, w: FTC_APRON.w, h: FTC_APRON.h }));
+      }
+      for (const lot of lots) {
+        const model = this.lotModel(lot);
+        model.userData.baseY = 0;
+        model.userData.zoneId = zone.id;
+        map.add(model);
         let list = this.zoneModels.get(zone.id);
         if (!list) this.zoneModels.set(zone.id, (list = []));
         list.push(model);
@@ -612,12 +728,20 @@ export class Renderer3D {
     // hover glow: one brightening overlay per project box, hidden until hovered
     for (const zone of world.zones) {
       const a = zone.scene.area;
+      // (in the forest the glow is a soft pool of light that reaches a little past the box, with no edge: see `spotlightTexture`)
       const glow = new Mesh(
-        new PlaneGeometry(a.w - 2, a.h - 2),
-        new MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0, depthWrite: false })
+        this.forest ? new PlaneGeometry(a.w * 1.3, a.h * 1.3) : new PlaneGeometry(a.w - 2, a.h - 2),
+        new MeshBasicMaterial({
+          color: this.forest ? "#ffffff" : "#fff3d6",
+          map: this.forest ? spotlightTexture(1) : null,
+          ...(this.forest ? { blending: AdditiveBlending } : {}),
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        })
       );
       glow.rotation.x = -Math.PI / 2;
-      glow.position.set(a.x + a.w / 2, 0.12, a.y + a.h / 2);
+      glow.position.set(a.x + a.w / 2, 0.12 + (this.lotZones.has(zone.id) ? LOT_GLOW_LIFT : 0), a.y + a.h / 2);
       glow.renderOrder = 1;
       glow.visible = false;
       map.add(glow);
@@ -629,11 +753,14 @@ export class Renderer3D {
     if (racing) {
       const a = racing.scene.area;
       const margin = TILE;
-      const w = a.w + 2 * margin;
-      const h = a.h + 2 * margin;
+      // (in the forest: a pool of light spreading well past the box instead of a ring along its edge, which has nothing to sit on)
+      const w = this.forest ? a.w * 1.5 : a.w + 2 * margin;
+      const h = this.forest ? a.h * 1.5 : a.h + 2 * margin;
       const mesh = new Mesh(
         new PlaneGeometry(w, h),
-        new MeshBasicMaterial({ map: haloTexture(w, h, margin), transparent: true, opacity: 0, depthWrite: false })
+        this.forest
+          ? new MeshBasicMaterial({ map: spotlightTexture(0.55), blending: AdditiveBlending, transparent: true, opacity: 0, depthWrite: false })
+          : new MeshBasicMaterial({ map: haloTexture(w, h, margin, 0), transparent: true, opacity: 0, depthWrite: false })
       );
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(a.x + a.w / 2, 0.13, a.y + a.h / 2);
@@ -641,10 +768,12 @@ export class Renderer3D {
       mesh.visible = false;
       map.add(mesh);
       this.invite = { mesh, on: false, amount: 0 };
+      this.inviteZone = racing.id;
+      if (this.lotZones.has(racing.id)) mesh.position.y += LOT_GLOW_LIFT; // (over the lot, which sits above the ground's layers)
     }
 
-    // yard tire piles
-    for (const item of world.items) {
+    // yard tire piles (not in the forest, where there is no yard)
+    for (const item of this.forest ? [] : world.items) {
       const t = tireModel();
       t.position.set(item.tx * TILE + TILE / 2, 0, item.ty * TILE + TILE / 2);
       map.add(t);
@@ -681,6 +810,24 @@ export class Renderer3D {
     this.slab = slab;
 
     this.edgeMask = fadeMaskTexture(mapSize + 2 * GROUND_MARGIN, mapSize);
+
+    // the preview forest goes in last, after the shadow flags above: it casts none and takes none
+    if (this.forest) {
+      this.forestScene = buildForest(
+        mapSize,
+        world.zones.map((z) => ({
+          kind: z.kind,
+          area: z.scene.area,
+          route: z.scene.props.find((p) => p.drive)?.drive?.map((p) => ({ x: p.x, z: p.y })),
+          door: z.variant === "ftc" ? z.scene.building : undefined,
+        })),
+        sun.position.clone().sub(this.center).normalize(),
+        this.forestReach(mapSize)
+      );
+      map.add(this.forestScene.group);
+      // the leaf shade is mostly under the trees: a mask thins it out toward the middle of the clearing
+      this.leafMask = this.forestScene.canopyMask(leafSize);
+    }
   }
 
   /**
@@ -691,7 +838,7 @@ export class Renderer3D {
    * 0.12 too), which can then never show through, and carries a catcher and a leaf shade of its own, covering the same patch
    * of the map, at every height. They sit just above the sheet, so shadows and dapple stay on it, rising or at rest.
    */
-  private addLiftOverlay(model: Object3D, { w, d, y }: { w: number; d: number; y: number }) {
+  private addLiftOverlay(model: Object3D, { w, d, y }: { w: number; d: number; y: number }, withLeaves = true) {
     const { mapSize } = this;
     const catcher = new Mesh(new PlaneGeometry(w, d), new ShadowMaterial({ color: "#0b1220", opacity: 0.4 }));
     catcher.rotation.x = -Math.PI / 2;
@@ -709,7 +856,53 @@ export class Renderer3D {
     leaves.rotation.x = -Math.PI / 2;
     leaves.position.y = y + 0.05;
     leaves.renderOrder = 0.5;
-    model.add(catcher, leaves);
+    model.add(catcher);
+    if (withLeaves) model.add(leaves);
+  }
+
+  /**
+   * The paved lot of the forest preview as an object that rises with its project: a sheet of its own (see `buildLot`) lying over
+   * all the ground's layers (the car's lot, or the FTC project's carpet), with its own shadow catcher (see `addLiftOverlay`; the leaf shade is left off, the clearing has
+   * hardly any) and a thin dark wall under it that only shows once the lot has risen, so that it reads as a slab. The sheet is cut
+   * out at its edge (not blended), so that it hides the ground's layers under the lot and only there.
+   */
+  private lotModel(lot: Lot) {
+    const g = new Group();
+    g.position.set(lot.x + lot.w / 2, 0, lot.y + lot.h / 2);
+    const tex = new CanvasTexture(lot.canvas);
+    tex.minFilter = LinearMipmapLinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    const sheet = new Mesh(new PlaneGeometry(lot.w, lot.h), new MeshBasicMaterial({ map: tex, alphaTest: 0.4 }));
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.y = LOT_Y;
+    sheet.castShadow = false;
+    g.add(sheet);
+
+    // the wall: the lot's outline, a little inside it, 6 deep (it is under the floor at rest)
+    const hw = lot.hw - lot.inset;
+    const hh = lot.hh - lot.inset;
+    const r = lot.r - lot.inset;
+    const outline = new Shape();
+    outline.moveTo(-hw + r, -hh);
+    outline.lineTo(hw - r, -hh);
+    outline.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0, false);
+    outline.lineTo(hw, hh - r);
+    outline.absarc(hw - r, hh - r, r, 0, Math.PI / 2, false);
+    outline.lineTo(-hw + r, hh);
+    outline.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false);
+    outline.lineTo(-hw, -hh + r);
+    outline.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false);
+    const geo = new ExtrudeGeometry(outline, { depth: 6, bevelEnabled: false, curveSegments: 10 });
+    geo.rotateX(Math.PI / 2); // (the outline's y becomes the map's z, and the depth runs down)
+    const wall = new Mesh(geo, new MeshBasicMaterial({ color: lot.wall }));
+    wall.position.set(lot.cx - (lot.x + lot.w / 2), LOT_Y - 0.03, lot.cy - (lot.y + lot.h / 2));
+    wall.castShadow = false;
+    g.add(wall);
+
+    this.addLiftOverlay(g, { w: lot.w, d: lot.h, y: LOT_Y }, false);
+    return g;
   }
 
   /** Switch how the map ends (see EdgeMode). Safe to call at any time. */
@@ -726,12 +919,12 @@ export class Renderer3D {
     this.groundTex.offset.setScalar(fade ? 0 : GROUND_MARGIN / total);
     for (const m of [this.groundMesh, this.leavesMesh]) {
       const mat = m.material as MeshBasicMaterial;
-      mat.alphaMap = fade ? this.edgeMask : null;
-      mat.transparent = fade || m === this.leavesMesh;
+      mat.alphaMap = fade ? this.edgeMask : m === this.leavesMesh ? this.leafMask : null;
+      mat.transparent = fade || m === this.leavesMesh || !!this.forest; // (the forest's ground sheet is clear where nothing is painted)
       mat.needsUpdate = true;
     }
 
-    this.edgeShadow.visible = !fade;
+    this.edgeShadow.visible = !fade && !this.forest; // (a square drop shadow would show the map's corners)
     // the light is front-left, so the shadow falls a little toward the back-right
     this.edgeShadow.position.set(this.center.x + 7, mode === "slab" ? -SLAB_H - 0.1 : -0.2, this.center.z - 7);
     this.slab.visible = mode === "slab";
@@ -754,6 +947,27 @@ export class Renderer3D {
     this.fitCamera();
   }
 
+  /**
+   * How far past the map the forest has to go to fill this window: the camera fits the map in the window (see `fitCamera`) and
+   * shows whatever is left over, sideways on a wide screen and up and down on a tall one. Worked out from the window as it is now
+   * (at least a 16:9 one, so that a window made wider later still has trees); the trees thin out at the very end of it.
+   */
+  private forestReach(mapSize: number): ForestReach {
+    const aspect = Math.min(3.2, Math.max(16 / 9, typeof window === "undefined" ? 2 : window.innerWidth / Math.max(1, window.innerHeight)));
+    const portrait = typeof window !== "undefined" && window.innerWidth < window.innerHeight;
+    const a = portrait ? window.innerWidth / Math.max(1, window.innerHeight) : aspect;
+    // what the fit takes in on each axis, in view px (the map's depth is foreshortened by the tilt, its trees stand up)
+    const w0 = (mapSize + 2 * FOREST_PAD) / 0.98;
+    const h0 = ((mapSize + 2 * FOREST_PAD) * Math.sin(TILT) + FOREST_TOP * Math.cos(TILT)) / 0.98;
+    const viewW = Math.max(w0, h0 * a);
+    const viewH = viewW / a;
+    const margin = 130; // (the end of the reach thins out over its last 110, and the camera also swings a little)
+    return {
+      x: Math.min(640, Math.max(FOREST_REACH, (viewW - mapSize) / 2 + margin)),
+      z: Math.min(640, Math.max(FOREST_REACH, (viewH / Math.sin(TILT) - mapSize) / 2 + margin)),
+    };
+  }
+
   /** Orthographic camera at a fixed tilt, scaled so the whole map fits and centered on it. */
   private fitCamera() {
     const { camera, center, mapSize } = this;
@@ -764,8 +978,8 @@ export class Renderer3D {
       minY = Infinity,
       maxY = -Infinity;
     // room around the map for whatever the edge adds: the fade margin, the board's side, the drop shadow
-    const pad = this.edge === "fade" ? GROUND_MARGIN : TILE * 1.25;
-    for (const y of [this.edge === "slab" ? -SLAB_H : 0, 45]) {
+    const pad = this.forest ? FOREST_PAD : this.edge === "fade" ? GROUND_MARGIN : TILE * 1.25;
+    for (const y of [this.edge === "slab" ? -SLAB_H : 0, this.forest ? FOREST_TOP : 45]) {
       for (const x of [-pad, mapSize + pad]) {
         for (const z of [-pad, mapSize + pad]) {
           const v = new Vector3(x, y, z).applyMatrix4(inv);
@@ -995,7 +1209,11 @@ export class Renderer3D {
       if (m.userData.flat) continue; // a mat lying on the ground does not rise with the rest
       m.position.y = (m.userData.baseY ?? 0) + amount * lift;
     }
+    // (what stands on a lifting lot has its glow ride up with it, or the lot would hide it)
+    const onLot = this.lotZones.has(zoneId);
     const glow = this.zoneGlow.get(zoneId);
+    if (glow && onLot) glow.position.y = 0.12 + LOT_GLOW_LIFT + amount * lift;
+    if (onLot && this.invite && zoneId === this.inviteZone) this.invite.mesh.position.y = 0.13 + LOT_GLOW_LIFT + amount * lift;
     if (glow) {
       glow.visible = amount > 0.001;
       (glow.material as MeshBasicMaterial).opacity = amount * (cfg?.glow ?? GLOW);
@@ -1141,6 +1359,9 @@ export class Renderer3D {
     if (!this.reduceMotion) {
       this.dapple.offset.set((time * 0.004) % 1, (time * 0.0022) % 1);
     }
+
+    // (the forest preview's campfire; it holds still when motion is reduced)
+    this.forestScene?.update(this.reduceMotion ? 0 : time);
 
     // how far into each project the camera is, per project (so one that is being left eases back while another opens)
     for (const zone of this.world.zones) {
@@ -1307,6 +1528,7 @@ export class Renderer3D {
         material.dispose();
       }
     });
+    this.forestScene?.dispose();
     for (const texture of [this.groundTex, this.edgeMask, this.dapple]) texture.dispose();
     this.sun.shadow.map?.dispose();
     this.quad.dispose();
