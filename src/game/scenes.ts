@@ -5,6 +5,7 @@ import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
 import { photoDeskScene } from "./photodesk";
+import { templeAllenScene, H as TA_H, W as TA_W } from "./templeallen";
 
 export interface Rect {
   x: number;
@@ -181,7 +182,7 @@ export interface Scene {
   decals: Decal[];
 }
 
-export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc";
+export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc" | "templeallen";
 
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
@@ -199,6 +200,7 @@ export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
   if (variant === "construction") return { w: 160, h: 144 }; // the same footprint as the generic building
   if (variant === "ftc") return { w: FTC_W, h: FTC_H };
   if (variant === "dtc") return { w: DTC_W, h: DTC_H };
+  if (variant === "templeallen") return { w: TA_W, h: TA_H };
   return { w: BUILDING[variant].w + 32, h: 144 };
 }
 
@@ -405,5 +407,6 @@ export function buildScene(id: string, variant: ZoneVariant, ox: number, oy: num
   if (variant === "construction") return constructionScene(ox, oy, id);
   if (variant === "ftc") return ftcScene(ox, oy);
   if (variant === "dtc") return dtcScene(ox, oy);
+  if (variant === "templeallen") return templeAllenScene(ox, oy);
   return defaultScene(ox, oy, id, variant);
 }
