@@ -52,7 +52,7 @@ media:
     caption: "A full practice match."
 ---
 
-Competed in FIRST Tech Challenge, leading mechanical design and build for our team's robot. Iterated across multiple prototypes each season to improve drivetrain reliability, intake speed, and scoring accuracy under competition constraints.
+Competed in FIRST Tech Challenge as team captain and software lead, writing the autonomous and driver-controlled software for our team's robot.
 
 - Designed and shipped the full software stack for a robot ranked in the top 0.1% worldwide
 - Led team to become a playoff captain at the World Championship (top 32 in the world)
