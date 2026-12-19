@@ -30,6 +30,6 @@ media:
 
 I lead the localization subteam for CMU's driverless FSAE car, where I've onboarded 10+ new members and manage the projects around our localization stack.
 
-In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless at FSAE Michigan 2026.
+In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
 
 Since then, I've built a tool that benchmarks our localization stacks and association methods against RTK GPS ground truth, and it's how I traced 1 m of error to a wrong antenna offset. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over ICP. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
