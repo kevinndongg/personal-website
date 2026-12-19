@@ -1,17 +1,18 @@
 ---
-title: "UAV Obstacle Detection Research"
-summary: "Research on vision transformers for UAV obstacle detection. "
+title: "UAV Safe Landing Research"
+summary: "Transformer vs. CNN object detection for drone delivery landings, published at the AIAA Aviation Forum."
 role: "Research Intern"
 dateRange: "Research Project"
 organization: "George Washington University"
 location: "Washington, DC"
 period: "June 2024 – Sept. 2024"
 techStack: ["OpenCV", "Python", "numpy", "PyTorch", "Ultralytics"]
+links:
+  paper: "https://arc.aiaa.org/doi/abs/10.2514/6.2025-3521"
 animation: "uav-radar-sweep"
 order: 5
 ---
 
-Researched obstacle detection and avoidance methods for autonomous UAV flight, working with onboard sensing to identify obstacles in real time and inform flight path decisions.
+I co-authored an AIAA Aviation Forum paper on helping delivery drones land safely by detecting people, cars and bikes around the landing site.
 
-- Co-authored a peer-reviewed paper published at the AIAA Aviation Forum on a real-time computer vision system for UAV obstacle detection
-- Fine-tuned a vision transformer model (RT-DETR) and benchmarked against an industry standard (YOLOv8), balancing accuracy, latency, and compute costs for real-time deployment
+I fine-tuned RT-DETR, a transformer-based detector, and benchmarked it against YOLOv8 on the VisDrone aerial dataset. RT-DETR was more accurate (0.53 vs. 0.49 mAP@0.5) but over 6× slower per frame.
