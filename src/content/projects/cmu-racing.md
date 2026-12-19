@@ -28,9 +28,8 @@ media:
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
 ---
 
-I lead the localization subteam for CMU's driverless FSAE car, onboarding and managing 10+ new members.
+I lead the localization subteam for CMU's driverless FSAE car, where I've onboarded 10+ new members and manage the projects around our localization stack.
 
-- Implemented a real-time Extended Kalman Filter in C++ to fuse LiDAR, camera, and IMU data for localization, validated against rosbag recordings and deployed for autonomous operation at speeds up to 10 m/s
-- Developed and validated Joint Compatibility Branch and Bound (JCBB) data association in C++, using depth-first search to reject inconsistent matches, reducing localization RMSE by 15% over ICP association
-- Built a Python tool benchmarking localization against RTK GPS ground truth from rosbags with Foxglove overlays, and traced 1 m of error to an incorrect antenna offset
-- Developed a Python simulation tool with vehicle dynamics models and implemented minimum-curvature trajectory optimization, reducing simulated lap times by 20%
+In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless at FSAE Michigan 2026.
+
+Since then, I've developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over ICP, and built a tool comparing localization against RTK GPS that traced 1 m of error to a wrong antenna offset. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
