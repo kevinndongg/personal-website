@@ -43,16 +43,20 @@ export function phaseOf(t: number): { idx: 0 | 1; tau: number } {
 
 // ---------------------------------------------------------------- EMMA
 
-/** EMMA's joints: the turret's turn, the shoulder's and elbow's pitch (radians, up is positive) and the wrist's (relative to the forearm). */
+/**
+ * EMMA's joints: the turret's turn, the shoulder's and elbow's pitch (radians, up is positive), and the wrist's swivel (sideways) and pitch,
+ * both relative to the forearm. The wrist swivels first, then pitches (Euler order "YZX").
+ */
 export interface Joints {
   yaw: number;
   shoulder: number;
   elbow: number;
+  swivel: number;
   wrist: number;
 }
 
 /** Folded away: the boom up and back, the forearm tucked down in front, the pad pointing out of the way. */
-export const STOW: Joints = { yaw: 0, shoulder: 1.3, elbow: -2.7, wrist: 0.9 };
+export const STOW: Joints = { yaw: 0, shoulder: 1.3, elbow: -2.7, swivel: 0, wrist: 0.9 };
 
 /** A point on the fuselage's south skin, at `x` along it (area px) and `a` round it (radians, from the top), in area px and height. */
 export function skinPoint(x: number, a: number, off = 0): { x: number; y: number; z: number } {
@@ -72,34 +76,65 @@ function padOn(tau: number): { dx: number; a: number } {
   return { dx: edge(2, 1), a: a0 + da * 2 };
 }
 
+/** A point, or a direction, in area px and height (x east, y up, z south). */
+interface V3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /**
- * The joints that put the pad's face on the skin at (`x`, `a`) `standoff` px off it, the pad square to the skin: the turret turns to the point,
- * and the shoulder and elbow (a two-link arm, elbow up) bring the wrist to the pad's back, along the skin's normal.
+ * The joints that put the wrist's pivot at `w` with the tool pointing along `d` (unit): the turret turns to the pivot, the shoulder and elbow
+ * (a two-link arm, elbow up) reach it, and the wrist swivels and pitches the tool round to `d`.
  */
-export function aimAt(x: number, a: number, standoff: number): Joints {
+function solve(w: V3, d: V3): Joints {
   const e = TA.emma;
-  const p = skinPoint(x, a);
-  const dx = p.x - e.x;
-  const dz = p.z - e.z; // (negative: the fuselage is to the north)
-  const r = Math.hypot(dx, dz);
-  // the skin's normal, as it shows in the vertical plane through EMMA's shoulder and the point
-  const nr0 = Math.sin(a) * (dz / r);
-  const ny0 = Math.cos(a);
-  const nl = Math.hypot(nr0, ny0);
-  const nr = nr0 / nl;
-  const ny = ny0 / nl;
-  const reach = e.tool + standoff;
-  const wr = r + nr * reach;
-  const wh = p.y + ny * reach - e.shoulder;
+  const dx = w.x - e.x;
+  const dz = w.z - e.z; // (negative: the fuselage is to the north)
+  const yaw = Math.atan2(-dx, -dz);
+  const wr = Math.hypot(dx, dz);
+  const wh = w.y - e.shoulder;
   const maxD = e.link1 + e.link2 - 0.05;
-  const d = Math.min(maxD, Math.max(Math.abs(e.link1 - e.link2) + 0.2, Math.hypot(wr, wh)));
+  const reach = Math.min(maxD, Math.max(Math.abs(e.link1 - e.link2) + 0.2, Math.hypot(wr, wh)));
   const beta = Math.atan2(wh, wr);
-  const gamma = Math.acos(Math.min(1, Math.max(-1, (e.link1 * e.link1 + d * d - e.link2 * e.link2) / (2 * e.link1 * d))));
-  const inner = Math.acos(Math.min(1, Math.max(-1, (e.link1 * e.link1 + e.link2 * e.link2 - d * d) / (2 * e.link1 * e.link2))));
+  const gamma = Math.acos(Math.min(1, Math.max(-1, (e.link1 * e.link1 + reach * reach - e.link2 * e.link2) / (2 * e.link1 * reach))));
+  const inner = Math.acos(Math.min(1, Math.max(-1, (e.link1 * e.link1 + e.link2 * e.link2 - reach * reach) / (2 * e.link1 * e.link2))));
   const shoulder = beta + gamma;
   const elbow = -(Math.PI - inner);
-  const tool = Math.atan2(-ny, -nr); // the way the pad points: into the skin
-  return { yaw: Math.atan2(-dx, -dz), shoulder, elbow, wrist: tool - shoulder - elbow };
+  // the tool's direction seen from the turret (forward, up, side), then from the forearm
+  const fwd = -d.x * Math.sin(yaw) - d.z * Math.cos(yaw);
+  const side = d.x * Math.cos(yaw) - d.z * Math.sin(yaw);
+  const pitch = shoulder + elbow;
+  const tx = fwd * Math.cos(pitch) + d.y * Math.sin(pitch);
+  const ty = d.y * Math.cos(pitch) - fwd * Math.sin(pitch);
+  return { yaw, shoulder, elbow, swivel: Math.atan2(-side, tx), wrist: Math.asin(Math.min(1, Math.max(-1, ty))) };
+}
+
+/** Where the wrist's pivot is, and which way the tool points, in the stowed pose. */
+const stowed = (() => {
+  const e = TA.emma;
+  const fore = STOW.shoulder + STOW.elbow;
+  const tool = fore + STOW.wrist;
+  const r = e.link1 * Math.cos(STOW.shoulder) + e.link2 * Math.cos(fore);
+  const h = e.shoulder + e.link1 * Math.sin(STOW.shoulder) + e.link2 * Math.sin(fore);
+  return { pivot: { x: e.x, y: h, z: e.z - r }, dir: { x: 0, y: Math.sin(tool), z: -Math.cos(tool) } };
+})();
+
+/**
+ * The joints `work` of the way from the stow (0) to the pad's face on the skin at (`x`, `a`), `standoff` px off it (1), the pad square to the
+ * skin. The wrist's pivot goes out from that point along the skin's normal. On the way there it is the pivot that travels in a straight line,
+ * and the tool that turns with it, rather than each joint on its own: that would swing the pad through the fuselage.
+ */
+export function aimAt(x: number, a: number, standoff: number, work = 1): Joints {
+  const w = skinPoint(x, a, TA.emma.tool + standoff);
+  const d = { x: 0, y: -Math.cos(a), z: -Math.sin(a) };
+  const { pivot, dir } = stowed;
+  const way = { x: lerp(dir.x, d.x, work), y: lerp(dir.y, d.y, work), z: lerp(dir.z, d.z, work) };
+  const len = Math.hypot(way.x, way.y, way.z) || 1;
+  return solve(
+    { x: lerp(pivot.x, w.x, work), y: lerp(pivot.y, w.y, work), z: lerp(pivot.z, w.z, work) },
+    { x: way.x / len, y: way.y / len, z: way.z / len }
+  );
 }
 
 export interface EmmaState extends Joints {
@@ -118,13 +153,10 @@ export function emmaAt(t: number): EmmaState {
   const work = tau < ROWS_END ? smooth(tau / DEPLOY) : 1 - smooth((tau - ROWS_END) / FOLD);
   // the pad comes down onto the skin once the arm is nearly there, and comes off it before the arm folds
   const down = tau < ROWS_END ? smooth((tau - (DEPLOY - LIFT_IN)) / LIFT_IN) : 1 - smooth((tau - ROWS_END) / LIFT_OUT);
-  const j = aimAt(patchX + dx, a, 3.2 * (1 - down));
+  const j = aimAt(patchX + dx, a, 3.2 * (1 - down), work);
   const moving = tau >= START_AT[0] && tau < ROWS_END ? 1 : 0;
   return {
-    yaw: lerp(STOW.yaw, j.yaw, work),
-    shoulder: lerp(STOW.shoulder, j.shoulder, work),
-    elbow: lerp(STOW.elbow, j.elbow, work),
-    wrist: lerp(STOW.wrist, j.wrist, work),
+    ...j,
     sanding: moving * down,
     spin: t * 38,
   };

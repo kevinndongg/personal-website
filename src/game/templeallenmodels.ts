@@ -223,6 +223,8 @@ export function emmaModel(): Group {
 
   const wrist = new Group();
   wrist.position.x = e.link2;
+  wrist.rotation.order = "YZX"; // swivels, then pitches (see `aimAt`)
+  elbow.add(pin(1.7, 4.6, "#4d555c").translateX(e.link2));
   wrist.add(box(3.4, 4, 4, STEEL_DK, 0.3, -2, 0));
   for (const s of [-1, 1]) {
     // the marker tag on each side of the wrist: a white square with a few black cells
@@ -255,7 +257,7 @@ export function emmaModel(): Group {
     turret.rotation.y = s.yaw;
     shoulder.rotation.z = s.shoulder;
     elbow.rotation.z = s.elbow;
-    wrist.rotation.z = s.wrist;
+    wrist.rotation.set(0, s.swivel, s.wrist);
     spin.rotation.x = s.sanding > 0.01 ? s.spin : 0;
     for (const p of puffs) {
       const u = (t * 1.1 + p.ph) % 1;
