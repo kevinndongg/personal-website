@@ -61,5 +61,5 @@ For pickups, I built our camera pipeline, using OpenCV and a homography to find 
 Underneath, I wrote PID control for the drivetrain and arm, motion profiles for smooth movement, and localization that fuses odometry and IMU readings with AprilTags, correcting for camera delay. For driver control, I also automated the specimen scoring cycle.
 
 - World: playoff captain (2025), 3rd place Innovate Award in the Edison Division (2025), qualified in 2023 and 2025
-- Chesapeake: champions (2023), finalists (2024, 2025), Design Award (2025), 3rd place Control Award (2024)
+- Chesapeake: champions (2023), runners-up (2024, 2025), Design Award (2025), 3rd place Control Award (2024)
 - Individual: Dean's List Semifinalist (2024)
