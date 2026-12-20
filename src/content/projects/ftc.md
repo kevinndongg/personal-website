@@ -18,12 +18,14 @@ media:
     src: "./ftc-object-detection-camera.jpg"
     alt: "The robot camera's view of scattered red, yellow and blue samples, each outlined by a detection box"
     size: half
-    caption: "Detections on the robot camera's view."
+    caption: "Camera view."
+    section: "Vision"
   - type: image
     src: "./ftc-object-detection-topdown.jpg"
     alt: "The same view warped to a top-down projection of the field, with the same detection boxes"
     size: half
-    caption: "The same detections after a homography warp to the field plane, where positions are in real units."
+    caption: "Warped to the floor plane."
+    section: "Vision"
   - type: video
     src: "/media/ftc/object-detection.mp4"
     poster: "/media/ftc/object-detection.jpg"
@@ -31,7 +33,8 @@ media:
     height: 960
     alt: "The robot finds a sample with OpenCV, then reaches out with its arm and picks it up"
     size: half
-    caption: "OpenCV finds the sample, a homography gives its position on the floor, and 2D inverse kinematics moves the arm to pick it up."
+    caption: "Finding and picking up a sample."
+    section: "Arm"
   - type: video
     src: "/media/ftc/hang.mp4"
     poster: "/media/ftc/hang.jpg"
@@ -40,10 +43,12 @@ media:
     alt: "The robot extends its arm and hangs from the rig"
     size: half
     caption: "The hang."
+    section: "Arm"
   - type: image
     src: "./ftc-arm-kinematics.jpg"
     alt: "Diagram of the robot's telescoping arm on its chassis, with the arm angle and the position of the arm's base marked"
-    caption: "The arm's geometry for the forward and inverse kinematics."
+    caption: "The arm's geometry."
+    section: "Arm"
   - type: youtube
     id: "jKsmP8jkICs"
     title: "A full practice match with robot 6417"
@@ -52,16 +57,32 @@ media:
     caption: "A full practice match."
 ---
 
-I was team captain and software lead for Blu Cru (#6417). I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide.
+I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide, and led our team to become a playoff captain at the World Championship.
 
-In the 2024–25 season, I built our autonomous routines to recover on their own, using the claw sensor to catch missed pickups and retry, which improved scoring consistency by 40%.
+## 2024–25
 
-For pickups, I built our camera pipeline, using OpenCV and a homography to find each game piece's position and angle on the floor. I then derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths.
+### Vision
 
-Underneath, I wrote PID control for the drivetrain and arm, motion profiles for smooth movement, and localization that fuses odometry and IMU readings with AprilTags, correcting for camera delay. For driver control, I also automated the specimen scoring cycle.
+For pickups, I built our camera pipeline, using OpenCV and a homography to find each game piece's position and angle on the floor.
 
-The season before, in 2023–24, I wrote multi-cycle autonomous routines that used OpenCV to find the randomized team prop and choose where to score. If the robot got knocked off course under the field truss, it noticed from its heading, corrected its position estimate and rerouted.
+### Arm
 
-- World: playoff captain (2025), 3rd place Innovate Award in the Edison Division (2025), qualified in 2023 and 2025
+To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths.
+
+### Autonomy
+
+I built our autonomous routines to recover on their own, using the claw sensor to catch missed pickups and retry, which improved scoring consistency by 40%. For driver control, I also automated the specimen scoring cycle.
+
+### Localization and control
+
+Underneath, I wrote PID control for the drivetrain and arm, motion profiles for smooth movement, and localization that fuses odometry and IMU readings with AprilTags, correcting for camera delay.
+
+## 2023–24
+
+I wrote multi-cycle autonomous routines that used OpenCV to find the randomized team prop and choose where to score. If the robot got knocked off course under the field truss, it noticed from its heading, corrected its position estimate and rerouted.
+
+## Awards
+
+- World: 3rd place Innovate Award in the Edison Division (2025), qualified in 2023 and 2025
 - Chesapeake: champions (2023), runners-up (2024, 2025), Design Award (2025), 3rd place Control Award (2024)
 - Individual: Dean's List Semifinalist (2024)

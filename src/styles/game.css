@@ -1083,9 +1083,11 @@ html:has(.game) body {
   container-type: inline-size;
 }
 
-.media {
+.media,
+.sec-media {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: calc(14px * var(--card-scale, 1)) calc(10px * var(--card-scale, 1));
   margin: calc(6px * var(--card-scale, 1)) 0 0;
 }
@@ -1193,8 +1195,134 @@ html:has(.game) body {
 }
 
 @container (max-width: 380px) {
-  .media {
+  .media,
+  .sec-media {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * A card whose markdown has headings (`buildStory` in panel.ts): its text in sections, each with its own pictures under it.
+ * Expanded on a wide window, a section with pictures is a row (the text beside them, alternating sides), and sections of
+ * text alone sit two to a row.
+ */
+.story,
+.sec,
+.sec-text {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.story {
+  gap: calc(18px * var(--card-scale, 1));
+}
+
+.story[hidden] {
+  display: none;
+}
+
+.sec {
+  gap: calc(12px * var(--card-scale, 1));
+}
+
+.sec-text {
+  gap: calc(8px * var(--card-scale, 1));
+}
+
+.sec h3 {
+  margin: 0;
+  padding-top: calc(14px * var(--card-scale, 1));
+  border-top: 1px solid var(--line);
+  font-family: var(--font-display, serif);
+  font-size: calc(21px * var(--card-scale, 1));
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.sec h4 {
+  margin: 0;
+  font-size: calc(12px * var(--card-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.sec p {
+  margin: 0;
+  font-size: calc(15.5px * var(--card-scale, 1));
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.sec .bullets,
+.sec-media {
+  margin: 0;
+}
+
+/* expanding moves this card's text too (not only its pictures), so the text fades with them */
+.panel.sectioned .copy > * {
+  transition: opacity 240ms ease;
+}
+
+.panel.sectioned.hold .copy > * {
+  opacity: 0;
+}
+
+/* expanded, the text runs the card's whole width, so both buttons are in the right-hand corner, clear of the heading */
+.panel.sectioned[data-side="right"].full .close {
+  right: calc(14px * var(--card-scale, 1));
+  left: auto;
+}
+
+.panel.sectioned[data-side="right"].full .expand {
+  right: calc(58px * var(--card-scale, 1));
+}
+
+@media (min-width: 1000px) {
+  .panel.sectioned[data-side].spread .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    padding: calc(24px * var(--card-scale, 1)) calc(44px * var(--card-scale, 1));
+  }
+
+  .panel.sectioned[data-side].spread .copy {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: center;
+    width: 100%;
+    max-width: calc(1200px * var(--card-scale, 1));
+  }
+
+  .panel.sectioned.spread .story {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(26px * var(--card-scale, 1)) calc(36px * var(--card-scale, 1));
+  }
+
+  .panel.sectioned.spread .sec:is(.intro, .has-media, .heading-only) {
+    grid-column: 1 / -1;
+  }
+
+  .panel.sectioned.spread .sec.has-media {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-content: center;
+    align-items: center;
+    column-gap: calc(36px * var(--card-scale, 1));
+  }
+
+  .panel.sectioned.spread .sec.flip {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .panel.sectioned.spread .sec.flip > .sec-text {
+    order: 2;
+  }
+
+  .panel.sectioned.spread .sec.intro p {
+    font-family: var(--font-display, serif);
+    font-size: calc(23px * var(--card-scale, 1));
+    line-height: 1.4;
   }
 }
 

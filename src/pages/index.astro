@@ -80,27 +80,32 @@ const introPhotos = await Promise.all(
 );
 
 /**
- * The project's markdown body: the lead paragraph(s), and the bullet list that carries the results. A paragraph's lines are
- * joined into one; paragraphs are kept apart by a blank line (the card shows it: `white-space: pre-line` on `.summary`).
+ * The project's markdown body, split at its `##` and `###` headings (the first section is what comes before any heading, and
+ * is the only one of a body without them): each section's paragraph(s) and bullet list. A paragraph's lines are joined into
+ * one; paragraphs are kept apart by a blank line (the card shows it: `white-space: pre-line` on `.summary`).
  */
 function parseBody(body = "") {
-  const paragraphs: string[] = [];
-  const bullets: string[] = [];
+  const start = (heading?: string, level?: number) => ({ heading, level, paragraphs: [] as string[], bullets: [] as string[] });
+  const sections = [start()];
   let current: string[] = [];
   const endParagraph = () => {
-    if (current.length) paragraphs.push(current.join(" "));
+    if (current.length) sections[sections.length - 1].paragraphs.push(current.join(" "));
     current = [];
   };
   for (const raw of body.split(/\r?\n/)) {
     const line = raw.trim();
+    const heading = /^(#{2,3})\s+(.*)$/.exec(line);
     if (!line) endParagraph();
-    else if (/^[-*]\s+/.test(line)) {
+    else if (heading) {
       endParagraph();
-      bullets.push(line.replace(/^[-*]\s+/, ""));
+      sections.push(start(heading[2], heading[1].length));
+    } else if (/^[-*]\s+/.test(line)) {
+      endParagraph();
+      sections[sections.length - 1].bullets.push(line.replace(/^[-*]\s+/, ""));
     } else current.push(line);
   }
   endParagraph();
-  return { lead: paragraphs.join("\n\n"), bullets };
+  return sections.map(({ paragraphs, ...s }) => ({ ...s, text: paragraphs.join("\n\n") }));
 }
 
 /** A project's `media` as the card shows it: images optimized (the card is up to about 1000px wide on a big screen, and 580px at its base size, so this is enough for sharp ones), paths made final. */
@@ -127,14 +132,25 @@ async function cardMedia(items: NonNullable<(typeof projects)[number]["data"]["m
 const zones = [
   ...(await Promise.all(
     projects.map(async (p) => {
-      const { lead, bullets } = parseBody(p.body);
+      const parts = parseBody(p.body);
+      const sectioned = parts.length > 1;
+      const media = await cardMedia(p.data.media);
+      const sections = parts.map((s) => ({ ...s, media: [] as ZoneMedia[] }));
+      if (sectioned) {
+        (p.data.media ?? []).forEach((m, i) => {
+          const home = m.section ? sections.find((s) => s.heading === m.section) : sections[0];
+          if (!home) throw new Error(`${p.id}: a photo or video asks for the "${m.section}" section, and there is no such heading`);
+          home.media.push(media[i]);
+        });
+      }
       const links = p.data.links ?? {};
       return {
         id: p.id,
         kind: "project" as const,
         label: p.data.title,
-        summary: lead || p.data.summary,
-        bullets,
+        summary: parts[0].text || p.data.summary,
+        bullets: sectioned ? [] : parts[0].bullets,
+        sections: sectioned ? sections : undefined,
         variant: p.id === "cmu-racing" ? ("garage" as const) : p.id === "ftc" ? ("ftc" as const) : p.id === "auton-lab-vision" ? ("dtc" as const) : undefined,
         href: withBase(`projects/${p.id}`),
         accent: p.data.accentColor,
@@ -146,7 +162,7 @@ const zones = [
         subtitle: p.data.cardTitle,
         expandable: p.data.expandable,
         techStack: p.data.techStack,
-        media: await cardMedia(p.data.media),
+        media: sectioned ? undefined : media,
         // the logo, shown whole beside the title
         image: p.data.image && p.data.cardLogo !== false ? (await getImage({ src: p.data.image, width: 240 })).src : undefined,
         actions: [
@@ -324,6 +340,7 @@ const zones = [
         </header>
         <p class="summary" data-summary></p>
         <ul class="bullets" data-bullets></ul>
+        <div class="story" data-story hidden></div>
         <ul class="tags" data-tags></ul>
         </div>
         <div class="media" data-media hidden></div>
