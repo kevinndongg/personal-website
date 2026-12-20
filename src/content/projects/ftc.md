@@ -52,9 +52,10 @@ media:
     caption: "A full practice match."
 ---
 
-Competed in FIRST Tech Challenge as team captain and software lead, writing the autonomous and driver-controlled software for our team's robot.
+I was team captain and software lead for Blu Cru (#6417). I designed and shipped the full software stack for a robot ranked in the top 0.1% worldwide, and led our team to become a playoff captain at the World Championship (top 32).
 
-- Designed and shipped the full software stack for a robot ranked in the top 0.1% worldwide
-- Led team to become a playoff captain at the World Championship (top 32 in the world)
-- Derived full forward and inverse kinematics for a 4-DOF telescoping arm and generated smooth end-effector trajectories using Hermite splines for precise, repeatable motion control
-- Built an autonomous failsafe state machine fusing possession sensing, odometry, kinematics, and AprilTag localization to recover missed scoring attempts and avoid collisions, improving scoring consistency by 40%
+In the 2024–25 season, I built our autonomous routines to recover on their own, using the claw sensor to catch missed pickups and retry, which improved scoring consistency by 40%.
+
+For pickups, I built our camera pipeline, using OpenCV and a homography to find each game piece's position and angle on the floor. I then derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths.
+
+Underneath, I wrote PID control for the drivetrain and arm, motion profiles for smooth movement, and localization that fuses odometry and IMU readings with AprilTags, correcting for camera delay. For driver control, I also automated the specimen scoring cycle.
