@@ -20,7 +20,9 @@ const photos = await getCollection("photos");
 // into one, and it has to work for any number of photos, so each one goes in as plain data: an image big enough to fill
 // the screen when zoomed into, and its aspect so that the layout is known before any image has loaded. The game loads
 // the images only for the page that is showing (and the next), so adding photos only adds a file under
-// src/content/photos.
+// src/content/photos. Each also goes in as a small `preview`, PREVIEW pixels on its longer side: the loading screen waits
+// only for those, and the big images take their place once the scene is on (see `sharpen` in src/game/scenery.ts).
+const PREVIEW = 480;
 const fileOf = new Map<string, string>(); // a photo's url (below) -> the file it came from
 const reel = lightTableOrder(
   await Promise.all(
@@ -30,9 +32,12 @@ const reel = lightTableOrder(
       const image = await getImage({ src: p.data.image, width: 1400 });
       const src = image.src;
       fileOf.set(src, (p.data.image as { fsPath?: string }).fsPath ?? "");
+      const aspect = Number(image.attributes.width) / Number(image.attributes.height);
+      const preview = await getImage({ src: p.data.image, width: Math.round(PREVIEW * Math.min(1, aspect)) });
       return {
         src,
-        aspect: Number(image.attributes.width) / Number(image.attributes.height),
+        preview: preview.src,
+        aspect,
         title: p.data.title,
         location: p.data.location,
       };
@@ -43,7 +48,7 @@ const reel = lightTableOrder(
 // The loading screen's strip has a frame for each photo of the light table's first two pages (PAGE_SLOTS * 2 in
 // src/game/scenery.ts): those are the photos the scene waits for before it is shown, however many the gallery grows to.
 // Each frame carries small copies of its photo, in the page itself, so the film comes out of the canister with its photos
-// on it from the first paint (the real photos are the slowest thing on the page: a loader cannot wait on what it is
+// on it from the first paint (the photos the scene uses are among the slowest things on the page: a loader cannot wait on what it is
 // loading). Two copies: black and white, which is what the frame shows while loading, and colour, which fades in over
 // it at the end. They are made here, so that the strip carries no CSS filter (each is an extra pass for the GPU every
 // frame it moves). A few KB each; "inside" keeps the photo's own proportions, whichever way it is.
@@ -221,7 +226,7 @@ const zones = [
                   .map((p, i) => ({ p, i }))
                   .reverse()
                   .map(({ p, i }) => (
-                    <figure class:list={["intro-frame", p.aspect < 1 && "portrait"]} data-intro-frame data-src={p.src}>
+                    <figure class:list={["intro-frame", p.aspect < 1 && "portrait"]} data-intro-frame data-src={p.preview}>
                       <span class="intro-window" data-intro-window>
                         {p.thumb && <img class="bw" src={p.thumb.bw} alt="" />}
                         {p.thumb && <img class="colour" src={p.thumb.colour} alt="" />}
@@ -346,6 +351,10 @@ const zones = [
   import { createIntro } from "../game/intro";
   import type { Intro } from "../game/intro";
 
+  // the scene's code, which is the big download: asked for as soon as this script runs, not at `astro:page-load` (which on a
+  // first visit is the window's `load`)
+  const game = import("../game/main");
+
   let stop: (() => void) | undefined;
   let intro: Intro | null = null;
   let left = false; // the page was left while the scene's code was still arriving
@@ -354,10 +363,10 @@ const zones = [
     const root = document.getElementById("game");
     if (!root) return;
     left = false;
-    // starts the loader (and the photos and fonts it measures) before the scene's code, which is the big download
+    // starts the loader (and the photos and fonts it measures) without waiting for the scene's code
     intro = createIntro(root);
     // loaded with import() so that the loader can say when the code has arrived
-    const { startGame } = await import("../game/main");
+    const { startGame } = await game;
     if (left) return;
     intro?.stage("code", 1);
     // The scene is built in one go, which blocks the page for a while: let the film's move reach the compositor first (two
