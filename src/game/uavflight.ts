@@ -1,11 +1,11 @@
 // The movers of the UAV landing area (see uav.ts): one drone over one pad, and one thing at a time crossing it.
 //
 //   1. the drone takes off and hovers, its camera watching a circle on the ground round the pad (RING);
-//   2. it starts to come down. Somebody crosses the pad (a person, then a cyclist, then a dog): a red box goes round them, the cone of the
+//   2. it starts to come down. Something crosses (a pedestrian, then a cyclist, then a car): a red box goes round it, the cone of the
 //      camera and the ring turn red, and the drone climbs and waits;
 //   3. once the way has been clear for a moment it comes down again, lands, rests, and starts over.
 //
-// Everybody comes out of one cottage and goes into the other, so nobody appears from nowhere. Like drive.ts and errand.ts, the walkers only
+// Each comes out of one building and goes into the other, so nothing appears from nowhere. Like drive.ts and errand.ts, the walkers only
 // set the prop's x and z (and the heading); the hover lift owns its height. The drone is told how high it is (`userData.setFlight`), a
 // walker how far through its stride it is (`userData.pose`), and whether it is flagged (`userData.setAlert`).
 import type { Group } from "three";
@@ -32,7 +32,7 @@ export interface WalkPose {
 const MOVER = {
   ped: { speed: 17, r: 3, stride: 0.4 }, // radians of stride per px
   cyclist: { speed: 28, r: 6, stride: 0.33 },
-  dog: { speed: 24, r: 4, stride: 0.6 },
+  car: { speed: 24, r: 8, stride: 0.5 },
 } as const;
 
 const HOVER = 32; // the height it hovers at (px)
@@ -41,7 +41,7 @@ const CLIMB = 16; // px/s
 const REST = 3; // seconds on the pad between flights
 const FIRST_REST = 1.2;
 const LOOK = 1.5; // seconds it hovers, at least, before it starts down
-const TURNS: MoverKind[] = ["ped", "cyclist", "dog"];
+const TURNS: MoverKind[] = ["ped", "cyclist", "car"];
 
 /** Seconds to come down from `from` to `to` (it slows as it nears the ground: speed = 3 + 0.2 * height px/s). */
 const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 + 0.2 * from) / (3 + 0.2 * to)) / 0.2);

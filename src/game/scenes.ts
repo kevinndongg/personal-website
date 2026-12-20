@@ -66,7 +66,7 @@ export interface Prop {
 
 /**
  * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
- * crosses it while it is coming down (`walker`, along `path`, which starts and ends out of sight inside a cottage).
+ * crosses it while it is coming down (`walker`, along `path`, which starts and ends out of sight inside a building).
  */
 export type UavActor =
   | { kind: "pad"; world: UavWorld }

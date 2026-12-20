@@ -2,12 +2,17 @@ import type { Decal, Footprint, Prop, Scene } from "./scenes";
 import { createUavWorld } from "./uavworld";
 import type { MoverKind } from "./uavworld";
 
-// The UAV obstacle detection area: a drone landing in a little park. It takes off, hovers with its camera watching the ground round the
-// pad, and starts to come down; whenever somebody crosses (a person, a cyclist, a dog, one at a time) it draws a red box round them,
-// climbs and waits, then lands once the way is clear (see uavflight.ts). They come out of one cottage and go into the other, so nobody
-// appears from nowhere. A pond with ducks, a reader on a bench, flower beds, trees, a windsock by the pad.
+// The UAV obstacle detection area: a drone landing in a city parking lot, after the flight test in the paper (an orange "H" pad with four
+// ArUco markers, a parked white car with somebody beside it) set in the urban surroundings the research is for. It takes off, hovers with
+// its camera watching the ground round the pad, and starts to come down; whenever something crosses (a pedestrian, a cyclist, a car, one
+// at a time) it draws a red box round it, climbs and waits, then lands once the way is clear (see uavflight.ts). All three are classes the
+// model was trained on. They come out of one building and go into the other, so nothing appears from nowhere.
 // Positions are relative to the area's top-left corner, then shifted by (ox, oy) into world px. The size is kept in step with
 // sceneSize("uav") in scenes.ts.
+//
+//   y   4 ..  56  parking bays, with the parked car        the cyclist crosses at y = 61, the pedestrian at y = 83, the car at y = 102
+//      56 .. 108  the lot, the pad at (80, 80)             (the buildings stand at both ends of all three, x 2..34 and 126..158)
+//     108 .. 118  pavement and kerb;  118 .. 140  the street, with a crosswalk
 
 export const W = 160;
 export const H = 144;
@@ -24,56 +29,47 @@ export function uavScene(ox: number, oy: number): Scene {
   props.push({ sprite: "uav-pad", ...pad, angle: 0, uav: { kind: "pad", world } });
   props.push({ sprite: "uav-drone", ...pad, angle: 0, uav: { kind: "drone", world } });
 
-  // ---- who crosses: along the path, over the pad, from inside one cottage to inside the other
-  const path = [at(15, 80), at(38, 80), at(58, 83), at(80, 80), at(102, 77), at(122, 80), at(145, 80)];
-  const walkers: MoverKind[] = ["ped", "cyclist", "dog"];
-  for (const walker of walkers) props.push({ sprite: `uav-${walker}`, ...path[0], angle: 0, uav: { kind: "walker", world, walker, path } });
-
-  // ---- the park (with a rect or circle footprint, x/y is the bottom centre of the model)
-  props.push(
-    { sprite: "uav-cottage-w", ...at(17, 96), solid: rect(28, 32) },
-    { sprite: "uav-cottage-e", ...at(143, 96), solid: rect(28, 32) },
-    { sprite: "uav-tree-a", ...at(18, 30), solid: circle(3) },
-    { sprite: "uav-tree-b", ...at(34, 20), solid: circle(3) },
-    { sprite: "uav-tree-c", ...at(76, 18), solid: circle(3) },
-    { sprite: "uav-tree-b", ...at(146, 24), solid: circle(3) },
-    { sprite: "uav-tree-a", ...at(20, 130), solid: circle(3) },
-    { sprite: "uav-tree-c", ...at(144, 128), solid: circle(3) },
-    { sprite: "uav-bush", ...at(46, 108), solid: circle(3) },
-    { sprite: "uav-bush", ...at(148, 118), solid: circle(3) },
-    { sprite: "uav-bench", ...at(52, 34), solid: rect(13, 4) },
-    { sprite: "uav-lamp", ...at(34, 62), solid: circle(1.5) },
-    { sprite: "uav-lamp", ...at(126, 100), solid: circle(1.5) },
-    { sprite: "uav-flowers", ...at(54, 120), solid: rect(17, 8) },
-    { sprite: "uav-flowers", ...at(106, 120), solid: rect(17, 8) },
-    { sprite: "uav-windsock", ...at(108, 56), solid: circle(1) },
-    { sprite: "uav-duck", ...at(114, 34), angle: 0.4 },
-    { sprite: "uav-duck", ...at(126, 40), angle: 2.7 },
-    { sprite: "uav-fence", ...at(48, 137), solid: rect(40, 2) },
-    { sprite: "uav-fence", ...at(112, 137), solid: rect(40, 2) }
-  );
-
-  // ---- the ground: the lawn, the path through it, the pond, and the pad
-  const poly = (...pts: [number, number][]) => pts.map(([x, y]) => at(x, y));
-  const decals: Decal[] = [
-    { kind: "pool", points: poly([4, 4], [156, 4], [156, 140], [4, 140]), fill: "#5f9a4c", speckle: ["#528a42", "#6ea956"] },
-    {
-      kind: "pool",
-      points: poly([17, 73], [40, 73], [60, 76], [80, 73], [100, 70], [120, 73], [143, 73], [143, 87], [122, 87], [102, 84], [80, 87], [58, 90], [38, 87], [17, 87]),
-      fill: "#c9b48a",
-      speckle: ["#bda67c", "#d6c49c"],
-    },
-    // the path on to the front gate
-    { kind: "pool", points: poly([74, 86], [86, 84], [86, 140], [74, 140]), fill: "#c9b48a", speckle: ["#bda67c", "#d6c49c"] },
-    {
-      kind: "pool",
-      points: poly([104, 22], [120, 18], [134, 24], [140, 36], [132, 48], [116, 50], [102, 42], [99, 30]),
-      fill: "#4a8fc0",
-      border: "#cbbf9a",
-      speckle: ["#5ca0d0", "#4080ae"],
-    },
-    { kind: "frame", ...pad, w: 24, h: 24, angle: 0, color: "#f4f4f4", fill: "#3a3e4a" },
+  // ---- what crosses: each from inside one building to inside the other, all of them through the ring round the pad
+  const lane = (y: number) => [at(18, y), at(142, y)];
+  const walkers: [MoverKind, number][] = [
+    ["ped", 83],
+    ["cyclist", 61],
+    ["car", 102],
   ];
+  for (const [walker, y] of walkers)
+    props.push({ sprite: `uav-${walker}`, ...lane(y)[0], angle: 0, uav: { kind: "walker", world, walker, path: lane(y) } });
+
+  // ---- the city round it (with a rect or circle footprint, x/y is the bottom centre of the model)
+  props.push(
+    { sprite: "uav-building-w", ...at(18, 106), solid: rect(32, 48) },
+    { sprite: "uav-building-e", ...at(142, 106), solid: rect(32, 48) },
+    // the flight test's parked car, and the somebody beside it
+    { sprite: "uav-parked-white", ...at(108, 42), angle: -Math.PI / 2 },
+    { sprite: "uav-bystander", ...at(98, 46), angle: 0.6 },
+    { sprite: "uav-parked-blue", ...at(52, 42), angle: Math.PI / 2 },
+    // planters with small trees, lamps on the pavement, bollards between it and the lot, a hydrant
+    { sprite: "uav-planter", ...at(16, 28), solid: rect(11, 11) },
+    { sprite: "uav-planter", ...at(144, 28), solid: rect(11, 11) },
+    { sprite: "uav-lamp", ...at(38, 114), solid: circle(1.5) },
+    { sprite: "uav-lamp", ...at(122, 114), solid: circle(1.5) },
+    { sprite: "uav-hydrant", ...at(58, 115), solid: circle(2) },
+    // cars at the kerb
+    { sprite: "uav-parked-taxi", ...at(34, 124), angle: 0 },
+    { sprite: "uav-parked-red", ...at(130, 134), angle: Math.PI }
+  );
+  for (let x = 44; x <= 116; x += 12) props.push({ sprite: "uav-bollard", ...at(x, 109), solid: circle(1.2) });
+
+  // ---- the ground: the paved lot, its parking bays, the pavement, the kerb, the street and its crosswalk
+  const strip = (x0: number, y0: number, x1: number, y1: number) => [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
+  const decals: Decal[] = [
+    { kind: "pool", points: strip(4, 4, 156, 108), fill: "#777a84", speckle: ["#6b6e78", "#848791"] },
+    { kind: "pool", points: strip(4, 108, 156, 116), fill: "#a0a2ac", speckle: ["#92949e", "#adafb8"] },
+    { kind: "pool", points: strip(4, 116, 156, 118), fill: "#c4c6ce" },
+    { kind: "pool", points: strip(4, 118, 156, 140), fill: "#2b2c33", speckle: ["#24252b", "#383a43"] },
+  ];
+  for (let x = 40; x <= 124; x += 14) decals.push({ kind: "pool", points: strip(x, 28, x + 1.5, 52), fill: "#e8e8ea" }); // the bays
+  for (let x = 8; x < 150; x += 14) if (x < 66 || x > 90) decals.push({ kind: "pool", points: strip(x, 128, x + 7, 130), fill: "#c9a921" }); // the centre line
+  for (let x = 68; x < 94; x += 6) decals.push({ kind: "pool", points: strip(x, 119, x + 3, 139), fill: "#f4f4f4" }); // the crosswalk
 
   return {
     area: { x: ox, y: oy, w: W, h: H },

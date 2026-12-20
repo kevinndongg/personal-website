@@ -4,9 +4,9 @@
 /** The radius of what the drone's camera watches on the ground: the pad's keep-out ring (world px). */
 export const RING = 24;
 
-export type MoverKind = "ped" | "cyclist" | "dog";
+export type MoverKind = "ped" | "cyclist" | "car";
 
-/** Somebody who now and then crosses the pad. */
+/** Something that now and then crosses the pad. */
 export interface Walker {
   kind: MoverKind;
   /** How big it is (px, a radius). */
