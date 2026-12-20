@@ -2,7 +2,7 @@
 // to every one of its actors, so that two scenes (a hot reload, a second view) never trample each other's state. No three here.
 
 /** The radius of what the drone's camera watches on the ground: the pad's keep-out ring (world px). */
-export const RING = 24;
+export const RING = 26;
 
 export type MoverKind = "ped" | "cyclist" | "car";
 

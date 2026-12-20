@@ -5,10 +5,12 @@
 //      camera and the ring turn red, and the drone climbs and waits;
 //   3. once the way has been clear for a moment it comes down again, lands, rests, and starts over.
 //
-// Each comes out of one building and goes into the other, so nothing appears from nowhere. Like drive.ts and errand.ts, the walkers only
+// The pedestrian comes out of one building and goes into another; the cyclist and the car ride in from one edge of the block and out at
+// the other, cut off at the edges (`clip`), so nothing appears from nowhere. Like drive.ts and errand.ts, the walkers only
 // set the prop's x and z (and the heading); the hover lift owns its height. The drone is told how high it is (`userData.setFlight`), a
 // walker how far through its stride it is (`userData.pose`), and whether it is flagged (`userData.setAlert`).
-import type { Group } from "three";
+import { Mesh, Plane, Vector3 } from "three";
+import type { Group, Material } from "three";
 import { lapCurve } from "./drive";
 import type { AnimCtx } from "./models";
 import type { UavActor } from "./scenes";
@@ -43,13 +45,38 @@ const FIRST_REST = 1.2;
 const LOOK = 1.5; // seconds it hovers, at least, before it starts down
 const TURNS: MoverKind[] = ["ped", "cyclist", "car"];
 
+/**
+ * Cuts `model` off outside `x0`..`x1` (map px), so that what rides in from the edge of the block slides into view. The planes are in the
+ * map's own coordinates, and are carried along when the map is scaled: call what this returns every frame.
+ */
+function clipToBlock(model: Group, [x0, x1]: [number, number]) {
+  const local = [new Plane(new Vector3(1, 0, 0), -x0), new Plane(new Vector3(-1, 0, 0), x1)];
+  const planes = local.map((p) => p.clone());
+  const own = new Map<Material, Material>(); // (the materials are shared with the rest of the map: these get copies of their own)
+  model.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const material = o.material as Material;
+    let copy = own.get(material);
+    if (!copy) {
+      copy = material.clone();
+      copy.clippingPlanes = planes;
+      copy.clipShadows = true;
+      own.set(material, copy);
+    }
+    o.material = copy;
+  });
+  return () => {
+    if (model.parent) planes.forEach((p, i) => p.copy(local[i]).applyMatrix4(model.parent!.matrixWorld));
+  };
+}
+
 /** Seconds to come down from `from` to `to` (it slows as it nears the ground: speed = 3 + 0.2 * height px/s). */
 const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 + 0.2 * from) / (3 + 0.2 * to)) / 0.2);
 
 /** Gives `model` the part it plays in the scene. */
 export function attachUav(model: Group, a: UavActor) {
   if (a.kind === "drone") attachDrone(model, a.world);
-  else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path);
+  else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path, a.clip);
   // (the pad only reads the world: see padModel)
 }
 
@@ -95,7 +122,8 @@ function attachDrone(model: Group, w: UavWorld) {
         // who crosses this time, and when they set off so as to come into view as it is on its way down
         const kind = TURNS[flights % TURNS.length];
         const walker = w.walkers.find((m) => m.kind === kind);
-        const reverse = Math.floor(flights / TURNS.length) % 2 === 1;
+        // (a pedestrian comes back the other way next time; the traffic keeps to its lane)
+        const reverse = kind === "ped" && Math.floor(flights / TURNS.length) % 2 === 1;
         const down = descentTime(HOVER, ALERT_ALT);
         const lead = walker?.lead(reverse) ?? 0;
         descendAt = t + Math.max(LOOK, lead - down);
@@ -131,8 +159,9 @@ function attachDrone(model: Group, w: UavWorld) {
   };
 }
 
-function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: number; y: number }[]) {
+function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: number; y: number }[], clip?: [number, number]) {
   const cfg = MOVER[kind];
+  const followMap = clip && clipToBlock(model, clip);
   const curve = lapCurve(path);
   const L = curve.getLength();
   const pose = model.userData.pose as (p: WalkPose) => void;
@@ -190,6 +219,7 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
     const u = reverse ? 1 - s / L : s / L;
     const p = curve.getPointAt(u);
     const d = curve.getTangentAt(u);
+    followMap?.();
     model.position.x = p.x;
     model.position.z = p.z;
     model.rotation.y = -Math.atan2(reverse ? -d.z : d.z, reverse ? -d.x : d.x);

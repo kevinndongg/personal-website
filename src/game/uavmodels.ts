@@ -8,7 +8,7 @@ import { RING } from "./uavworld";
 import type { UavWorld } from "./uavworld";
 
 // Models for the UAV landing area (see uav.ts and uavflight.ts): the drone with the cone of what its camera sees, the pad with its
-// keep-out ring, what crosses it (a pedestrian, a cyclist, a car), and the bit of city round them. Same conventions as models.ts: 1 unit = 1
+// keep-out ring, what crosses it (a pedestrian, a cyclist, a car), and the street corner round them. Same conventions as models.ts: 1 unit = 1
 // world px, origin at the footprint centre on the ground, +x = front. Anything that moves is moved by uavflight.ts and animates itself
 // through `userData` (`setFlight`, `pose`, `setAlert`).
 
@@ -123,25 +123,9 @@ export function droneModel(): Group {
 
 // ---------------------------------------------------------------- the pad
 
-/** One ArUco marker lying flat: a white card with a black square on it, and the white cells of its code (`code`: rows of 4). */
-function marker(code: string[]): Group {
-  const g = new Group();
-  g.add(box(8.4, 0.3, 8.4, "#f4f4f4", 0, 0, 0));
-  g.add(box(6.6, 0.3, 6.6, "#16161d", 0, 0.1, 0));
-  code.forEach((row, j) => [...row].forEach((cell, i) => cell === "1" && g.add(box(1.15, 0.2, 1.15, "#f4f4f4", -1.73 + i * 1.15, 0.3, -1.73 + j * 1.15))));
-  return g;
-}
-
-const CODES = [
-  ["1010", "0110", "1001", "0100"],
-  ["0110", "1001", "0010", "1101"],
-  ["1100", "0011", "0110", "1000"],
-  ["0101", "1110", "0001", "1010"],
-];
-
 /**
- * The landing pad of the flight test: an orange disc with an H, four ArUco markers round it, and the ring of dashes that marks what the
- * camera watches. The ring is white while the way is clear, and red while something is in it.
+ * The landing pad of the flight test: an orange disc with an H, and the ring of dashes round it that marks what the camera watches. The
+ * ring is white while the way is clear, and red while something is in it.
  */
 export function padModel(world: UavWorld): Group {
   const g = new Group();
@@ -151,20 +135,6 @@ export function padModel(world: UavWorld): Group {
   g.add(box(1.8, 0.2, 9, H, -3, 0.5, 0));
   g.add(box(1.8, 0.2, 9, H, 3, 0.5, 0));
   g.add(box(4.2, 0.2, 1.8, H, 0, 0.5, 0));
-  const markers = new Group();
-  markers.rotation.y = -0.3; // laid out a little askew, as on the day
-  [
-    [-13, -11],
-    [13, -11],
-    [-13, 11],
-    [13, 11],
-  ].forEach(([x, z], i) => {
-    const m = marker(CODES[i]);
-    m.position.set(x, 0, z);
-    markers.add(m);
-  });
-  g.add(markers);
-
   const WHITE = "#f4f4f4";
   const ringMat = new MeshBasicMaterial({ color: WHITE });
   const ring = new Group();
@@ -343,44 +313,66 @@ export function carModel(key: string, moving: boolean): Group {
 
 // ---------------------------------------------------------------- the city
 
-/**
- * A low city building `w` wide and `d` deep with a flat roof, its front (+z) to the camera. `w`: brick flats; `e`: an office with a shop
- * under it. Tall enough to hide whatever is inside.
- */
+interface Front {
+  wall: string;
+  roof: string;
+  h: number;
+  awning?: [string, string]; // the two colours of its stripes
+  door: string;
+  glass?: string; // the ground floor's shop window (none: a plain wall with two windows)
+}
+
+const FRONTS: Record<string, Front> = {
+  a: { wall: "#a85a43", roof: "#4a3a34", h: 30, door: "#3b2a1e" }, // brick flats
+  b: { wall: "#e3cfa4", roof: "#6a5a44", h: 22, door: "#3f6a8a", awning: ["#d8322c", "#f4f4f4"], glass: "#9fd4e8" }, // a cafe
+  c: { wall: "#6f7f94", roof: "#3a4250", h: 36, door: "#27344d", glass: "#8fc9dc" }, // offices
+  d: { wall: "#7f9a8a", roof: "#3f524a", h: 26, door: "#3b2a1e", awning: ["#2fa84f", "#f4f4f4"], glass: "#9fd4e8" }, // the corner shop
+};
+
+/** One of the row of buildings along the back of the pavement, `w` wide and `d` deep, its front (+z) to the street. */
 export function buildingModel(key: string, w: number, d: number): Group {
-  const brick = key === "w";
-  const h = brick ? 22 : 28;
+  const c = FRONTS[key] ?? FRONTS.a;
   const g = new Group();
-  g.add(box(w, h, d, brick ? "#a85a43" : "#6f7f94", 0, 0, 0));
-  g.add(box(w + 1.6, 1.4, d + 1.6, brick ? "#4a3a34" : "#3a4250", 0, h, 0)); // the roof's edge
-  g.add(box(w + 0.6, 1.6, d + 0.6, "#c8cad2", 0, 0, 0)); // the footing
+  g.add(box(w, c.h, d, c.wall, 0, 0, 0));
+  g.add(box(w + 0.4, 1.6, d + 1, c.roof, 0, c.h, 0)); // the roof's edge
+  g.add(box(w - 5, 0.5, d - 5, "#5a5e68", 0, c.h + 1.6, 0));
+  g.add(box(5, 2.4, 4, "#9aa0ab", w / 6, c.h + 2, -3)); // air conditioning
   const front = d / 2 + 0.2;
-  const rows = brick ? [11] : [11, 18];
-  rows.forEach((y, row) => {
-    for (let i = 0; i < 3; i++) g.add(box(5, 4, 0.4, (i + row) % 3 === 0 ? "#f3d98a" : "#27344d", -w / 3.2 + i * (w / 3.2), y, front));
-  });
-  if (brick) {
-    g.add(box(6, 9, 0.6, "#3b2a1e", -6, 0, front)); // the door
-    g.add(box(8, 5, 0.5, "#27344d", 7, 2.6, front));
-    g.add(box(8, 3, 6, "#9aa0ab", -4, h + 1.4, -8)); // air conditioning on the roof
-    g.add(box(5, 2.4, 5, "#9aa0ab", 6, h + 1.4, 6));
-  } else {
-    g.add(box(w - 10, 6, 0.5, "#9fd4e8", 0, 1.6, front)); // the shop window...
-    for (let i = 0; i < 6; i++) g.add(box((w - 6) / 6, 0.7, 3.2, i % 2 ? "#f4f4f4" : "#2fa84f", -(w - 6) / 2 + ((w - 6) / 6) * (i + 0.5), 8.4, front + 1.4)); // ...and awning
-    g.add(cyl(4, 4, 6, "#7a5a3a", 5, h + 1.4, -9, 12)); // a water tank
-    g.add(box(7, 2.6, 6, "#9aa0ab", -5, h + 1.4, 8));
+  g.add(box(w, 1, 0.8, "#c8cad2", 0, 11.6, front)); // the ledge over the ground floor
+  const cols = Math.max(2, Math.floor(w / 10));
+  for (let row = 0, y = 15; y + 4 <= c.h - 1.5; row++, y += 7)
+    for (let i = 0; i < cols; i++)
+      g.add(box(5, 4.2, 0.4, (i * 3 + row + key.charCodeAt(0)) % 4 === 0 ? "#f3d98a" : "#27344d", -w / 2 + (w / cols) * (i + 0.5), y, front));
+  g.add(box(6.4, 9.6, 0.5, "#c8cad2", 0, 0, front)); // the door's frame...
+  g.add(box(5, 9, 0.7, c.door, 0, 0, front)); // ...and the door
+  const side = w / 2 - 7; // the ground floor, either side of the door
+  for (const x of [-(side / 2 + 4), side / 2 + 4])
+    g.add(box(side - 2, c.glass ? 7 : 4.6, 0.5, c.glass ?? "#27344d", x, c.glass ? 1.4 : 3, front));
+  if (c.awning) {
+    const n = Math.round(w / 6);
+    for (let i = 0; i < n; i++) g.add(box((w - 3) / n, 0.7, 3.6, c.awning[i % 2], -(w - 3) / 2 + ((w - 3) / n) * (i + 0.5), 10, front + 1.6));
   }
   return g;
 }
 
-/** A square planter with a small street tree. */
-export function planterModel(): Group {
+/** A street tree in its square of soil in the pavement. */
+export function treeModel(): Group {
   const g = new Group();
-  g.add(box(11, 2.6, 11, "#9aa0ab", 0, 0, 0));
-  g.add(box(9, 0.4, 9, "#5a4030", 0, 2.6, 0));
-  g.add(cyl(0.9, 1.2, 7, "#6a4a2c", 0, 2.6, 0, 8));
-  g.add(mesh(new SphereGeometry(5.2, 10, 8), toon("#3a7d3a"), 0, 12.6, 0));
-  g.add(mesh(new SphereGeometry(3.6, 10, 8), toon("#5ab455"), -1.6, 15.6, 1.4));
+  g.add(box(10, 0.4, 10, "#5a4030", 0, 0, 0));
+  g.add(cyl(0.9, 1.2, 9, "#6a4a2c", 0, 0, 0, 8));
+  g.add(mesh(new SphereGeometry(5.2, 10, 8), toon("#3a7d3a"), 0, 12, 0));
+  g.add(mesh(new SphereGeometry(3.6, 10, 8), toon("#5ab455"), -1.6, 15, 1.4));
+  return g;
+}
+
+/** A traffic light on a pole, facing +z. */
+export function signalModel(): Group {
+  const g = new Group();
+  g.add(cyl(0.5, 0.7, 13, "#2a2d36", 0, 0, 0, 8));
+  g.add(box(2.8, 7, 2.6, "#1b1b22", 0, 12, 0));
+  g.add(box(1.4, 1.4, 0.4, RED, 0, 16.8, 1.4));
+  g.add(box(1.4, 1.4, 0.4, "#6a5a1c", 0, 14.8, 1.4));
+  g.add(box(1.4, 1.4, 0.4, "#1c4a2c", 0, 12.8, 1.4));
   return g;
 }
 
@@ -391,14 +383,6 @@ export function lampModel(): Group {
   g.add(cyl(0.5, 0.7, 19, "#2a2d36", 0, 0, 0, 8));
   g.add(box(0.7, 0.7, 4.6, "#2a2d36", 0, 19, 2.3));
   g.add(box(1.8, 0.7, 3, "#f0ecd0", 0, 18.3, 4.2));
-  return g;
-}
-
-/** A short post that keeps cars off the pavement. */
-export function bollardModel(): Group {
-  const g = new Group();
-  g.add(cyl(0.9, 1, 4, "#2a2d36", 0, 0, 0, 8));
-  g.add(cyl(1, 1, 0.8, "#f2c230", 0, 3, 0, 8));
   return g;
 }
 
@@ -429,14 +413,12 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
       return cyclistModel();
     case "car":
       return carModel("grey", true);
-    case "bystander":
-      return walkerModel();
-    case "planter":
-      return planterModel();
+    case "tree":
+      return treeModel();
+    case "signal":
+      return signalModel();
     case "lamp":
       return lampModel();
-    case "bollard":
-      return bollardModel();
     case "hydrant":
       return hydrantModel();
   }

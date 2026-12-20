@@ -66,12 +66,13 @@ export interface Prop {
 
 /**
  * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
- * crosses it while it is coming down (`walker`, along `path`, which starts and ends out of sight inside a building).
+ * crosses it while it is coming down (`walker`, along `path`). A path starts and ends out of sight: inside a building, or past the edges
+ * of the block, outside which `clip` (an x range) cuts it off.
  */
 export type UavActor =
   | { kind: "pad"; world: UavWorld }
   | { kind: "drone"; world: UavWorld }
-  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[] };
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] };
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane
