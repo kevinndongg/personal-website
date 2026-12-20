@@ -5,7 +5,7 @@ import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
 import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
-import type { UavWorld } from "./uavworld";
+import type { MoverKind, UavWorld } from "./uavworld";
 import { photoDeskScene } from "./photodesk";
 
 export interface Rect {
@@ -60,37 +60,18 @@ export interface Prop {
   scout?: MedicPlan;
   /** A medic: parked at its post, it is sent to casualties the drone and the robot find, and walks the site's paths to them. See dtcflight.ts. */
   medic?: MedicPlan;
-  /** What the prop does in the urban landing area: the pad, the delivery drone, its parcel, the person who collects it, and the traffic. See uavflight.ts. */
+  /** What the prop does in the UAV landing area: the pad, the drone, or somebody who crosses under it. See uavflight.ts. */
   uav?: UavActor;
 }
 
 /**
- * The movers of the urban landing area, in world px, all sharing one `world` (see uavworld.ts). A delivery drone shuttles between two pads
- * on either side of a warehouse complex that has no way through (so nobody could carry the parcels across): at each one it sets down what
- * it brought, a person comes out of a door to swap it for the parcel that goes back, and it flies on over the roofs. Coming down, it watches
- * the pad's keep-out ring: whatever walks, rides or drives into it makes it climb and wait. `intruder` movers are sent into the ring by the
- * drone's own schedule, `ambient` ones keep to the street on their own. Every route starts and ends out of sight, inside a building or
- * under a gate house over the road, so that nobody appears from nowhere. A `person` walks `route` (from the door to where they stand to
- * swap the parcels) and back.
+ * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
+ * crosses it while it is coming down (`walker`, along `path`, which starts and ends out of sight inside a cottage).
  */
 export type UavActor =
-  | { kind: "pad"; world: UavWorld; index: 0 | 1 }
+  | { kind: "pad"; world: UavWorld }
   | { kind: "drone"; world: UavWorld }
-  | { kind: "parcel"; world: UavWorld; index: 0 | 1 }
-  | { kind: "person"; world: UavWorld; stop: 0 | 1; route: { x: number; y: number }[] }
-  | {
-      kind: "mover";
-      world: UavWorld;
-      mover: "ped" | "cyclist" | "car";
-      path: { x: number; y: number }[];
-      role: "intruder" | "ambient";
-      gap?: [number, number];
-      speed?: number;
-      /** How big it is, for the others to keep clear of it (a bus is bigger than a car). */
-      r?: number;
-      /** Where it stops for a while on the way: the index of the waypoint, and how long (seconds, a range): a bus at its stop, a car parking. */
-      stops?: { at: number; secs: [number, number] }[];
-    };
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[] };
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane
