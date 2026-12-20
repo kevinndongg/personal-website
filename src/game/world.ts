@@ -67,6 +67,8 @@ export type ZoneMedia =
 export interface ZonePhoto {
   /** The image: big enough to fill the screen when the camera is zoomed into it. */
   src: string;
+  /** A small copy of it, which is what the loading screen waits for: `src` is brought in after, and takes its place. */
+  preview?: string;
   /** Width over height: it decides which slot of a page it goes in, and layouts do not wait for images. */
   aspect: number;
   title: string;

@@ -53,6 +53,14 @@ export class ImageCache {
     return null;
   }
 
+  /** The image if it has loaded, otherwise null: nothing starts loading. */
+  peek(url: string): HTMLImageElement | null {
+    const e = this.entries.get(url);
+    if (!e?.ready) return null;
+    e.used = ++this.tick;
+    return e.img;
+  }
+
   private trim() {
     const extra = this.entries.size - this.limit;
     if (extra <= 0) return;

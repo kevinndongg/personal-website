@@ -230,11 +230,16 @@ export class FilmRig {
   /** The four world-space corners of photo `index` on the table, for the view to frame (set by the table model). */
   photoCorners?: (index: number) => Vector3[];
   /**
-   * Loads the photos of the first two pages and makes their full-size textures now (rather than when the table is first
+   * Loads the previews of the first two pages' photos and makes their textures now (rather than when the table is first
    * hovered), handing each to `upload` to put on the GPU. `onPhoto` hears as each is done (a photo that fails to load
    * counts as done). Resolves when all have been. Set by the table model (the images and textures are its own).
    */
   warmUp?: (upload: (texture: Texture) => void, onPhoto?: (done: number, total: number) => void) => Promise<void>;
+  /**
+   * Starts bringing in the full-size images, one at a time, in place of the previews: the photo being looked at first, then
+   * the page's, then the next page's. Each new texture is handed to `upload`. Set by the table model.
+   */
+  sharpen?: (upload: (texture: Texture) => void) => void;
   /** Lets go of the photos' textures and decoded bitmaps (the scene is being taken down). Set by the table model. */
   dispose?: () => void;
   /** Whether the gallery is open (set by the camera model): the idle pass is quicker then. */
@@ -924,7 +929,13 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
   // ---- the photos: plain data, loaded for the page that is showing (and the next)
   const photos: ZonePhoto[] = zone?.photos ?? [];
   const count = photos.length;
-  const images = new ImageCache(PAGE_SLOTS * 2 + 2);
+  const images = new ImageCache((PAGE_SLOTS * 2 + 2) * 2); // (a preview and a full image of each)
+  const previewOf = new Map(photos.map((p) => [p.src, p.preview ?? p.src]));
+  /**
+   * The best image of a photo there is to draw from: the full one if it has arrived (it is not asked for here: `sharpen`
+   * does that), else the preview, which starts loading if it is not here (`onReady` hears when it is).
+   */
+  const imageOf = (src: string, onReady?: () => void) => images.peek(src) ?? images.get(previewOf.get(src)!, onReady);
 
   // ---- layout on the plate: the two landscape strips on the left (back and front), the portrait strip at the right end.
   // One film scale for all of it, picked so the biggest fits.
@@ -1140,11 +1151,14 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
   }
   // Textures for the images on the page (and the next), made when an image has arrived and let go of when no longer near.
   // Each photo has a small one (a canvas SMALL_W wide: also what the haze is drawn from) at once, and a full one (the
-  // image itself, mipmapped) when the table is hovered or opened.
+  // image itself, mipmapped) when the table is hovered or opened. The image is the photo's preview until the full one has
+  // come in (see `sharpen`), which then takes its place.
   interface PhotoTex {
     canvas: HTMLCanvasElement;
     small: Texture;
     full?: Texture;
+    /** `full` was made from the full-size image, not the preview. */
+    sharp?: boolean;
     /**
      * The photo decoded off the main thread, the right way up (a bitmap cannot be flipped as it is uploaded), when the
      * warm-up made one: putting an `<img>` on the GPU is tens of milliseconds of the main thread each, a bitmap a few.
@@ -1181,16 +1195,99 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
       t.anisotropy = 8;
       t.needsUpdate = true;
       e.full = t;
+      e.sharp = im === images.peek(src);
     }
     return e.full;
   };
   /** Makes the small texture for an image that is on its way (the next page's), once it has arrived. */
   const warm = (src: string) => {
-    const im = images.get(src, () => {
-      const loaded = images.get(src);
+    const im = imageOf(src, () => {
+      const loaded = imageOf(src);
       if (loaded?.naturalWidth) photoTex(src, loaded);
     });
     if (im?.naturalWidth) photoTex(src, im);
+  };
+
+  /** An image's pixels, decoded off the main thread and the right way up for a texture, or null (the image is used then). */
+  const bitmapOf = async (im: HTMLImageElement): Promise<ImageBitmap | null> => {
+    if (typeof createImageBitmap !== "function") return null;
+    try {
+      return await createImageBitmap(im, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    } catch {
+      return null;
+    }
+  };
+
+  // ---- the full-size images, in place of the previews
+  let upload: ((texture: Texture) => void) | null = null; // set once they may be fetched
+  let disposed = false;
+  const fetching = new Set<string>();
+  const failed = new Set<string>(); // (the preview stays)
+  /**
+   * Makes the photo's full texture again from its full image, and puts it wherever the one from the preview was. A photo
+   * with no full texture yet needs nothing: one is made from the best image when it is asked for.
+   */
+  const replace = async (src: string, im: HTMLImageElement) => {
+    const e = textures.get(src);
+    if (!e?.full || e.sharp) return;
+    const bitmap = await bitmapOf(im);
+    // (the page may have been turned past it while it was decoded)
+    if (disposed || textures.get(src) !== e) {
+      bitmap?.close();
+      return;
+    }
+    const old = e.full;
+    const oldBitmap = e.bitmap;
+    e.full = undefined;
+    e.bitmap = bitmap ?? undefined;
+    const next = fullTex(src, im);
+    upload?.(next);
+    for (const p of photoPlanes) {
+      for (const mat of [p.mat, p.ghostMat]) {
+        if (mat.map !== old) continue;
+        mat.map = next;
+        mat.needsUpdate = true;
+      }
+    }
+    old.dispose();
+    oldBitmap?.close();
+  };
+  /**
+   * Once a frame: starts the next full image there is to fetch. One at a time, so that the textures change one by one; the
+   * photo being looked at does not wait for the one on its way.
+   */
+  const pump = () => {
+    if (!upload) return;
+    // a photo wants something while its full image is not here, or its full texture is still the preview's
+    const wanting = (src: string) => {
+      const e = textures.get(src);
+      return !failed.has(src) && (e?.full ? !e.sharp : !images.peek(src));
+    };
+    const looked = rig.mode === "photo" ? rig.index : -1;
+    const order = [looked, rig.hoverIndex ?? -1, ...(rig.layout.pages[rig.page] ?? []), ...(rig.layout.pages[rig.page + 1] ?? [])];
+    const i = order.find((n) => n >= 0 && n < count && wanting(photos[n].src));
+    if (i === undefined) return;
+    const src = photos[i].src;
+    if (fetching.has(src) || (fetching.size > 0 && i !== looked)) return;
+    fetching.add(src);
+    const arrived = () => {
+      const im = images.peek(src);
+      if (!im?.naturalWidth) {
+        failed.add(src);
+        fetching.delete(src);
+        return;
+      }
+      replace(src, im)
+        .catch((error) => {
+          console.warn(`[gallery] could not bring in ${src}`, error);
+          failed.add(src);
+        })
+        .finally(() => fetching.delete(src));
+    };
+    if (images.get(src, arrived)) arrived();
+  };
+  rig.sharpen = (put) => {
+    upload = put;
   };
 
   // ---- one pickable plane per photo window; also what the view frames when zoomed into a photo there
@@ -1228,9 +1325,9 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
     return [corner(-hw, -hh), corner(hw, -hh), corner(hw, hh), corner(-hw, hh)];
   };
 
-  // The first two pages' photos at their own resolution before anything is shown: the page that opens, and the one the lever
-  // turns to first. (Past those, photos are still brought in as the table is used: the gallery can have any number.)
-  rig.warmUp = async (upload, onPhoto) => {
+  // The previews of the first two pages' photos before anything is shown: the page that opens, and the one the lever turns
+  // to first. (Past those, photos are still brought in as the table is used: the gallery can have any number.)
+  rig.warmUp = async (put, onPhoto) => {
     const srcs = new Set<string>();
     for (const page of [0, 1]) for (const i of rig.layout.pages[page] ?? []) if (i >= 0) srcs.add(photos[i].src);
     const list = [...srcs];
@@ -1239,20 +1336,15 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
       list.map(
         (src) =>
           new Promise<void>((resolve) => {
-            if (images.get(src, () => resolve())) resolve();
+            if (imageOf(src, () => resolve())) resolve();
           })
       )
     );
     // their pixels, decoded off the main thread and the right way up (all at once: it costs the page nothing)
     const bitmaps = await Promise.all(
       list.map(async (src) => {
-        const im = images.get(src);
-        if (!im?.naturalWidth || typeof createImageBitmap !== "function") return null;
-        try {
-          return await createImageBitmap(im, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-        } catch {
-          return null; // (the image itself is used instead)
-        }
+        const im = imageOf(src);
+        return im?.naturalWidth ? bitmapOf(im) : null;
       })
     );
     // then their textures, one a frame: each upload is a copy to the GPU with its mipmaps made, and a page of them in one
@@ -1260,12 +1352,12 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
     let done = 0;
     for (let n = 0; n < list.length; n++) {
       const src = list[n];
-      const im = images.get(src);
+      const im = imageOf(src);
       if (im?.naturalWidth) {
         const e = photoTex(src, im);
         if (bitmaps[n] && !e.bitmap) e.bitmap = bitmaps[n]!;
         else bitmaps[n]?.close();
-        upload(fullTex(src, im));
+        put(fullTex(src, im));
       }
       onPhoto?.(++done, list.length);
       await new Promise<void>((resolve) => {
@@ -1276,6 +1368,8 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
   };
 
   rig.dispose = () => {
+    disposed = true;
+    upload = null;
     for (const e of textures.values()) {
       e.small.dispose();
       e.full?.dispose();
@@ -1390,7 +1484,7 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
         plane.mat.map = null;
         continue;
       }
-      const im = images.get(src!, markDirty);
+      const im = imageOf(src!, markDirty);
       if (!im || !im.naturalWidth) {
         plane.mat.map = null;
         continue;
@@ -1539,6 +1633,7 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
       paintPage(shownPage, how, startSlide);
       dirty = false;
     }
+    pump();
     // how far the slide has got: the live film comes in from one side while the one that was there goes out the other
     let inOff = 0;
     let outOff = 0;
@@ -1574,7 +1669,7 @@ function lightTableModel(w: number, d: number, zone: Zone | undefined, rig: Film
         if (!p.ready || !p.src) continue;
         const e = textures.get(p.src);
         if (!e || (e.full && p.mat.map === e.full)) continue;
-        const im = images.get(p.src);
+        const im = imageOf(p.src);
         if (!im || !im.naturalWidth) continue;
         p.mat.map = fullTex(p.src, im);
         p.mat.needsUpdate = true;
