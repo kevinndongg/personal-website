@@ -52,10 +52,14 @@ media:
     caption: "A full practice match."
 ---
 
-I was team captain and software lead for Blu Cru (#6417). I designed and shipped the full software stack for a robot ranked in the top 0.1% worldwide, and led our team to become a playoff captain at the World Championship (top 32).
+I was team captain and software lead for Blu Cru (#6417). I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide.
 
 In the 2024–25 season, I built our autonomous routines to recover on their own, using the claw sensor to catch missed pickups and retry, which improved scoring consistency by 40%.
 
 For pickups, I built our camera pipeline, using OpenCV and a homography to find each game piece's position and angle on the floor. I then derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths.
 
 Underneath, I wrote PID control for the drivetrain and arm, motion profiles for smooth movement, and localization that fuses odometry and IMU readings with AprilTags, correcting for camera delay. For driver control, I also automated the specimen scoring cycle.
+
+- World: playoff captain (2025), 3rd place Innovate Award in the Edison Division (2025), qualified in 2023 and 2025
+- Chesapeake: champions (2023), finalists (2024, 2025), Design Award (2025), 3rd place Control Award (2024)
+- Individual: Dean's List Semifinalist (2024)
