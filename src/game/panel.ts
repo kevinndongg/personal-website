@@ -49,14 +49,14 @@ function buildStory(sections: NonNullable<Zone["sections"]>, media: HTMLElement[
       text.append(list);
     }
     section.append(text);
-    if (i === 0) section.classList.add("intro");
+    if (i === 0) section.classList.add("sec-intro");
     if (s.media.length) {
       const pictures = el("div", "sec-media");
       pictures.append(...media.slice(next, (next += s.media.length)));
       section.append(pictures);
-      section.classList.add("has-media");
-      if (i > 0 && rows++ % 2 === 1) section.classList.add("flip");
-    } else if (!s.text && !s.bullets.length) section.classList.add("heading-only");
+      section.classList.add("sec-pictured");
+      if (i > 0 && rows++ % 2 === 1) section.classList.add("sec-flip");
+    } else if (!s.text && !s.bullets.length) section.classList.add("sec-title");
     return section;
   });
 }

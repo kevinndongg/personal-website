@@ -1300,26 +1300,26 @@ html:has(.game) body {
     gap: calc(26px * var(--card-scale, 1)) calc(36px * var(--card-scale, 1));
   }
 
-  .panel.sectioned.spread .sec:is(.intro, .has-media, .heading-only) {
+  .panel.sectioned.spread .sec:is(.sec-intro, .sec-pictured, .sec-title) {
     grid-column: 1 / -1;
   }
 
-  .panel.sectioned.spread .sec.has-media {
+  .panel.sectioned.spread .sec.sec-pictured {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     align-content: center;
     align-items: center;
     column-gap: calc(36px * var(--card-scale, 1));
   }
 
-  .panel.sectioned.spread .sec.flip {
+  .panel.sectioned.spread .sec.sec-flip {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 
-  .panel.sectioned.spread .sec.flip > .sec-text {
+  .panel.sectioned.spread .sec.sec-flip > .sec-text {
     order: 2;
   }
 
-  .panel.sectioned.spread .sec.intro p {
+  .panel.sectioned.spread .sec.sec-intro p {
     font-family: var(--font-display, serif);
     font-size: calc(23px * var(--card-scale, 1));
     line-height: 1.4;
