@@ -4,6 +4,8 @@ import { SLAB, nameZone } from "./name";
 import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
+import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
+import type { MoverKind, UavWorld } from "./uavworld";
 import { photoDeskScene } from "./photodesk";
 import { templeAllenScene, H as TA_H, W as TA_W } from "./templeallen";
 
@@ -59,6 +61,31 @@ export interface Prop {
   scout?: MedicPlan;
   /** A medic: parked at its post, it is sent to casualties the drone and the robot find, and walks the site's paths to them. See dtcflight.ts. */
   medic?: MedicPlan;
+  /** What the prop does in the UAV landing area: the pad, the drone, or somebody who crosses under it. See uavflight.ts. */
+  uav?: UavActor;
+}
+
+/**
+ * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
+ * crosses it while it is coming down (`walker`, along `path`). A path starts and ends out of sight: inside a building, or past the edges
+ * of the block, outside which `clip` (an x range) cuts it off.
+ */
+export type UavActor =
+  | { kind: "pad"; world: UavWorld }
+  | { kind: "drone"; world: UavWorld }
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] }
+  /** Somebody the drone takes no notice of, walking `path` there and back with a while (`gap`, seconds) out of sight between. */
+  | { kind: "stroller"; path: { x: number; y: number }[]; stops: StrollStop[]; gap: [number, number]; clip?: [number, number] };
+
+/**
+ * Where a stroller stands for a while: at waypoint `at` of their path, for `secs` seconds (a range), turned to `face` (radians), on the way
+ * `out`, on the way `back`, or both.
+ */
+export interface StrollStop {
+  at: number;
+  secs: [number, number];
+  face: number;
+  way?: "out" | "back";
 }
 
 /**
@@ -182,7 +209,7 @@ export interface Scene {
   decals: Decal[];
 }
 
-export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc" | "templeallen";
+export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc" | "uav" | "templeallen";
 
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
@@ -201,6 +228,7 @@ export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
   if (variant === "ftc") return { w: FTC_W, h: FTC_H };
   if (variant === "dtc") return { w: DTC_W, h: DTC_H };
   if (variant === "templeallen") return { w: TA_W, h: TA_H };
+  if (variant === "uav") return { w: UAV_W, h: UAV_H };
   return { w: BUILDING[variant].w + 32, h: 144 };
 }
 
@@ -408,5 +436,6 @@ export function buildScene(id: string, variant: ZoneVariant, ox: number, oy: num
   if (variant === "ftc") return ftcScene(ox, oy);
   if (variant === "dtc") return dtcScene(ox, oy);
   if (variant === "templeallen") return templeAllenScene(ox, oy);
+  if (variant === "uav") return uavScene(ox, oy);
   return defaultScene(ox, oy, id, variant);
 }
