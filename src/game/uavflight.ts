@@ -28,6 +28,7 @@ export interface DronePose {
 /** What a walker is told each frame (`userData.pose`): how far through its stride, or how far its wheels have turned. */
 export interface WalkPose {
   phase: number;
+  swing?: number; // 0 standing .. 1 walking (the default)
   t: number;
 }
 
@@ -77,7 +78,7 @@ const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 
 export function attachUav(model: Group, a: UavActor) {
   if (a.kind === "drone") attachDrone(model, a.world);
   else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path, a.clip);
-  else if (a.kind === "stroller") attachStroller(model, a.path, a.gap, a.clip);
+  else if (a.kind === "stroller") attachStroller(model, a);
   // (the pad only reads the world: see padModel)
 }
 
@@ -231,30 +232,71 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
   };
 }
 
-/** Somebody the drone takes no notice of: walks `path` to its end, is gone for a while (`gap`, seconds), and walks back. */
-function attachStroller(model: Group, path: { x: number; y: number }[], gap: [number, number], clip?: [number, number]) {
-  const curve = lapCurve(path);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
+
+/**
+ * Somebody the drone takes no notice of: walks `path` to its end at a pace that differs from trip to trip, easing to a stop at each of
+ * their `stops` to stand and look about, turning smoothly; then is gone for a while (`gap`, seconds) and walks back.
+ */
+function attachStroller(model: Group, a: Extract<UavActor, { kind: "stroller" }>) {
+  const curve = lapCurve(a.path);
   const L = curve.getLength();
-  const followMap = clip && clipToBlock(model, clip);
+  const lengths = curve.getLengths(); // how far along the route each step of the curve is
+  const stops = a.stops.map((st) => ({ ...st, s: lengths[Math.round((st.at / (a.path.length - 1)) * (lengths.length - 1))] }));
+  const followMap = a.clip && clipToBlock(model, a.clip);
   const pose = model.userData.pose as (p: WalkPose) => void;
-  const wait = () => gap[0] + Math.random() * (gap[1] - gap[0]);
-  let start = -1; // when it set off (-1: it is away)
+
+  let away = true;
   let next = -1;
   let reverse = false;
+  let s = 0; // how far they have come this trip
+  let v = 0;
+  let pace = 0;
+  let phase = 0;
+  let heading = 0;
+  let waitUntil = 0;
+  let todo: { s: number; secs: [number, number]; face: number }[] = []; // the stops still ahead, nearest first
+  let facing = 0; // the way the stop they are at turns them
+  let last = -1;
   model.visible = false;
 
   model.userData.animate = ({ t }: AnimCtx) => {
     if (t <= 0) return; // reduced motion: nobody comes out
-    if (next < 0) next = t + wait();
-    if (start < 0) {
+    const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    if (next < 0) next = t + between(a.gap);
+    if (away) {
       if (t < next) return;
-      start = t;
+      away = false;
       model.visible = true;
+      s = 0;
+      waitUntil = 0;
+      pace = MOVER.ped.speed * between([0.65, 0.95]);
+      v = pace;
+      todo = stops
+        .filter((st) => !st.way || st.way === (reverse ? "back" : "out"))
+        .map((st) => ({ s: reverse ? L - st.s : st.s, secs: st.secs, face: st.face }))
+        .sort((x, y) => x.s - y.s);
+      const d = curve.getTangentAt(reverse ? 1 : 0);
+      heading = Math.atan2(reverse ? -d.z : d.z, reverse ? -d.x : d.x);
     }
-    const s = (t - start) * MOVER.ped.speed;
+    const standing = t < waitUntil;
+    let want = standing ? 0 : pace;
+    if (!standing && todo.length) {
+      const left = todo[0].s - s;
+      if (left < 0.4) {
+        facing = todo[0].face;
+        waitUntil = t + between(todo[0].secs);
+        todo.shift();
+        want = 0;
+      } else want = Math.min(pace, 1.5 + left * 2); // slowing into it
+    }
+    v += (want - v) * (1 - Math.exp(-dt * 6));
+    s += v * dt;
     if (s >= L) {
-      start = -1;
-      next = t + wait();
+      away = true;
+      next = t + between(a.gap);
       reverse = !reverse;
       model.visible = false;
       return;
@@ -262,10 +304,14 @@ function attachStroller(model: Group, path: { x: number; y: number }[], gap: [nu
     const u = reverse ? 1 - s / L : s / L;
     const p = curve.getPointAt(u);
     const d = curve.getTangentAt(u);
+    const along = Math.atan2(reverse ? -d.z : d.z, reverse ? -d.x : d.x);
+    const look = t < waitUntil ? facing + 0.35 * Math.sin(t * 1.7) : along; // standing, they look about a little
+    heading += wrap(look - heading) * (1 - Math.exp(-dt * 4.5));
     followMap?.();
     model.position.x = p.x;
     model.position.z = p.z;
-    model.rotation.y = -Math.atan2(reverse ? -d.z : d.z, reverse ? -d.x : d.x);
-    pose({ phase: s * MOVER.ped.stride, t });
+    model.rotation.y = -heading;
+    phase += v * dt * MOVER.ped.stride;
+    pose({ phase, swing: Math.min(1, v / 8), t });
   };
 }

@@ -1,11 +1,11 @@
-import type { Decal, Footprint, Prop, Scene } from "./scenes";
+import type { Decal, Footprint, Prop, Scene, StrollStop } from "./scenes";
 import { createUavWorld } from "./uavworld";
 
 // The UAV obstacle detection area: a drone landing on a street corner. An orange "H" pad (the paper's flight test) sits on a wide pavement
 // in front of a row of buildings, at a T junction of a main road and a side street. The drone takes off, hovers with its camera watching
 // the ground round the pad, and starts to come down; whenever something comes past (a pedestrian on the pavement, a cyclist in the bike
 // lane, a car in its lane, one at a time) it draws a red box round it, climbs and waits, then lands once the way is clear (see
-// uavflight.ts). All three are classes the model was trained on. Other people stand about or stroll by, clear of the camera's ring.
+// uavflight.ts). All three are classes the model was trained on. A few other people stroll by, clear of the camera's ring.
 // Positions are relative to the area's top-left corner, then shifted by (ox, oy) into world px. The size is kept in step with
 // sceneSize("uav") in scenes.ts.
 //
@@ -46,18 +46,27 @@ export function uavScene(ox: number, oy: number): Scene {
     { sprite: "uav-car", ...carLane[0], angle: 0, uav: { kind: "walker", world, walker: "car", path: carLane, clip: edges } }
   );
 
-  // ---- people about their own business, never inside the ring: one from the corner shop over the side street's crossing to the offices,
-  // one along the far pavement, and some standing
+  // ---- people about their own business, never inside the ring: one from the corner shop over the side street's crossing to the offices
+  // (waiting at the kerb before crossing), one along the far pavement (who stops for a look at the white car), and one from the west along
+  // the pavement to the cafe (who stops at its window)
+  const WEST = Math.PI;
+  const NORTH = -Math.PI / 2;
   const errand = route([162, 27], [162, 42], [155, 64], [149, 73], [124, 73], [115, 69], [108, 52], [104, 42], [104, 27]);
-  const farSide = route([-10, 136], [186, 136]);
+  const farSide = route([-10, 136], [40, 135], [72, 133], [120, 137], [186, 136]);
+  const toCafe = route([-10, 62], [20, 61], [34, 56], [48, 46], [58, 43], [62, 38], [62, 28]);
+  const stroller = (key: string, path: typeof errand, stops: StrollStop[], clip?: [number, number]): Prop => ({
+    sprite: `uav-stroller-${key}`,
+    ...path[0],
+    angle: 0,
+    uav: { kind: "stroller", path, stops, gap: [0.5, 3], clip },
+  });
   props.push(
-    { sprite: "uav-stroller-b", ...errand[0], angle: 0, uav: { kind: "stroller", path: errand, gap: [2, 6] } },
-    { sprite: "uav-stroller-c", ...farSide[0], angle: 0, uav: { kind: "stroller", path: farSide, clip: edges, gap: [1, 5] } },
-    { sprite: "uav-person-d", ...at(52, 40), angle: 0.2 }, // two talking outside the cafe
-    { sprite: "uav-person-e", ...at(60, 40), angle: Math.PI - 0.2 },
-    { sprite: "uav-person-b", ...at(112, 76), angle: Math.PI / 2 }, // waiting to cross
-    { sprite: "uav-person-c", ...at(62, 129), angle: -Math.PI / 2 }, // by the parked cars
-    { sprite: "uav-person-e", ...at(26, 66), angle: 0.9 }
+    stroller("b", errand, [
+      { at: 3, secs: [1.2, 2.6], face: WEST, way: "out" },
+      { at: 4, secs: [1.2, 2.6], face: 0, way: "back" },
+    ]),
+    stroller("c", farSide, [{ at: 2, secs: [2, 4], face: NORTH }], edges),
+    stroller("d", toCafe, [{ at: 4, secs: [2, 4], face: NORTH }], edges)
   );
 
   // ---- the buildings (with a rect or circle footprint, x/y is the bottom centre of the model)
@@ -75,7 +84,7 @@ export function uavScene(ox: number, oy: number): Scene {
     { sprite: "uav-tree", ...at(42, 74), solid: circle(3) },
     { sprite: "uav-lamp", ...at(28, 78), solid: circle(1.5) },
     { sprite: "uav-lamp", ...at(164, 78), solid: circle(1.5) },
-    { sprite: "uav-lamp", ...at(80, 129), angle: Math.PI, solid: circle(1.5) },
+    { sprite: "uav-lamp", ...at(52, 129), angle: Math.PI, solid: circle(1.5) },
     { sprite: "uav-signal", ...at(118, 76), solid: circle(1) },
     { sprite: "uav-signal", ...at(151, 76), solid: circle(1) },
     { sprite: "uav-signal", ...at(102, 129), solid: circle(1) },

@@ -185,11 +185,8 @@ const LOOKS: Record<string, { top: string; legs: string; hair: string; pack?: st
   e: { top: "#e8873c", legs: "#4a5a7a", hair: "#d8b060" },
 };
 
-/**
- * A pedestrian, facing +x, in the clothes `key` picks. One the drone may flag (`flagged`) carries the detection box; one who walks but is
- * never flagged, or stands, has none. A standing one (`walking` false) is plain, and can be joined with the rest of the street.
- */
-export function walkerModel(key: string, walking = true, flagged = false): Group {
+/** A pedestrian, facing +x, in the clothes `key` picks. One the drone may flag (`flagged`) carries the detection box. */
+export function walkerModel(key: string, flagged = false): Group {
   const look = LOOKS[key] ?? LOOKS.a;
   const g = new Group();
   const size = new Group();
@@ -206,17 +203,16 @@ export function walkerModel(key: string, walking = true, flagged = false): Group
   for (const z of [-0.8, 0.8]) figure.add(box(0.4, 0.5, 0.5, "#16161d", 1.55, 10.9, z)); // eyes: they show which way it faces
   const armL = limb(figure, 0, 9.2, -2.6, 4, 1.1, look.top);
   const armR = limb(figure, 0, 9.2, 2.6, 4, 1.1, look.top);
-  if (!walking) return g;
 
   const det = flagged ? detectionBox(g, 6, 6, 3.4) : null;
   if (det) g.userData.setAlert = det.set;
-  g.userData.pose = ({ phase }: WalkPose) => {
-    const step = Math.sin(phase) * 0.6;
+  g.userData.pose = ({ phase, swing = 1 }: WalkPose) => {
+    const step = Math.sin(phase) * 0.6 * swing;
     legL.rotation.z = step;
     legR.rotation.z = -step;
     armL.rotation.z = -step * 1.3;
     armR.rotation.z = step * 1.3;
-    figure.position.y = 0.05 + Math.abs(Math.sin(phase)) * 0.3;
+    figure.position.y = 0.05 + Math.abs(Math.sin(phase)) * 0.3 * swing;
   };
   g.userData.pose({ phase: 0, t: 0 });
   markMoving(g, figure, legL, legR, armL, armR, ...(det ? [det.bbox] : []));
@@ -415,7 +411,6 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
   if (key.startsWith("building-")) return buildingModel(key.slice(9), w, d);
   if (key.startsWith("parked-")) return carModel(key.slice(7), false);
   if (key.startsWith("stroller-")) return walkerModel(key.slice(9));
-  if (key.startsWith("person-")) return walkerModel(key.slice(7), false);
   switch (key) {
     case "drone":
       return droneModel();
@@ -423,7 +418,7 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
       if (prop.uav?.kind !== "pad") throw new Error("The landing pad needs its world");
       return padModel(prop.uav.world);
     case "ped":
-      return walkerModel("a", true, true);
+      return walkerModel("a", true);
     case "cyclist":
       return cyclistModel();
     case "car":

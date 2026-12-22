@@ -74,7 +74,18 @@ export type UavActor =
   | { kind: "drone"; world: UavWorld }
   | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] }
   /** Somebody the drone takes no notice of, walking `path` there and back with a while (`gap`, seconds) out of sight between. */
-  | { kind: "stroller"; path: { x: number; y: number }[]; gap: [number, number]; clip?: [number, number] };
+  | { kind: "stroller"; path: { x: number; y: number }[]; stops: StrollStop[]; gap: [number, number]; clip?: [number, number] };
+
+/**
+ * Where a stroller stands for a while: at waypoint `at` of their path, for `secs` seconds (a range), turned to `face` (radians), on the way
+ * `out`, on the way `back`, or both.
+ */
+export interface StrollStop {
+  at: number;
+  secs: [number, number];
+  face: number;
+  way?: "out" | "back";
+}
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane
