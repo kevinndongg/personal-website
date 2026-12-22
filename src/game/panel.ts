@@ -31,6 +31,36 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
+/**
+ * The sections of a card whose markdown has headings. `media` is every section's pictures, in the sections' order. The classes
+ * are what the expanded card lays out by (see game.css): a section with pictures is a row, the rows alternating sides.
+ */
+function buildStory(sections: NonNullable<Zone["sections"]>, media: HTMLElement[]): HTMLElement[] {
+  let next = 0;
+  let rows = 0;
+  return sections.map((s, i) => {
+    const section = el("section", "sec");
+    const text = el("div", "sec-text");
+    if (s.heading) text.append(el(s.level === 3 ? "h4" : "h3", undefined, s.heading));
+    for (const paragraph of s.text.split("\n\n")) if (paragraph) text.append(el("p", undefined, paragraph));
+    if (s.bullets.length) {
+      const list = el("ul", "bullets");
+      list.append(...s.bullets.map((b) => el("li", undefined, b)));
+      text.append(list);
+    }
+    section.append(text);
+    if (i === 0) section.classList.add("sec-intro");
+    if (s.media.length) {
+      const pictures = el("div", "sec-media");
+      pictures.append(...media.slice(next, (next += s.media.length)));
+      section.append(pictures);
+      section.classList.add("sec-pictured");
+      if (i > 0 && rows++ % 2 === 1) section.classList.add("sec-flip");
+    } else if (!s.text && !s.bullets.length) section.classList.add("sec-title");
+    return section;
+  });
+}
+
 /** The card is laid out for a window of this size; a larger window scales it up (to CARD_SCALE_MAX), a smaller one leaves it as is. */
 const CARD_BASE_W = 1440;
 const CARD_BASE_H = 820;
@@ -67,6 +97,7 @@ export class Panel {
   private org: HTMLElement;
   private summary: HTMLElement;
   private bullets: HTMLElement;
+  private story: HTMLElement;
   private tags: HTMLElement;
   private media: HTMLElement;
   private actions: HTMLElement;
@@ -102,6 +133,7 @@ export class Panel {
     this.org = root.querySelector("[data-org]")!;
     this.summary = root.querySelector("[data-summary]")!;
     this.bullets = root.querySelector("[data-bullets]")!;
+    this.story = root.querySelector("[data-story]")!;
     this.tags = root.querySelector("[data-tags]")!;
     this.media = root.querySelector("[data-media]")!;
     this.actions = root.querySelector("[data-actions]")!;
@@ -467,7 +499,11 @@ export class Panel {
     // a project still on the default site is not finished: say so on its card, beside the date
     this.badge.hidden = zone.variant !== "construction";
     this.when.hidden = !this.kicker.textContent && this.badge.hidden;
-    this.summary.textContent = zone.summary;
+    // a card with sections shows its text there instead (and each section's pictures with it)
+    const sections = zone.sections;
+    this.root.classList.toggle("sectioned", !!sections);
+    this.summary.textContent = sections ? "" : zone.summary;
+    this.summary.hidden = !!sections;
 
     this.bullets.replaceChildren(...(zone.bullets ?? []).map((b) => el("li", undefined, b)));
     this.bullets.hidden = !zone.bullets?.length;
@@ -476,10 +512,14 @@ export class Panel {
 
     // the pictures and clips are made when the card opens, so none of them is fetched before it
     this.stopMedia?.();
-    const media = zone.media?.length ? buildMedia(zone.media) : undefined;
+    const items = sections ? sections.flatMap((s) => s.media) : (zone.media ?? []);
+    const media = items.length ? buildMedia(items) : undefined;
     this.stopMedia = media?.stop;
-    this.media.replaceChildren(...(media?.nodes ?? []));
-    this.media.hidden = !media;
+    const nodes = media?.nodes ?? [];
+    this.media.replaceChildren(...(sections ? [] : nodes));
+    this.media.hidden = !!sections || !media;
+    this.story.replaceChildren(...(sections ? buildStory(sections, nodes) : []));
+    this.story.hidden = !sections;
 
     this.actions.replaceChildren();
     const actions: ZoneAction[] = zone.actions ?? [];
