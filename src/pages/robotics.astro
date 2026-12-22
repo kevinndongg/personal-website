@@ -2,6 +2,8 @@
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ProjectCard from "../components/ProjectCard.astro";
+import { Image } from "astro:assets";
+import aboutPhoto from "../assets/about-me.jpg";
 import { pageSlide } from "../lib/pageTransition";
 
 const projects = (await getCollection("projects")).sort(
@@ -28,25 +30,34 @@ const skillGroups = [
 ];
 ---
 
-<BaseLayout title="Kevin Dong">
+<BaseLayout title="Robotics Projects & Skills | Kevin Dong">
   <main class="container" transition:name="page" transition:animate={pageSlide}>
     <header class="hero">
+      <Image class="portrait" src={aboutPhoto} alt="Kevin Dong" width={288} height={384} fit="cover" loading="eager" />
       <h1 class="name" data-hero-name>Kevin Dong</h1>
-      <p class="subtitle">Computer Science at CMU</p>
-      <p>
-        Robotics and machine learning software engineer, building autonomous systems. 
+      <p class="subtitle">Computer Science at Carnegie Mellon · Class of 2028 · GPA 3.90</p>
+      <p class="intro">
+        Hi, I'm Kevin. I write software for autonomous systems: right now,
+        localization for CMU's driverless racecar. I'm looking for robotics
+        software engineering internships.
       </p>
     </header>
 
     <section class="grid" aria-label="Projects">
       {
-        projects.map((project) => (
+        projects.map((project, i) => (
           <ProjectCard
             slug={project.id}
             title={project.data.title}
             summary={project.data.summary}
             image={project.data.image}
             alt={project.data.alt}
+            role={project.data.role}
+            period={project.data.period}
+            techStack={project.data.techStack}
+            cover={project.data.cover}
+            coverLabel={project.data.coverLabel}
+            lead={i === 0}
           />
         ))
       }
@@ -90,10 +101,24 @@ const skillGroups = [
 
 <style>
   .hero {
-    padding: var(--space-8) 0 var(--space-12);
+    padding: var(--space-8) 0;
     max-width: 640px;
     margin: 0 auto;
     text-align: center;
+  }
+
+  .portrait {
+    display: block;
+    width: 96px;
+    height: 128px;
+    margin: 0 auto var(--space-4);
+    object-fit: cover;
+    border-radius: 12px;
+  }
+
+  .intro {
+    font-size: 1.05rem;
+    color: var(--color-text);
   }
 
   .name {

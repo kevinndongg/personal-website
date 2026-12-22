@@ -2,15 +2,17 @@
 title: "Carnegie Mellon Racing"
 image: "./CMR_Logo.png"
 alt: "CMR logo"
-summary: "Localization and path planning for an autonomous racecar."
-role: "Localization Lead, path planning software"
+summary: "Localization for CMU's driverless racecar. Cut position error 40% and heading error 80%, measured against RTK GPS."
+cover: "/media/cmr/skidpad-run.jpg"
+accentColor: "#2f74e0" # (the map's colour for it: without this it would follow `order`)
+role: "Localization Lead, Path Planning Software"
 dateRange: "Carnegie Mellon University"
 expandable: true
 organization: "Carnegie Mellon Racing (Autonomous Formula Racing)"
 period: "Sept. 2025 – Present"
-techStack: ["C++", "Python", "Docker", "ROS 2"]
+techStack: ["C++", "Python", "ROS 2", "Docker", "Foxglove"]
 animation: "racing-speed-lines"
-order: 2
+order: 1
 media:
   - type: video
     src: "/media/cmr/skidpad-run.mp4"
@@ -32,4 +34,6 @@ I lead the localization subteam for CMU's driverless FSAE car, where I've onboar
 
 In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
 
-Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. This tool enabled me to reduce position RMSE by 40% (0.64m -> 0.37m), and reduce heading RMSE by 80% (6.8 deg -> 1.2 deg) by tracing the error to a negated IMU point-of-interest. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
+Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. This tool enabled me to reduce position RMSE by 40% (0.64 m to 0.37 m), and reduce heading RMSE by 80% (6.8° to 1.2°) by tracing the error to a negated IMU point-of-interest.
+
+I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).

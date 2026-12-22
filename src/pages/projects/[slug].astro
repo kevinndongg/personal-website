@@ -1,7 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
 import ProjectLayout from "../../layouts/ProjectLayout.astro";
-import PlaceholderAnimation from "../../components/animations/FtcGears.astro";
 
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
@@ -16,8 +15,5 @@ const { Content } = await render(project);
 ---
 
 <ProjectLayout project={project}>
-  <Fragment slot="animation">
-    <PlaceholderAnimation />
-  </Fragment>
   <Content />
 </ProjectLayout>

@@ -187,6 +187,67 @@ html:has(.game) body {
   opacity: 0;
 }
 
+/*
+ * "Short on time? Quick overview": the hint's notebook paper, quieter (no arrow, glow or pulse), in the bottom left corner. Above the
+ * loading screen (z-index 50), so it is there from the first paint.
+ */
+.quick-link {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 60;
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  filter: drop-shadow(0 3px 5px rgba(14, 8, 4, 0.5));
+  transition:
+    opacity 200ms ease,
+    visibility 200ms;
+}
+
+.quick-link:hover {
+  text-decoration: none;
+}
+
+.quick-link:focus-visible {
+  outline: 2px solid #fffbee;
+  outline-offset: 4px;
+}
+
+.game.card-open .quick-link {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.quick-paper {
+  display: block;
+  max-width: 170px;
+  padding: 12px 16px 12px 18px;
+  font-family: var(--font-hand, cursive);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--ink);
+  background: #fffbee linear-gradient(to bottom, transparent 23px, rgba(86, 116, 158, 0.32) 23px) 0 12px / 100% 24px;
+  /* a torn right edge */
+  clip-path: polygon(0 0, 99% 0, 97% 14%, 100% 27%, 98% 41%, 99.5% 55%, 97% 70%, 99.5% 84%, 98% 100%, 0 100%);
+  transform: rotate(-1.5deg);
+  transition: transform 180ms var(--ease);
+}
+
+.quick-link:hover .quick-paper {
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .quick-paper {
+    max-width: none;
+    padding-block: 10px;
+    background-position: 0 10px;
+    font-size: 18px;
+  }
+}
+
 /* says what a contact button just did ("Copied ..."), where the hint is */
 .toast {
   position: absolute;
@@ -263,7 +324,8 @@ html:has(.game) body {
 }
 
 /* "look inside", underlined with a pen stroke */
-.hint-paper .scribble {
+.hint-paper .scribble,
+.quick-paper .scribble {
   padding-bottom: 2px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5 C 18 1, 34 7, 52 3 S 84 5, 99 2' fill='none' stroke='%233b2a20' stroke-width='1.8' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
     0 100% / 100% 8px no-repeat;
@@ -1599,7 +1661,25 @@ html:has(.game) body {
   white-space: nowrap;
 }
 
+/* tabbed into: the list comes out, so that a keyboard user sees where they are */
+.game.ready .fallback:focus-within {
+  inset: 16px auto auto 16px;
+  z-index: 3;
+  width: auto;
+  height: auto;
+  max-height: calc(100% - 32px);
+  padding: 20px 28px;
+  overflow: auto;
+  clip-path: none;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(20, 10, 4, 0.45);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .quick-link,
+  .quick-paper {
+    transition: none;
+  }
   .hint.shown .hint-body,
   .hint.shown.gone .hint-body {
     animation: none;

@@ -1,0 +1,104 @@
+---
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { withBase } from "../lib/url";
+
+// A project's pictures and clips on its own page: the same `media` its card on the map shows, halves two to a row.
+interface Props {
+  media: NonNullable<CollectionEntry<"projects">["data"]["media"]>;
+}
+
+const { media } = Astro.props;
+---
+
+<section class="media" aria-label="Photos and videos">
+  {
+    media.map((m) => (
+      <figure class:list={[m.size]}>
+        {m.type === "image" && <Image src={m.src} alt={m.alt} width={1200} />}
+        {m.type === "video" && (
+          <video
+            src={withBase(m.src)}
+            poster={withBase(m.poster)}
+            width={m.width}
+            height={m.height}
+            aria-label={m.alt}
+            controls
+            muted
+            loop
+            playsinline
+            preload="none"
+          />
+        )}
+        {m.type === "youtube" && (
+          <a
+            class="youtube"
+            href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Watch on YouTube: ${m.title}`}
+          >
+            <img src={withBase(m.poster)} alt="" loading="lazy" decoding="async" />
+            <span aria-hidden="true">▶ Watch on YouTube</span>
+          </a>
+        )}
+        {m.caption && <figcaption>{m.caption}</figcaption>}
+      </figure>
+    ))
+  }
+</section>
+
+<style>
+  .media {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-4);
+    align-items: start;
+    margin-top: var(--space-8);
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  .full {
+    grid-column: 1 / -1;
+  }
+
+  .media :is(img, video) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  figcaption {
+    margin-top: var(--space-2);
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  .youtube {
+    position: relative;
+    display: block;
+  }
+
+  .youtube span {
+    position: absolute;
+    left: var(--space-3);
+    bottom: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-bg);
+    background: var(--color-text);
+    border-radius: 999px;
+  }
+
+  @media (max-width: 640px) {
+    .media {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

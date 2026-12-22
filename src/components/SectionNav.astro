@@ -12,6 +12,8 @@ const isPhotography = path.startsWith(photographyHref);
 
 <nav class="section-nav" aria-label="Site navigation">
   <div class="container">
+    <div class="nav-left">
+    <a class="workshop" href={homeHref}>← Workshop</a>
     <div class="toggle">
       <a class="toggle-option" href={roboticsHref} aria-current={isPhotography ? undefined : "page"}>
         Robotics
@@ -24,6 +26,7 @@ const isPhotography = path.startsWith(photographyHref);
         Photography
       </a>
       <span class="toggle-highlight" aria-hidden="true"></span>
+    </div>
     </div>
 
     <a class="nav-name" data-nav-name href={homeHref} aria-label="Kevin Dong — home">
@@ -53,15 +56,28 @@ const isPhotography = path.startsWith(photographyHref);
     position: sticky;
     top: 0;
     z-index: 10;
+    background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .section-nav .container {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "toggle name contacts";
+    grid-template-areas: "left name contacts";
     align-items: center;
     gap: var(--space-4);
-    padding-top: var(--space-3)
+    padding-block: var(--space-2);
+  }
+
+  .nav-left {
+    grid-area: left;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .workshop {
+    white-space: nowrap;
   }
 
   .section-nav a {
@@ -77,7 +93,6 @@ const isPhotography = path.startsWith(photographyHref);
   }
 
   .toggle {
-    grid-area: toggle;
     position: relative;
     isolation: isolate;
     display: grid;
@@ -151,7 +166,7 @@ const isPhotography = path.startsWith(photographyHref);
     color: var(--color-accent);
   }
 
-  .nav-name {
+  .section-nav .nav-name {
     grid-area: name;
     justify-self: center;
     font-family: var(--font-name);
@@ -164,24 +179,25 @@ const isPhotography = path.startsWith(photographyHref);
     white-space: nowrap;
   }
 
-  .nav-name:hover {
+  .section-nav .nav-name:hover {
     color: var(--color-accent);
     text-decoration: none;
   }
 
-  .nav-name:focus-visible {
-    opacity: 1;
-    transform: scale(1);
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    .nav-name[data-nav-name-state="animated"] {
+    .section-nav .nav-name[data-nav-name-state="animated"] {
       opacity: var(--scroll-progress, 0);
       transform: scale(calc(0.85 + 0.15 * var(--scroll-progress, 0)));
     }
   }
 
-  @media (max-width: 480px) {
+  /* (after the fade above, which it ties with: a focused name always shows) */
+  .section-nav .nav-name:focus-visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (max-width: 720px) {
     .section-nav .container {
       grid-template-columns: 1fr 1fr;
       grid-template-areas:
@@ -191,8 +207,18 @@ const isPhotography = path.startsWith(photographyHref);
       gap: var(--space-2);
     }
 
-    .nav-name {
-      justify-self: center;
+    /* the way home shares the name's row, at its left */
+    .nav-left {
+      display: contents;
+    }
+
+    .workshop {
+      grid-area: name;
+      justify-self: start;
+    }
+
+    .toggle {
+      grid-area: toggle;
     }
 
     .toggle .toggle-option {
@@ -209,8 +235,16 @@ const isPhotography = path.startsWith(photographyHref);
       font-size: 0.8rem;
     }
 
-    .nav-name {
+    .section-nav .nav-name {
       font-size: 1rem;
+      padding: var(--space-1) 0;
+    }
+  }
+
+  /* the smallest phones: both pills on one row */
+  @media (max-width: 400px) {
+    .toggle .toggle-option {
+      padding-inline: 6px;
     }
   }
 </style>
@@ -260,8 +294,6 @@ const isPhotography = path.startsWith(photographyHref);
     const navName = document.querySelector<HTMLElement>("[data-nav-name]");
     if (!navName) return;
 
-    navName.addEventListener("click", onNavNameClick);
-
     const heroName = document.querySelector<HTMLElement>("[data-hero-name]");
     const navEl = document.querySelector<HTMLElement>(".section-nav");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -270,7 +302,6 @@ const isPhotography = path.startsWith(photographyHref);
     document.documentElement.style.removeProperty("--scroll-progress");
 
     if (!heroName || !navEl || reduceMotion) {
-      cleanup = () => navName.removeEventListener("click", onNavNameClick);
       return;
     }
 
@@ -305,18 +336,9 @@ const isPhotography = path.startsWith(photographyHref);
     applyProgress();
 
     cleanup = () => {
-      navName.removeEventListener("click", onNavNameClick);
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
     };
-  }
-
-  function onNavNameClick(e: MouseEvent) {
-    const heroName = document.querySelector("[data-hero-name]");
-    if (!heroName) return;
-    e.preventDefault();
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
 
   initHeaderMorph();

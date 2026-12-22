@@ -1,0 +1,20 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/url";
+---
+
+<BaseLayout title="Page not found | Kevin Dong" canonicalPath="/">
+  <main class="container">
+    <h1>This page isn't here.</h1>
+    <p>
+      Try the <a href={withBase("")}>workshop</a>, my <a href={withBase("robotics")}>robotics projects</a> or my{" "}
+      <a href={withBase("photography")}>photos</a>.
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  main {
+    padding-block: var(--space-16);
+  }
+</style>

@@ -200,9 +200,12 @@ const zones = [
     label: "Kevin Dong",
     // the card has no title (the name on the map is it): two sentences, the welcome as its heading (the `period` slot) and the introduction under it
     period: "Welcome to my workshop.",
-    role: "Hi, I'm Kevin, a computer science student at Carnegie Mellon, building autonomous systems.",
+    role: "Hi, I'm Kevin, a computer science student at Carnegie Mellon. I lead localization for CMU's driverless racecar, and I take photos just for fun.",
     summary: "", // (the card is kept minimal: the heading, the role, the links and the photo)
-    actions: contactLinks.map((l) => ({ ...l, external: !l.href.startsWith("mailto:") })),
+    actions: [
+      { label: "Overview", href: withBase("robotics"), external: false },
+      ...contactLinks.map((l) => ({ ...l, external: !l.href.startsWith("mailto:") })),
+    ],
     portrait,
     accent: "#8a5a35",
   },
@@ -218,8 +221,15 @@ const zones = [
 ];
 ---
 
-<BaseLayout title="Kevin Dong" description="A tiny diorama that doubles as my portfolio." hideNav>
+<BaseLayout
+  title="Kevin Dong | Robotics Software"
+  description="Explore my robotics projects in a miniature workshop: a driverless racecar, medical triage AI, drone landings and competition robots."
+  canonicalPath="/"
+  hideNav
+>
   <div class="game" id="game" data-zones={JSON.stringify(zones)}>
+    <!-- the way to the plain overview, for a visitor in a hurry: over the loading screen too, and away while a card is open (`card-open`, set in src/game/main.ts) -->
+    <a class="quick-link" href={withBase("robotics")}><span class="quick-paper">Short on time? <span class="scribble">Quick overview</span></span></a>
     <!--
       The loading screen: a 35 mm film canister standing at the left of a bar, with its film pulled out to the right as
       the world loads. It is plain markup so that it is painted before any script has run (the scene blocks the page while it

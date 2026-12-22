@@ -1,6 +1,7 @@
 ---
 title: "UAV Safe Landing Research"
-summary: "Transformer vs. CNN object detection for drone delivery landings, published at the AIAA Aviation Forum."
+summary: "Co-authored an AIAA paper on safe drone landings, comparing RT-DETR and YOLOv8 for detecting people, cars and bikes."
+coverLabel: "AIAA Aviation Forum"
 role: "Research Intern"
 dateRange: "Research Project"
 organization: "George Washington University"

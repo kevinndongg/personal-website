@@ -6,17 +6,30 @@ interface Props {
   slug: string;
   title: string;
   summary: string;
+  role?: string;
+  period?: string;
+  techStack?: string[];
+  /** The logo, shown whole, when there is no `cover`. */
   image?: ImageMetadata;
   alt?: string;
+  /** A photo of the work (a path under public/): it fills the cover. */
+  cover?: string;
+  /** With neither picture: a line of text under a landing pad. */
+  coverLabel?: string;
+  /** The first card: the full width of the grid, its cover beside its text. */
+  lead?: boolean;
 }
 
-const { slug, title, summary, image, alt } = Astro.props;
+const { slug, title, summary, role, period, techStack = [], image, alt, cover, coverLabel, lead = false } = Astro.props;
+const meta = [role, period].filter(Boolean).join(" · ");
 ---
 
-<a class="card" href={withBase(`projects/${slug}`)}>
-  <div class="cover">
+<a class:list={["card", { lead }]} href={withBase(`projects/${slug}`)}>
+  <div class:list={["cover", { photo: cover }]}>
     {
-      image ? (
+      cover ? (
+        <img src={withBase(cover)} alt="" loading={lead ? "eager" : "lazy"} decoding="async" />
+      ) : image ? (
         // Rendered as a plain <img>, not astro:assets <Image>, so a .gif
         // cover keeps its animation - Astro's image pipeline would otherwise
         // flatten it to a single still frame.
@@ -29,20 +42,37 @@ const { slug, title, summary, image, alt } = Astro.props;
           decoding="async"
         />
       ) : (
-        <div class="cover-placeholder" aria-hidden="true" />
+        <div class="cover-label">
+          <svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
+            <circle cx="60" cy="60" r="56" fill="none" stroke="#c9641f" stroke-width="2" stroke-dasharray="7 6" />
+            <circle cx="60" cy="60" r="46" fill="#dd7a2e" />
+            <path d="M45 38v44M75 38v44M45 60h30" fill="none" stroke="#fffaf0" stroke-width="8" />
+          </svg>
+          {coverLabel && <span>{coverLabel}</span>}
+        </div>
       )
     }
   </div>
-  <div class="info-bar">
-    <h3 transition:name={`project-title-${slug}`}>{title}</h3>
-    <p>{summary}</p>
+  <div class="info">
+    <h2 transition:name={`project-title-${slug}`}>{title}</h2>
+    {meta && <p class="meta">{meta}</p>}
+    <p class="summary">{summary}</p>
+    {
+      techStack.length > 0 && (
+        <ul class="tags">
+          {techStack.slice(0, 4).map((tech) => (
+            <li class="tag">{tech}</li>
+          ))}
+        </ul>
+      )
+    }
   </div>
 </a>
 
 <style>
   .card {
-    position: relative;
-    display: block;
+    display: flex;
+    flex-direction: column;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -61,8 +91,11 @@ const { slug, title, summary, image, alt } = Astro.props;
   .cover {
     aspect-ratio: 16 / 9;
     background: var(--color-bg);
-    padding: var(--space-2);
-    box-sizing: border-box;
+    padding: var(--space-6);
+  }
+
+  .cover.photo {
+    padding: 0;
   }
 
   .cover img {
@@ -72,54 +105,65 @@ const { slug, title, summary, image, alt } = Astro.props;
     object-fit: contain;
   }
 
-  .cover-placeholder {
-    width: 100%;
+  .cover.photo img {
+    object-fit: cover;
+  }
+
+  .cover-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
     height: 100%;
-    background: linear-gradient(135deg, var(--color-surface), var(--color-border));
+    font-family: var(--font-display);
+    font-size: 1.3rem;
   }
 
-  /*
-    Anchored to the bottom of the card, not the cover, so as the summary's
-    max-height opens up on hover the bar grows upward over the photo instead
-    of pushing the card's overall height around.
-  */
-  .info-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(
-      to top,
-      rgba(245, 241, 234, 0.92) 0%,
-      rgba(245, 241, 234, 0.92) 50%,
-      rgba(245, 241, 234, 0.89) 60%,
-      rgba(245, 241, 234, 0.8) 70%,
-      rgba(245, 241, 234, 0.64) 80%,
-      rgba(245, 241, 234, 0.43) 90%,
-      rgba(245, 241, 234, 0.15) 100%
-    );
-    padding: var(--space-4) var(--space-6);
+  .info {
+    padding: var(--space-4) var(--space-6) var(--space-6);
   }
 
-  .info-bar h3 {
+  .info h2 {
     margin: 0;
     font-size: 1.3rem;
   }
 
-  .info-bar p {
-    margin: 0;
-    max-height: 0;
-    opacity: 0;
-    font-size: 0.95rem;
-    color: var(--color-text-muted);
-    overflow: hidden;
-    transition: max-height var(--transition-medium), opacity var(--transition-fast),
-      margin-top var(--transition-medium);
+  .meta {
+    margin: var(--space-1) 0 0;
+    font-size: 0.85rem;
   }
 
-  .card:hover .info-bar p {
-    max-height: 3rem;
-    opacity: 1;
-    margin-top: var(--space-2);
+  .summary {
+    margin: var(--space-3) 0 0;
+    font-size: 0.95rem;
+    color: var(--color-text);
+  }
+
+  .tags {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+  }
+
+  @media (min-width: 641px) {
+    .lead {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 55% minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .lead .cover {
+      width: 100%; /* (or its aspect ratio would take the width from a tall row, and it would run over the text) */
+      height: 100%;
+    }
+
+    .lead h2 {
+      font-size: 1.7rem;
+    }
   }
 </style>

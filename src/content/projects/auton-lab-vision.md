@@ -2,7 +2,8 @@
 title: "DARPA Triage Challenge"
 image: "./auton-lab-vision.png"
 alt: "Auton Lab Logo"
-summary: "3rd place in medical triage AI, using self-supervised vision transformers."
+summary: "Our team placed 3rd in medical triage AI. I got a DINOv3 vision transformer running in the triage pipeline to assess casualties from UAV images."
+accentColor: "#d8322c" # (the map's colour for it: without this it would follow `order`)
 role: "Research Intern"
 dateRange: "CMU Auton Lab"
 organization: "Auton Lab, Carnegie Mellon University"
@@ -12,7 +13,7 @@ location: "Pittsburgh, PA"
 period: "Jan. 2026 – Nov. 2026"
 techStack: ["Python", "PyTorch", "Hugging Face", "Docker"]
 animation: "auton-lab-bounding-boxes"
-order: 1
+order: 2
 ---
 
 Our team placed 3rd for medical triage AI in the DARPA Triage Challenge. I researched how well vision transformers can triage casualties from UAV images, and got our DINOv3 model running inside the triage pipeline as a Docker inference server.
