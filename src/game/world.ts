@@ -48,6 +48,8 @@ export interface ZoneInput {
   /** Set for a card whose markdown has headings: it is shown section by section, in place of `summary`, `bullets` and `media`. */
   sections?: ZoneSection[];
   image?: string;
+  /** A photo of the person, shown beside the text on the about card. */
+  portrait?: string;
   /** The photos the light table cycles through, in order, photodesk variant only. */
   photos?: ZonePhoto[];
 }

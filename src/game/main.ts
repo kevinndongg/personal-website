@@ -82,12 +82,30 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   // with a project open the backdrop lies over the scene, but the car behind it can still be clicked
   panel.onBackdropPress = (e) => {
     const hit = renderer.pick(e.clientX, e.clientY);
+    // while the name's card is up the car and the robots stand beside it: pressing one opens its project. For the robots that is anywhere on the
+    // ground under the three of them (the ellipse of light), so the middle, between them, works as well
+    if (openZone?.kind === "about") {
+      // (a vehicle that is still driving there cannot be pressed: the car once it has parked, the robots once all three have)
+      const pressed = hit?.propId && VISITOR_GROUP[hit.propId] && renderer.visitorReady(VISITOR_GROUP[hit.propId]);
+      const zoneId = pressed && hit?.zoneId ? hit.zoneId : hit ? renderer.overRobots(hit.x, hit.y) : null;
+      const zone = zoneId ? zoneById(zoneId) : undefined;
+      if (zone) {
+        open(zone);
+        return true;
+      }
+    }
     return hit?.propId === "formula" && !!hit.zoneId && renderer.driveCar(hit.zoneId);
   };
   const backdropMove = oncePerFrame((e: PointerEvent) => {
-    const onCar = renderer.pick(e.clientX, e.clientY)?.propId === "formula";
-    backdrop.style.cursor = onCar ? "pointer" : "";
-    renderer.hoverCar(onCar);
+    const over = renderer.pick(e.clientX, e.clientY);
+    const propId = over?.propId;
+    // (a vehicle beside the name is a link to its project, and so is the ground under the three robots; with another card open only the car can be
+    // pressed, to send it round its lap)
+    let group = propId ? (openZone?.kind === "about" ? VISITOR_GROUP[propId] : propId === "formula" ? "car" : undefined) : undefined;
+    if (openZone?.kind === "about" && group && !renderer.visitorReady(group)) group = undefined; // (still driving there: nothing to hover)
+    if (!group && openZone?.kind === "about" && over && renderer.overRobots(over.x, over.y)) group = "robots";
+    backdrop.style.cursor = group ? "pointer" : "";
+    renderer.hoverVisitor(group ?? null);
   }, signal);
   backdrop.addEventListener(
     "pointermove",
@@ -117,6 +135,15 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     labelsEl.append(el);
     return el;
   });
+
+  // The vehicles that stand beside the name while its card is up: the car on its own, and the three FTC robots as one group (hovering one lights
+  // up all three, and pressing any of them opens the FTC project). Pressing opens the project the vehicle belongs to: see `onBackdropPress`.
+  const VISITOR_GROUP: Record<string, string> = {
+    formula: "car",
+    "ftc-robot-pp": "robots",
+    "ftc-robot-cs": "robots",
+    "ftc-robot-itd": "robots",
+  };
 
   const galleryZone = world.zones.find((z) => z.kind === "gallery");
   let swipe: { id: number; x: number; y: number } | null = null; // a touch that began while zoomed into a photo
@@ -223,6 +250,8 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   function sideFor(zone: Zone): PanelSide {
     // the photography page is the scene itself: just a caption bar under it
     if (zone.kind === "gallery") return "bottom";
+    // the name fills the top of the screen and its card is the caption under it, on any window
+    if (zone.kind === "about") return "bottom";
     const a = zone.scene.area;
     const narrow = innerWidth < 760 || innerWidth < innerHeight * 0.9;
     return narrow ? "bottom" : a.x + a.w / 2 < mapSize / 2 ? "right" : "left";
@@ -246,17 +275,28 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     // the gallery is a roll with a start and an end: opening it begins at the start (a turn of the window, which opens it
     // again, does not)
     if (zone.kind === "gallery" && !(panel.isOpen && openZone === zone)) filmRig(zone).reset();
+    // a project opened from the name's card (by pressing the car or a robot) takes the card's place in the history, not a new entry on top of it:
+    // closing the project, or going back, then lands on the map, rather than on the card that was only a doorway to it
+    const fromAbout = panel.isOpen && openZone?.kind === "about" && zone.kind !== "about";
     openZone = zone;
     openSide = side;
     renderer.focus(zone.id, side, panel.coverage(side, zone));
+    // the name's card: the formula car drives over and parks beside the name; any other card sends it home
+    if (zone.kind === "about") renderer.sendCarToName();
+    else renderer.recallCar();
     zoomKey = ""; // `focus` frames the whole project: say again where the view should be zoomed to, if anywhere
     panel.open(zone, side);
     hoveredId = zone.id;
     hint?.classList.add("gone");
     renderer.setInvite(false);
     if (!fromUrl && location.hash.slice(1) !== zone.id) {
-      ownEntry = true;
-      void navigate(`#${zone.id}`);
+      if (fromAbout) {
+        // (whether the card's entry was ours, to be popped when this closes, or the page was opened on it, which closing just drops the hash of, is unchanged)
+        void navigate(`#${zone.id}`, { history: "replace" });
+      } else {
+        ownEntry = true;
+        void navigate(`#${zone.id}`);
+      }
     }
   }
 
@@ -269,6 +309,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
       rig.zoomOut(); // it opens at the page next time, not zoomed into the photo it was closed on
     }
     renderer.focus(null);
+    renderer.recallCar();
     hoveredId = null;
     openZone = null;
     if (syncing || !location.hash) return;
@@ -930,7 +971,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
             renderer.draw(time);
           }
           updateLabels();
-        },
+              },
       },
     });
 

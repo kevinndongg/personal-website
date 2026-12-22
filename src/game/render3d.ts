@@ -45,6 +45,8 @@ import { attachUav } from "./uavflight";
 import { attachPowerPlay } from "./ppcycle";
 import { attachCenterStage } from "./cscycle";
 import { attachCycle } from "./robotcycle";
+import { attachRobotVisit } from "./robotvisit";
+import { addHitBox } from "./glow";
 import { FOREST_REACH, buildForest } from "./forest";
 import type { Forest, ForestReach } from "./forest";
 import { FTC_APRON } from "./ftc";
@@ -63,6 +65,18 @@ ColorManagement.enabled = false;
 const TILT = (58 * Math.PI) / 180; // camera elevation above the horizon
 const YAW = 0;
 const CAM_DIST = 2500; // orthographic: distance only has to clear the scene
+// How fast the camera eases toward where it is going, per second (an exponential approach: it is 90% there after 2.3 / rate seconds).
+const ZOOM_RATE = 6.5; // into a project: about a third of a second
+/** The vehicles that drive to the name, in the groups they light up and are pressed in: the car by itself, and the three FTC robots as one. */
+const VISITOR_GROUP: Record<string, string> = {
+  formula: "car",
+  "ftc-robot-pp": "robots",
+  "ftc-robot-cs": "robots",
+  "ftc-robot-itd": "robots",
+};
+// The name's card is a timed glide instead, slow to start and slow to finish, into it and out of it: an exponential approach does
+// most of its moving at the start, when the formula car is still in the garage, and the view leaves it behind.
+const ABOUT_ZOOM_SECONDS = 2.25;
 /** Cap on the device pixel ratio we render at (keeps big/hi-dpi screens fast). */
 const MAX_RENDER_RATIO = 1.5;
 
@@ -406,6 +420,8 @@ export class Renderer3D {
   private zoneGlow = new Map<string, Mesh>();
   /** The pulsing halo round the racing area that says "start here" (`on` until the viewer opens something). */
   private invite: { mesh: Mesh; on: boolean; amount: number } | null = null;
+  /** The light on the ground in the middle of the three FTC robots when they stand beside the name and the pointer is over them (it eases in and out). */
+  private robotsGlow: { mesh: Mesh; amount: number; cx: number; cz: number; rx: number; rz: number; zoneId: string } | null = null;
   /** Per-model animation callbacks (see `userData.animate` in models.ts) grouped by zone. */
   private animators: { fn: (c: AnimCtx) => void; zoneId: string; pauseOnHover: boolean }[] = [];
   /** Props that grow and move while their project is zoomed into (`Prop.focus`), with the placement they start from. */
@@ -434,6 +450,8 @@ export class Renderer3D {
   private target = { wpp: 1, left: 0, top: 0 };
   private focused: { zoneId: string; panel: "left" | "right" | "bottom"; frac: number } | null = null;
   private focusAmt = 0; // 0..1, eased: how strongly the rest of the map is dimmed/blurred
+  /** The name's card is being glided to or from: when that began (-1: not yet seen by `draw`), and how far along the glide was last frame (0..1). */
+  private glide: { start: number; done: number } | null = null;
   /**
    * Zoomed into something on the focused project (world points to frame), rather than the project as a whole. `normal`
    * is the way the points face: the camera looks along it, so what it shows is square-on, not foreshortened.
@@ -672,7 +690,7 @@ export class Renderer3D {
         model.userData.zoneId = zone.id;
         model.userData.sprite = p.sprite;
         if (model.userData.liftOverlay) this.addLiftOverlay(model, model.userData.liftOverlay);
-        if (p.drive) attachLap(model, p.drive);
+        if (p.drive) attachLap(model, p.drive, p.visit);
         if (p.errand) attachErrand(model, p.errand, Math.PI / 2); // (he stops facing south, toward the grill)
         if (p.cycle) attachCycle(model, p.cycle);
         if (p.ppCycle) attachPowerPlay(model, p.ppCycle);
@@ -681,6 +699,10 @@ export class Renderer3D {
         if (p.scout) attachScout(model, p.scout);
         if (p.medic) attachMedic(model, p.medic);
         if (p.uav) attachUav(model, p.uav);
+        if (p.robotVisit) attachRobotVisit(model, p.robotVisit); // (after its cycle: it wraps that)
+        if (VISITOR_GROUP[p.sprite]) model.userData.visitGroup = VISITOR_GROUP[p.sprite];
+        // (the robots light up when hovered, parked beside the name: the car has its glow built into its model)
+        if (VISITOR_GROUP[p.sprite] === "robots") addHitBox(model, { w: 16, h: 18, d: 16 });
         model.traverse((o) => {
           if (typeof o.userData.animate === "function") {
             this.animators.push({ fn: o.userData.animate, zoneId: zone.id, pauseOnHover: !!zone.scene.animation?.pauseOnHover });
@@ -748,6 +770,40 @@ export class Renderer3D {
       glow.visible = false;
       map.add(glow);
       this.zoneGlow.set(zone.id, glow);
+    }
+
+    // the robots' glow: one soft warm pool of light on the ground under the middle of the three, where they park (see `visitor` in ftc.ts)
+    {
+      const stops: { x: number; y: number }[] = [];
+      for (const zone of world.zones) for (const p of zone.scene.props) if (p.robotVisit) stops.push(p.robotVisit.path[p.robotVisit.path.length - 1]);
+      if (stops.length) {
+        const cx = stops.reduce((s, p) => s + p.x, 0) / stops.length;
+        const cz = stops.reduce((s, p) => s + p.y, 0) / stops.length;
+        const spanX = Math.max(...stops.map((p) => p.x)) - Math.min(...stops.map((p) => p.x));
+        const spanZ = Math.max(...stops.map((p) => p.y)) - Math.min(...stops.map((p) => p.y));
+        const c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const x = c.getContext("2d")!;
+        const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, "rgba(255,217,166,1)");
+        g.addColorStop(0.55, "rgba(255,217,166,0.55)");
+        g.addColorStop(1, "rgba(255,217,166,0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, 128, 128);
+        const mesh = new Mesh(
+          new PlaneGeometry(spanX + 56, spanZ + 52),
+          new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(cx, 0.2, cz);
+        mesh.renderOrder = 1;
+        mesh.userData.noPick = true;
+        mesh.visible = false;
+        map.add(mesh);
+        const zoneId = world.zones.find((z) => z.scene.props.some((p) => p.robotVisit))!.id;
+        // (the ellipse the pool of light fills, a little inside its soft edge: that is where the robots can be hovered and pressed, however empty it is between them)
+        this.robotsGlow = { mesh, amount: 0, cx, cz, rx: ((spanX + 56) / 2) * 0.85, rz: ((spanZ + 52) / 2) * 0.85, zoneId };
+      }
     }
 
     // the invitation: a halo round the racing area, pulsing until something is opened (see `setInvite`)
@@ -1029,6 +1085,10 @@ export class Renderer3D {
    * of the screen it covers (0..1 of the width for left/right; the sheet's height for bottom).
    */
   focus(zoneId: string | null, panel: "left" | "right" | "bottom" = "right", frac = 0.4) {
+    // the name's card is a slow glide (the formula car drives across the map to it as the camera comes in, and home as it goes
+    // out): the pace is the name's both ways; every other project keeps the quick one
+    const kindOf = (id: string | undefined) => this.world.zones.find((z) => z.id === id)?.kind;
+    this.glide = kindOf(zoneId ?? this.focused?.zoneId) === "about" && !this.reduceMotion ? { start: -1, done: 0 } : null;
     this.focused = zoneId ? { zoneId, panel, frac } : null;
     this.focusPts = null; // back to framing the whole project
     this.retarget(false);
@@ -1182,10 +1242,62 @@ export class Renderer3D {
     return false;
   }
 
+  /** The about card is open: the car drives to the name (it has to be there, in sight, whichever zone it belongs to). */
+  sendCarToName() {
+    if (this.reduceMotion) return;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) if (typeof m.userData.sendOut === "function") m.userData.sendOut();
+    }
+  }
+
+  /** The about card is closed (or another opened): the car drives home. */
+  recallCar() {
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) if (typeof m.userData.recall === "function") m.userData.recall();
+    }
+  }
+
   /** Tells the zone's car whether the pointer is over it (it glows while it is parked and could be sent out). */
   hoverCar(on: boolean) {
+    this.hoverVisitor(on ? "car" : null);
+  }
+
+  /** The FTC project's id, when the point of the map (px) is within the ellipse under the three robots and they are all standing there (else null). */
+  overRobots(x: number, z: number): string | null {
+    const rg = this.robotsGlow;
+    if (!rg || !this.robotsParked()) return null;
+    return ((x - rg.cx) / rg.rx) ** 2 + ((z - rg.cz) / rg.rz) ** 2 <= 1 ? rg.zoneId : null;
+  }
+
+  /** Whether every vehicle of a group ("car", "robots") that drives to the name is standing at its place there: until then it cannot be hovered or pressed. */
+  visitorReady(group: string): boolean {
+    let n = 0;
     for (const list of this.zoneModels.values()) {
-      for (const m of list) if (typeof m.userData.drive === "function") m.userData.hovered = on;
+      for (const m of list) {
+        if (m.userData.visitGroup !== group) continue;
+        n++;
+        if (typeof m.userData.visitParked !== "function" || !m.userData.visitParked()) return false;
+      }
+    }
+    return n > 0;
+  }
+
+  private robotsParked(): boolean {
+    let n = 0;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) {
+        if (m.userData.visitGroup !== "robots") continue;
+        n++;
+        if (typeof m.userData.visitParked !== "function" || !m.userData.visitParked()) return false;
+      }
+    }
+    return n > 0;
+  }
+
+  /** Tells the vehicles that drive to the name which group the pointer is over ("car", "robots", or none): the whole group lights up. */
+  hoverVisitor(group: string | null) {
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) if (m.userData.visitGroup) m.userData.hovered = m.userData.visitGroup === group;
     }
   }
 
@@ -1334,7 +1446,18 @@ export class Renderer3D {
     // ease the camera toward its target (a gentle exponential approach: quick start, soft landing)
     const dt = Math.min(1 / 30, Math.max(0, time - this.lastTime));
     this.lastTime = time;
-    const k = 1 - Math.exp(-dt * 6.5);
+    const kQuick = 1 - Math.exp(-dt * ZOOM_RATE);
+    let k = kQuick;
+    const g = this.glide;
+    if (g) {
+      // A timed glide through the same chase: each frame closes the share of the gap that the ease-in-out curve says it should,
+      // so the view follows that curve exactly (the gap left is (1 - ease) of what it was when the glide began).
+      if (g.start < 0) g.start = time;
+      const u = Math.min(1, (time - g.start) / ABOUT_ZOOM_SECONDS);
+      const ease = u * u * (3 - 2 * u);
+      k = g.done >= 1 ? 1 : (ease - g.done) / (1 - g.done);
+      g.done = ease;
+    }
     const t = this.target;
     this.view.wpp += (t.wpp - this.view.wpp) * k;
     this.view.left += (t.left - this.view.left) * k;
@@ -1349,7 +1472,7 @@ export class Renderer3D {
     // the invitation's halo: a slow pulse (steady when motion is reduced), eased in and out as it is turned on and off
     const invite = this.invite;
     if (invite) {
-      invite.amount += ((invite.on ? 1 : 0) - invite.amount) * k;
+      invite.amount += ((invite.on ? 1 : 0) - invite.amount) * kQuick;
       if (!invite.on && invite.amount < 0.002) invite.amount = 0;
       const pulse = this.reduceMotion ? 0.6 : 0.6 + 0.4 * Math.sin((time * Math.PI * 2) / 2.4);
       this.pulseNow = (pulse - 0.2) / 0.8;
@@ -1417,6 +1540,36 @@ export class Renderer3D {
 
     // animations
     const pixel = 0.7; // motion in the models is continuous now; this is just a small unit
+    // The vehicles beside the name rise when the pointer is over them (the robots together), and the robots' pool of light comes up on the ground
+    // once all three are standing there and hovered. (A vehicle that is on the move, or away from its spot, is neither.)
+    let robots = 0;
+    let robotsUp = 0;
+    for (const list of this.zoneModels.values()) {
+      for (const m of list) {
+        if (!m.userData.visitGroup) continue;
+        const up = m.userData.hovered === true && typeof m.userData.inviting === "function" && m.userData.inviting() ? 1 : 0;
+        const cur: number = m.userData.visitLift ?? 0;
+        const next = cur + (up - cur) * (1 - Math.exp(-dt * 10));
+        m.userData.visitLift = Math.abs(up - next) < 0.002 ? up : next;
+        // (the zone's own hover lift and this one add: the car's project may be hovered as well)
+        const cfg = this.world.zones.find((z) => z.id === m.userData.zoneId)?.scene.hover;
+        const zoneLift = (this.hoverAmount.get(m.userData.zoneId) ?? 0) * (cfg?.lift ?? LIFT / 2) * 2;
+        m.position.y = (m.userData.baseY ?? 0) + zoneLift + m.userData.visitLift * LIFT;
+        if (m.userData.visitGroup === "robots") {
+          robots++;
+          robotsUp += up;
+        }
+      }
+    }
+    const rg = this.robotsGlow;
+    if (rg) {
+      const goal = robots > 0 && robotsUp === robots ? 1 : 0;
+      rg.amount += (goal - rg.amount) * (1 - Math.exp(-dt * 8));
+      if (Math.abs(goal - rg.amount) < 0.002) rg.amount = goal;
+      rg.mesh.visible = rg.amount > 0.001;
+      (rg.mesh.material as MeshBasicMaterial).opacity = rg.amount * (0.55 + 0.12 * Math.sin(time * 4));
+    }
+
     for (const a of this.animators) {
       const hover = this.hoverAmount.get(a.zoneId) ?? 0;
       const focus = this.zoneFocus.get(a.zoneId) ?? 0;
@@ -1429,7 +1582,7 @@ export class Renderer3D {
     if (this.focused) {
       const zone = this.world.zones.find((z) => z.id === this.focused!.zoneId);
       if (zone) {
-        const a = this.focusFrame(zone);
+        const a = zone.scene.sharpArea ?? this.focusFrame(zone);
         const pts = this.focusPts && this.focusPts.zoneId === zone.id ? this.focusPts.points : null;
         let u0 = 1,
           v0 = 1,

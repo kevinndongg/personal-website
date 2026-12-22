@@ -101,6 +101,7 @@ export class Panel {
   private tags: HTMLElement;
   private media: HTMLElement;
   private actions: HTMLElement;
+  private portrait: HTMLElement;
   private grip: HTMLElement;
   private closeTimer = 0;
   /** How far the side card has been dragged from where it rests (it is put back on every open). */
@@ -137,6 +138,7 @@ export class Panel {
     this.tags = root.querySelector("[data-tags]")!;
     this.media = root.querySelector("[data-media]")!;
     this.actions = root.querySelector("[data-actions]")!;
+    this.portrait = root.querySelector("[data-portrait]")!;
     this.grip = root.querySelector("[data-grip]")!;
     addEventListener(
       "resize",
@@ -176,7 +178,8 @@ export class Panel {
   coverage(side: PanelSide, zone?: Zone): number {
     // the photography page has no card, so the scene may use the whole screen
     if (zone && isLinkOnly(zone)) return 0;
-    if (side === "bottom") return 0.5;
+    // the about card is short: the name above it gets the rest of the screen
+    if (side === "bottom") return zone?.kind === "about" ? 0.4 : 0.5;
     const scale = cardScale();
     const w = Math.min(CARD_WIDTH * scale, innerWidth * 0.5) + (CLOSE_SIZE + CLOSE_GAP) * scale; // (the close button sits beside the card)
     return Math.min(0.55, (w + Math.max(24, innerWidth * 0.03) + 16) / innerWidth);
@@ -389,7 +392,8 @@ export class Panel {
 
   /** Size the card for the window: the CSS reads --card-scale (the bottom sheet stays at its own size; the gallery link scales with the window). */
   private fit() {
-    const sheet = this.root.dataset.side === "bottom" && this.root.dataset.variant !== "link";
+    // (the about card is a bottom card that scales with the window like a side card)
+    const sheet = this.root.dataset.side === "bottom" && this.root.dataset.variant !== "link" && this.root.dataset.kind !== "about";
     const scale = sheet ? 1 : cardScale();
     this.root.style.setProperty("--card-scale", String(+scale.toFixed(3)));
   }
@@ -404,11 +408,13 @@ export class Panel {
     this.setDrag({ x: 0, y: 0 }); // every open starts in the default spot
     this.resetFull(zone, side);
     this.root.dataset.side = side;
+    this.root.dataset.kind = zone.kind;
     this.root.dataset.variant = linkOnly ? "link" : "card";
     this.fit();
     // the link sits over a scene that stays clickable (the camera's controls, the table), so nothing is dimmed or blocked
     this.root.setAttribute("aria-modal", String(!linkOnly));
     if (linkOnly && !empty) this.root.setAttribute("aria-label", `${zone.label}: link to the full gallery`);
+    else if (zone.kind === "about") this.root.setAttribute("aria-label", zone.label); // (the card prints no title: the name on the map is it)
     else this.root.removeAttribute("aria-label");
     this.sheet.scrollTop = 0;
     this.root.hidden = empty;
@@ -430,7 +436,8 @@ export class Panel {
     this.root.classList.remove("open");
     this.endDrag();
     this.backdrop.hidden = true;
-    this.closeTimer = window.setTimeout(() => (this.root.hidden = true), 320);
+    // (the about card's fade out is a little slower than the others': see game.css)
+    this.closeTimer = window.setTimeout(() => (this.root.hidden = true), this.root.dataset.kind === "about" ? 450 : 320);
     this.onClose();
   }
 
@@ -486,8 +493,11 @@ export class Panel {
     this.org.classList.toggle("is-title", brandTitle);
     if (brandTitle) this.org.setAttribute("role", "heading"), this.org.setAttribute("aria-level", "2");
     else this.org.removeAttribute("role"), this.org.removeAttribute("aria-level");
-    this.root.setAttribute("aria-labelledby", brandTitle ? "panel-brand" : "panel-title");
-    this.title.textContent = brandTitle ? (zone.subtitle ?? "") : zone.label;
+    // the about card has no title of its own: the name lying on the map above it is the title (it is labelled by `open`)
+    const untitled = zone.kind === "about";
+    if (untitled) this.root.removeAttribute("aria-labelledby");
+    else this.root.setAttribute("aria-labelledby", brandTitle ? "panel-brand" : "panel-title");
+    this.title.textContent = untitled ? "" : brandTitle ? (zone.subtitle ?? "") : zone.label;
     this.title.hidden = !this.title.textContent;
     this.title.classList.toggle("sub", brandTitle);
     if (brandTitle) this.title.setAttribute("role", "doc-subtitle");
@@ -503,7 +513,7 @@ export class Panel {
     const sections = zone.sections;
     this.root.classList.toggle("sectioned", !!sections);
     this.summary.textContent = sections ? "" : zone.summary;
-    this.summary.hidden = !!sections;
+    this.summary.hidden = !!sections || !zone.summary;
 
     this.bullets.replaceChildren(...(zone.bullets ?? []).map((b) => el("li", undefined, b)));
     this.bullets.hidden = !zone.bullets?.length;
@@ -521,10 +531,15 @@ export class Panel {
     this.story.replaceChildren(...(sections ? buildStory(sections, nodes) : []));
     this.story.hidden = !sections;
 
+    // (the photo is a background, so that it can be cropped in on the face)
+    this.portrait.style.backgroundImage = zone.portrait ? `url("${zone.portrait}")` : "";
+    this.portrait.hidden = !zone.portrait;
+
     this.actions.replaceChildren();
     const actions: ZoneAction[] = zone.actions ?? [];
     actions.forEach((a, i) => {
-      const b = el("button", i === 0 ? "btn primary" : "btn", a.label);
+      // (the first button is the card's main action; on the about card the links are equals)
+      const b = el("button", i === 0 && zone.kind !== "about" ? "btn primary" : "btn", a.label);
       b.type = "button";
       b.addEventListener("click", () => openAction(a));
       this.actions.append(b);

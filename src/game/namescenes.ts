@@ -17,10 +17,15 @@ export function nameScene(ox: number, oy: number): Scene {
   ];
   return {
     area: { x: ox, y: oy, w: z.w, h: z.h },
+    // the formula car comes to park in the margin to the left of the name (see racingScene), and the three FTC robots on show to the lower
+    // right, just north of their field (see ftcScene): they stay sharp, down to the row of robots
+    sharpArea: { x: ox - 120, y: oy - 20, w: z.w + 240, h: z.h + 140 },
     building: { x: ox + m, y: oy + m, w: NAME.letters, h: NAME_H },
     labelAt: { x: ox + z.w / 2, y: oy + m },
     labelHeight: 22,
     height: 14,
+    // the name is the picture over its card (a bottom card): it takes the top of the screen, with ground showing round it
+    focusFill: 0.6,
     // the letters rise on hover, and a soft oval pool of light comes up on the ground under them (nameglow.ts); no square patch of light
     hover: { glow: 0 },
     props,
