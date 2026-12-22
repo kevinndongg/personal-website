@@ -3,6 +3,7 @@ title: "Temple Allen Industries"
 image: "./temple-allen-internship.jpg"
 cardLogo: false
 alt: "Temple Allen Industries logo"
+cover: "./covers/temple-allen-internship.jpg"
 summary: "Built camera calibration and vision tuning tools, and redesigned the state machine architecture."
 role: "Robotics Software Intern"
 dateRange: "Internship"

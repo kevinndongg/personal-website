@@ -15,13 +15,12 @@ const { project } = Astro.props;
 <BaseLayout
   title={`${project.data.title} | Kevin Dong`}
   description={project.data.summary}
-  image={project.data.cover ?? null}
+  image={project.data.cover.src}
 >
   <ProjectHero
     slug={project.id}
     title={project.data.title}
     summary={project.data.summary}
-    animation={project.data.animation}
     role={project.data.role}
     organization={project.data.organization}
     location={project.data.location}
@@ -32,14 +31,13 @@ const { project } = Astro.props;
   <main class="container project-body">
     <slot />
     {project.data.media && <ProjectMedia media={project.data.media} />}
-    <a class="back-link" href={withBase("robotics")}>← All projects</a>
+    <a class="back-link" href={`${withBase("")}#projects`}>← All projects</a>
   </main>
 </BaseLayout>
 
 <style>
   .project-body {
     padding-block: var(--space-8) var(--space-16);
-    max-width: 720px;
   }
 
   .project-body :global(:is(p, li)) {

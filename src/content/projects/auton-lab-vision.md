@@ -2,6 +2,7 @@
 title: "DARPA Triage Challenge"
 image: "./auton-lab-vision.png"
 alt: "Auton Lab Logo"
+cover: "./covers/auton-lab-vision.jpg"
 summary: "Our team placed 3rd in medical triage AI. I got a DINOv3 vision transformer running in the triage pipeline to assess casualties from UAV images."
 accentColor: "#d8322c" # (the map's colour for it: without this it would follow `order`)
 role: "Research Intern"

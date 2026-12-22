@@ -6,6 +6,19 @@ html:has(.game) body {
 }
 
 .game {
+  /* the workshop keeps its own warm paper and lettering, whatever the pages around it wear (src/styles/global.css) */
+  --color-bg: #f5f1ea;
+  --color-surface: #ece2d3;
+  --color-border: #d9cab3;
+  --color-text: #3b2a20;
+  --color-text-muted: #7a6552;
+  --color-accent: #8a5a35;
+  --color-accent-dim: #8a5a3522;
+  --font-display: "Fraunces Variable", "Fraunces", serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --heading-weight: 600;
+  color: var(--color-text);
+  font-weight: 500;
   --paper: var(--color-bg, #f5f1ea);
   --paper-2: var(--color-surface, #ece2d3);
   --line: var(--color-border, #d9cab3);

@@ -1,13 +1,11 @@
 ---
 import { ClientRouter } from "astro:transitions";
-import "@fontsource/figtree/500.css";
-import "@fontsource/figtree/600.css";
-import "@fontsource-variable/fraunces";
-import "@fontsource/goudy-bookletter-1911/400.css";
-import "@fontsource/caveat/latin-600.css";
+import "@fontsource-variable/geist/wght.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
 import "../styles/global.css";
 import { withBase } from "../lib/url";
 import SectionNav from "../components/SectionNav.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 
 interface Props {
   title: string;
@@ -52,5 +50,6 @@ const previewImage = image && new URL(withBase(image), Astro.site).href;
   <body>
     {!hideNav && <SectionNav />}
     <slot />
+    {!hideNav && <SiteFooter />}
   </body>
 </html>

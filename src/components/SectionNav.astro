@@ -1,53 +1,15 @@
 ---
 import { withBase } from "../lib/url";
-import { contactLinks } from "../lib/contact";
 
-const path = Astro.url.pathname;
-const homeHref = withBase("");
-const roboticsHref = withBase("robotics");
-const photographyHref = withBase("photography");
-const isPhotography = path.startsWith(photographyHref);
-
+const onPhotos = Astro.url.pathname.startsWith(withBase("photography"));
 ---
 
 <nav class="section-nav" aria-label="Site navigation">
   <div class="container">
-    <div class="nav-left">
-    <a class="workshop" href={homeHref}>← Workshop</a>
-    <div class="toggle">
-      <a class="toggle-option" href={roboticsHref} aria-current={isPhotography ? undefined : "page"}>
-        Robotics
-      </a>
-      <a
-        class="toggle-option"
-        href={photographyHref}
-        aria-current={isPhotography ? "page" : undefined}
-      >
-        Photography
-      </a>
-      <span class="toggle-highlight" aria-hidden="true"></span>
-    </div>
-    </div>
-
-    <a class="nav-name" data-nav-name href={homeHref} aria-label="Kevin Dong — home">
-      Kevin Dong
-    </a>
-
-    <ul class="contacts">
-      {
-        contactLinks.map((link) => (
-          <li>
-            <a
-              href={link.href}
-              target={link.href.startsWith("mailto:") ? undefined : "_blank"}
-              rel={link.href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
-            >
-              {link.label}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+    <a class="name serif" href={withBase("")} aria-label="Kevin Dong, home">Kevin Dong</a>
+    <a class="link" href={`${withBase("")}#projects`}>Projects</a>
+    <a class="link" href={withBase("photography")} aria-current={onPhotos ? "page" : undefined}>Photos</a>
+    <a class="pill dark" href={withBase("workshop")}>Workshop</a>
   </div>
 </nav>
 
@@ -56,291 +18,39 @@ const isPhotography = path.startsWith(photographyHref);
     position: sticky;
     top: 0;
     z-index: 10;
-    background: color-mix(in srgb, var(--color-bg) 94%, transparent);
-    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
   }
 
-  .section-nav .container {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "left name contacts";
-    align-items: center;
-    gap: var(--space-4);
-    padding-block: var(--space-2);
-  }
-
-  .nav-left {
-    grid-area: left;
+  .container {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
+    gap: var(--space-1);
+    min-height: 60px;
   }
 
-  .workshop {
+  .name {
+    margin-right: auto;
+    font-size: 1.5rem;
     white-space: nowrap;
   }
 
-  .section-nav a {
-    font-family: var(--font-body);
-    font-weight: 500;
+  .link {
+    padding: var(--space-3) var(--space-2);
     font-size: 0.9rem;
-    color: var(--color-text-muted);
   }
 
-  .section-nav a:hover {
-    color: var(--color-text);
+  .name:hover {
     text-decoration: none;
   }
 
-  .toggle {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    justify-self: start;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    padding: var(--space-1);
+  .link[aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 5px;
   }
 
-  .toggle-highlight {
-    position: absolute;
-    top: var(--space-1);
-    bottom: var(--space-1);
-    left: var(--space-1);
-    width: calc(50% - var(--space-1));
-    background: var(--color-accent-dim);
-    border-radius: 999px;
-    transition: transform var(--transition-medium);
-    z-index: 0;
-  }
-
-  .toggle-option:nth-child(2)[aria-current="page"] ~ .toggle-highlight {
-    transform: translateX(100%);
-  }
-
-  .toggle-option {
-    position: relative;
-    z-index: 1;
-    text-align: center;
-    padding: var(--space-1) var(--space-3);
-    white-space: nowrap;
-    border-radius: 999px;
-  }
-
-  .toggle-option[aria-current="page"] {
-    color: var(--color-accent);
-  }
-
-  .contacts {
-    grid-area: contacts;
-    justify-self: end;
-    list-style: none;
-    display: flex;
-    align-items: center;
-    margin: 0;
-    gap: var(--space-2);
-    background: var(--color-accent-dim);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .contacts li {
-    display: flex;
-    align-items: center;
-  }
-
-  .contacts li:not(:first-child)::before {
-    content: "·";
-    margin-right: var(--space-2);
-    color: var(--color-text-muted);
-  }
-
-  .contacts a {
-    color: var(--color-text);
-  }
-
-  .contacts a:hover {
-    color: var(--color-accent);
-  }
-
-  .section-nav .nav-name {
-    grid-area: name;
-    justify-self: center;
-    font-family: var(--font-name);
-    font-weight: 400;
-    font-size: 1.15rem;
-    color: var(--color-text);
-    padding: var(--space-3) 0;
-    opacity: 1;
-    transform: scale(1);
-    white-space: nowrap;
-  }
-
-  .section-nav .nav-name:hover {
-    color: var(--color-accent);
-    text-decoration: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .section-nav .nav-name[data-nav-name-state="animated"] {
-      opacity: var(--scroll-progress, 0);
-      transform: scale(calc(0.85 + 0.15 * var(--scroll-progress, 0)));
-    }
-  }
-
-  /* (after the fade above, which it ties with: a focused name always shows) */
-  .section-nav .nav-name:focus-visible {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  @media (max-width: 720px) {
-    .section-nav .container {
-      grid-template-columns: 1fr 1fr;
-      grid-template-areas:
-        "name name"
-        "toggle contacts";
-      row-gap: var(--space-2);
-      gap: var(--space-2);
-    }
-
-    /* the way home shares the name's row, at its left */
-    .nav-left {
-      display: contents;
-    }
-
-    .workshop {
-      grid-area: name;
-      justify-self: start;
-    }
-
-    .toggle {
-      grid-area: toggle;
-    }
-
-    .toggle .toggle-option {
-      padding: var(--space-1) var(--space-2);
-      font-size: 0.8rem;
-    }
-
-    .contacts {
-      padding: var(--space-1) var(--space-2);
-      gap: var(--space-1);
-    }
-
-    .contacts a {
-      font-size: 0.8rem;
-    }
-
-    .section-nav .nav-name {
-      font-size: 1rem;
-      padding: var(--space-1) 0;
-    }
-  }
-
-  /* the smallest phones: both pills on one row */
-  @media (max-width: 400px) {
-    .toggle .toggle-option {
-      padding-inline: 6px;
-    }
+  .pill {
+    margin-left: var(--space-2);
   }
 </style>
-
-<script>
-  document.addEventListener("astro:before-preparation", (event) => {
-    const fromPhotography = event.from.pathname.includes("/photography");
-    const toPhotography = event.to.pathname.includes("/photography");
-    if (fromPhotography && !toPhotography) {
-      event.direction = "back";
-    }
-
-    // Robotics <-> Photography is a whole-page slide. Nested shared-element
-    // names (photo cards, project titles) would otherwise detach from the
-    // sliding <main> and fade on their own timeline; global.css disables them
-    // while this attribute is set. "data-astro-" prefix survives Astro's swap.
-    const normalize = (path: string) => path.replace(/\/$/, "");
-    const topLevel = Array.from(
-      document.querySelectorAll<HTMLAnchorElement>(".toggle-option")
-    ).map((a) => normalize(new URL(a.href).pathname));
-    const from = normalize(event.from.pathname);
-    const to = normalize(event.to.pathname);
-    document.documentElement.toggleAttribute(
-      "data-astro-page-slide",
-      from !== to && topLevel.includes(from) && topLevel.includes(to)
-    );
-  });
-
-  // Astro's swap replaces <html> attributes, so carry the flag onto the
-  // incoming document (its names are captured right after the swap) and drop
-  // it once the transition ends so shared-element morphs work again.
-  document.addEventListener("astro:before-swap", (event) => {
-    const root = document.documentElement;
-    if (!root.hasAttribute("data-astro-page-slide")) return;
-    event.newDocument.documentElement.setAttribute("data-astro-page-slide", "");
-    event.viewTransition?.finished.then(() =>
-      root.removeAttribute("data-astro-page-slide")
-    );
-  });
-
-  let cleanup: (() => void) | null = null;
-
-  function initHeaderMorph() {
-    cleanup?.();
-    cleanup = null;
-
-    const navName = document.querySelector<HTMLElement>("[data-nav-name]");
-    if (!navName) return;
-
-    const heroName = document.querySelector<HTMLElement>("[data-hero-name]");
-    const navEl = document.querySelector<HTMLElement>(".section-nav");
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    navName.removeAttribute("data-nav-name-state");
-    document.documentElement.style.removeProperty("--scroll-progress");
-
-    if (!heroName || !navEl || reduceMotion) {
-      return;
-    }
-
-    navName.setAttribute("data-nav-name-state", "animated");
-
-    let ticking = false;
-
-    function computeProgress(): number {
-      const navHeight = navEl!.getBoundingClientRect().height;
-      const rect = heroName!.getBoundingClientRect();
-      const morphDistance = Math.max(rect.height, 1);
-      const raw = (navHeight - rect.top) / morphDistance;
-      return Math.min(Math.max(raw, 0), 1);
-    }
-
-    function applyProgress() {
-      document.documentElement.style.setProperty(
-        "--scroll-progress",
-        String(computeProgress())
-      );
-      ticking = false;
-    }
-
-    function onScrollOrResize() {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(applyProgress);
-    }
-
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
-    applyProgress();
-
-    cleanup = () => {
-      window.removeEventListener("scroll", onScrollOrResize);
-      window.removeEventListener("resize", onScrollOrResize);
-    };
-  }
-
-  initHeaderMorph();
-  document.addEventListener("astro:page-load", initHeaderMorph);
-</script>

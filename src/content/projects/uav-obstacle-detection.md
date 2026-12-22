@@ -1,7 +1,7 @@
 ---
 title: "UAV Safe Landing Research"
+cover: "./covers/uav-obstacle-detection.jpg"
 summary: "Co-authored an AIAA paper on safe drone landings, comparing RT-DETR and YOLOv8 for detecting people, cars and bikes."
-coverLabel: "AIAA Aviation Forum"
 role: "Research Intern"
 dateRange: "Research Project"
 organization: "George Washington University"

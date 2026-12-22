@@ -1,15 +1,17 @@
 :root {
-  --color-bg: #f5f1ea;
-  --color-surface: #ece2d3;
-  --color-border: #d9cab3;
-  --color-text: #3b2a20;
-  --color-text-muted: #7a6552;
-  --color-accent: #8a5a35;
-  --color-accent-dim: #8a5a3522;
+  /* (the workshop has a palette and fonts of its own: see `.game` in game.css) */
+  --color-bg: #f6f6f3;
+  --color-surface: #fbfbfa;
+  --color-border: #e4e4df;
+  --color-text: #17171a;
+  --color-text-muted: #5c5c63;
+  --color-accent: #17171a;
+  --color-accent-dim: #17171a0d;
 
-  --font-display: "Fraunces Variable", "Fraunces", serif;
-  --font-body: "Figtree", system-ui, sans-serif;
-  --font-name: "Goudy Bookletter 1911", serif;
+  --font-display: "Geist Variable", system-ui, sans-serif;
+  --font-body: "Geist Variable", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", "Times New Roman", serif;
+  --heading-weight: 500;
   --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
 
   --space-1: 4px;
@@ -21,8 +23,10 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  --radius: 10px;
-  --content-width: 1100px;
+  --radius: 14px;
+  --radius-card: 24px;
+  --shadow-card: 0 0 0 1px rgba(23, 23, 26, 0.05), 0 2px 5px rgba(23, 23, 26, 0.08);
+  --content-width: 768px;
 
   --transition-fast: 150ms ease;
   --transition-medium: 300ms ease;
@@ -46,7 +50,7 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -56,7 +60,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--heading-weight);
   line-height: 1.2;
   margin: 0 0 var(--space-4);
 }
@@ -87,6 +91,57 @@ button:focus-visible {
   padding: 0 var(--space-6);
 }
 
+.container.wide {
+  max-width: 1100px;
+}
+
+/* the italic voice: section headings, the name in the bar, the second line of the greeting */
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+h1.serif {
+  font-size: clamp(2.6rem, 7vw, 3.5rem);
+  line-height: 1;
+}
+
+/* soft white card, and the round pills */
+.card-surface {
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: 0.85rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  transition: background var(--transition-fast);
+}
+
+.pill:hover {
+  background: #fff;
+  text-decoration: none;
+}
+
+.pill.dark {
+  color: var(--color-bg);
+  background: var(--color-text);
+  box-shadow: none;
+}
+
+.pill.dark:hover {
+  background: #38383d;
+}
+
 .tag {
   display: inline-block;
   font-family: var(--font-body);
@@ -109,57 +164,5 @@ header .tag {
 @media (max-width: 640px) {
   .container {
     padding: 0 var(--space-4);
-  }
-}
-
-/* During a Robotics <-> Photography slide, keep nested shared-element names
-   (photo cards, project titles) inside the sliding <main> instead of letting
-   them fade separately. Set by the listener in SectionNav.astro. */
-html[data-astro-page-slide] [data-astro-transition-scope]:not(main) {
-  view-transition-name: none;
-}
-
-/* Keep duration/easing in sync with src/lib/pageTransition.ts */
-::view-transition-group(page) {
-  animation-duration: 400ms;
-  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* The Photography <main> also carries the "page" view-transition-name used
-   for the Robotics <-> Photography slide, so it inherits the slide keyframes
-   on any navigation into/out of it - including a single photo page, which
-   isn't a top-level toggle. Fade it instead whenever data-astro-page-slide
-   (set by SectionNav.astro only for the actual Robotics <-> Photography
-   toggle) isn't present. This is unlayered, so it outweighs Astro's own
-   generated rules (in @layer astro) regardless of selector specificity. */
-html:not([data-astro-page-slide])::view-transition-old(page) {
-  animation-name: astroFadeOut;
-}
-
-html:not([data-astro-page-slide])::view-transition-new(page) {
-  animation-name: astroFadeIn;
-}
-
-@keyframes pageSlideOutLeft {
-  to {
-    transform: translateX(-100vw);
-  }
-}
-
-@keyframes pageSlideInRight {
-  from {
-    transform: translateX(100vw);
-  }
-}
-
-@keyframes pageSlideOutRight {
-  to {
-    transform: translateX(100vw);
-  }
-}
-
-@keyframes pageSlideInLeft {
-  from {
-    transform: translateX(-100vw);
   }
 }

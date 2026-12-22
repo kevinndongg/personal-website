@@ -2,8 +2,8 @@
 title: "Carnegie Mellon Racing"
 image: "./CMR_Logo.png"
 alt: "CMR logo"
+cover: "./covers/cmu-racing.jpg"
 summary: "Localization for CMU's driverless racecar. Cut position error 40% and heading error 80%, measured against RTK GPS."
-cover: "/media/cmr/skidpad-run.jpg"
 accentColor: "#2f74e0" # (the map's colour for it: without this it would follow `order`)
 role: "Localization Lead, Path Planning Software"
 dateRange: "Carnegie Mellon University"

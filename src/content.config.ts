@@ -35,9 +35,8 @@ const projects = defineCollection({
       summary: z.string(),
       image: image().optional(),
       alt: z.string().optional(),
-      // the cover on /robotics: a photo of the work (a path under public/), or, with no `image` either, a line of text
-      cover: z.string().optional(),
-      coverLabel: z.string().optional(),
+      // the picture on the home page's card: a photo of the work, or a still of its scene in the workshop
+      cover: image(),
       role: z.string().optional(),
       dateRange: z.string().optional(),
       organization: z.string().optional(),

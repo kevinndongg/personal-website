@@ -2,8 +2,8 @@
 title: "FIRST Tech Challenge"
 image: "./blucrulogo.png"
 alt: "Blu Cru logo"
+cover: "./covers/ftc.jpg"
 summary: "Wrote the full robot software stack for a team ranked as high as 7th of 7,000+ worldwide."
-cover: "/media/ftc/match-poster.jpg"
 role: "Team Captain, Software Lead"
 dateRange: "High School"
 expandable: true
