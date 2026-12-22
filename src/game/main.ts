@@ -975,11 +975,17 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
       },
     });
 
+  // the full-size photos take the place of the previews, from here on
+  const sharpen = () => {
+    if (galleryZone) filmRig(galleryZone).sharpen?.((texture) => renderer.upload(texture));
+  };
+
   if (!intro) {
+    sharpen();
     if (!linked) invite();
   } else {
-    // The loader is up and the scene is built behind it. What it waits for: the photos of the first two pages on the GPU at
-    // their own resolution (the table makes those lazily otherwise: on first hover), and the shaders compiled, so that
+    // The loader is up and the scene is built behind it. What it waits for: the previews of the first two pages' photos on
+    // the GPU (the table makes those lazily otherwise: on first hover), and the shaders compiled, so that
     // what it reveals is finished and the first thing the viewer does is not a stall.
     const rig = galleryZone ? filmRig(galleryZone) : null;
     const prepare = async () => {
@@ -1001,13 +1007,20 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
         console.error(error); // show the scene anyway: it works, it is just not fully warmed
       }
       if (signal.aborted) return;
-      await intro.finish();
-      if (signal.aborted) return;
-      // the world is on from here: its render loop starts (its clock from now, not from when it was built)
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-      if (linked) open(linked, true);
-      else invite();
+      // the world is on as soon as it starts to show through the loader: its render loop starts (its clock from now, not
+      // from when it was built), and the full-size photos start to come in
+      let begun = false;
+      const begin = () => {
+        if (begun || signal.aborted) return;
+        begun = true;
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+        sharpen();
+        if (linked) open(linked, true);
+        else invite();
+      };
+      await intro.finish(begin);
+      begin(); // (if the loader went without saying)
     })();
   }
 

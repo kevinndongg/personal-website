@@ -30,7 +30,7 @@ const WEIGHT: Record<Stage, number> = { fonts: 0.05, code: 0.25, photos: 0.4, sc
  * more than `headroom` ahead of what has really loaded, and finishes at `finishSpeed` once everything is ready. With
  * `cruise: Infinity` it follows real progress directly. Higher `omega` and `lag` are quicker, and twitchier.
  */
-const FILM = { cruise: 0.5, headroom: 0.06, finishSpeed: 0.9, speedRate: 3, omega: 16, lag: 20 };
+const FILM = { cruise: 1.2, headroom: 0.06, finishSpeed: 2.5, speedRate: 8, omega: 16, lag: 20 };
 const FILM_REDUCED = { cruise: 3, headroom: 0.06, finishSpeed: 6, speedRate: 20, omega: 40, lag: 60, gateRate: 20 };
 /** A new plan is made this long (ms) before the one that is playing runs out. */
 const REPLAN_AHEAD_MS = 500;
@@ -38,11 +38,11 @@ const REPLAN_AHEAD_MS = 500;
 const GIVE_UP_MS = 20000;
 /** How close to the end (of the whole pull) counts as there: a few pixels on the bar (the last of a tail is not worth waiting for). */
 const ARRIVED = 0.01;
-const COLOUR_STAGGER_MS = 50; // from one frame turning to colour to the next
-const COLOUR_MS = 700; // how long a frame takes to turn (the transition in intro.css)
-const HOLD_MS = 300;
-const LEAVE_MS = 600;
-const FADE_MS = 400;
+const COLOUR_STAGGER_MS = 25; // from one frame turning to colour to the next
+const COLOUR_MS = 350; // how long a frame takes to turn (the transition in intro.css)
+const HOLD_MS = 100;
+const REVEAL_MS = 350; // from the strip starting to leave to the backdrop starting to fade (the delay in intro.css)
+const FADE_MS = 250; // the backdrop's fade (intro.css): the strip has gone (450ms) by the time it is over
 
 /**
  * Whether the loading screen has played in this page. It is kept on `window`: that lasts while the visitor moves about the
@@ -56,8 +56,11 @@ export interface Intro {
   stage(name: Stage, fraction: number): void;
   /** Resolves after GIVE_UP_MS: whatever is still not ready by then is not waited for. */
   readonly timeout: Promise<void>;
-  /** Everything is ready: the film goes to the end and the loader plays out. Resolves when it is gone. */
-  finish(): Promise<void>;
+  /**
+   * Everything is ready: the film goes to the end and the loader plays out. `onReveal` is called as the backdrop starts to
+   * let the world through (the world's cue to start moving). Resolves when the loader is gone.
+   */
+  finish(onReveal?: () => void): Promise<void>;
   /** Takes the loader away at once (something failed, or the page is being left). */
   cancel(): void;
 }
@@ -300,7 +303,7 @@ export function createIntro(root: HTMLElement): Intro | null {
     () => stage("fonts", 1)
   );
 
-  // Each photo is fetched and decoded (full size: the scene asks for the same urls, which then come from the cache, and
+  // Each photo's preview is fetched and decoded (the scene asks for the same urls, which then come from the cache, and
   // they are what the world waits for), and counts towards the pull as it arrives. The frames do not wait for them: they
   // carry the inlined thumbnails. Only a frame without one (the build could not make it) is given the photo when it lands.
   let photosDone = 0;
@@ -334,7 +337,7 @@ export function createIntro(root: HTMLElement): Intro | null {
   const timeout = new Promise<void>((resolve) => (timedOut = resolve));
   const giveUp = setTimeout(timedOut, GIVE_UP_MS);
 
-  const leave = async () => {
+  const leave = async (onReveal?: () => void) => {
     if (over) return;
     over = true;
     clearTimeout(giveUp);
@@ -342,7 +345,9 @@ export function createIntro(root: HTMLElement): Intro | null {
     removeEventListener("resize", snapKnob);
     probe?.report();
     el.classList.add("leaving");
-    await sleep(reduceMotion ? FADE_MS : LEAVE_MS + FADE_MS);
+    await sleep(reduceMotion ? 0 : REVEAL_MS);
+    if (el.isConnected) onReveal?.(); // (not if the page has been left in the meantime)
+    await sleep(FADE_MS);
     el.hidden = true;
     root.removeAttribute("aria-busy");
   };
@@ -350,7 +355,7 @@ export function createIntro(root: HTMLElement): Intro | null {
   return {
     stage,
     timeout,
-    async finish() {
+    async finish(onReveal) {
       if (over) return;
       for (const s of Object.keys(WEIGHT) as Stage[]) done[s] = 1;
       render();
@@ -371,7 +376,7 @@ export function createIntro(root: HTMLElement): Intro | null {
       await sleep(reduceMotion ? 200 : Math.max(0, frames.length - 1) * COLOUR_STAGGER_MS + COLOUR_MS + HOLD_MS);
       if (over) return;
       markSeen();
-      await leave();
+      await leave(onReveal);
     },
     cancel() {
       if (over) return;

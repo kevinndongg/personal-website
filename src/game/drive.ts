@@ -38,6 +38,17 @@ interface Trip {
   dwell: boolean;
 }
 
+/** The smooth curve a lap follows through `path` (world px, y being the world's z). Shared with the forest's road. */
+export function lapCurve(path: { x: number; y: number }[]) {
+  const curve = new CatmullRomCurve3(
+    path.map((p) => new Vector3(p.x, 0, p.y)),
+    false,
+    "centripetal"
+  );
+  curve.arcLengthDivisions = 1500;
+  return curve;
+}
+
 /**
  * Makes `model` follow `path` (world px; its first and last points are where it is parked) on its own every so often.
  * `model.userData.drive()` starts a lap on demand, and returns whether it did (false while one is already under way).
@@ -47,12 +58,7 @@ interface Trip {
  * toward the parking spot on a lap; after the lap if it has) and `model.userData.recall()` brings it home again.
  */
 export function attachLap(model: Group, path: { x: number; y: number }[], visit?: Visit) {
-  const curve = new CatmullRomCurve3(
-    path.map((p) => new Vector3(p.x, 0, p.y)),
-    false,
-    "centripetal"
-  );
-  curve.arcLengthDivisions = 1500;
+  const curve = lapCurve(path);
   const duration = curve.getLength() / SPEED;
   const home = { x: model.position.x, z: model.position.z, ry: model.rotation.y };
 

@@ -45,11 +45,24 @@ export interface ZoneInput {
   bullets?: string[];
   /** Photos and videos shown at the bottom of the card, in order. */
   media?: ZoneMedia[];
+  /** Set for a card whose markdown has headings: it is shown section by section, in place of `summary`, `bullets` and `media`. */
+  sections?: ZoneSection[];
   image?: string;
   /** A photo of the person, shown beside the text on the about card. */
   portrait?: string;
   /** The photos the light table cycles through, in order, photodesk variant only. */
   photos?: ZonePhoto[];
+}
+
+/** A part of a card: its heading (the opening has none), its text and list, and the pictures that go with them. */
+export interface ZoneSection {
+  heading?: string;
+  /** 2 for `##`, 3 for `###`. */
+  level?: number;
+  /** Paragraphs, with a blank line between them. */
+  text: string;
+  bullets: string[];
+  media: ZoneMedia[];
 }
 
 /**
@@ -69,6 +82,8 @@ export type ZoneMedia =
 export interface ZonePhoto {
   /** The image: big enough to fill the screen when the camera is zoomed into it. */
   src: string;
+  /** A small copy of it, which is what the loading screen waits for: `src` is brought in after, and takes its place. */
+  preview?: string;
   /** Width over height: it decides which slot of a page it goes in, and layouts do not wait for images. */
   aspect: number;
   title: string;
