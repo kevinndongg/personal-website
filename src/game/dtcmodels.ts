@@ -25,9 +25,9 @@ import type { AnimCtx } from "./models";
 // the drone and the Spot robot that look for them. Same conventions as models.ts: 1 unit = 1 world px, origin at the
 // footprint centre on the ground, +x = front. Anything that moves animates itself from `userData`, or is moved by dtcflight.ts.
 
-const WHITE = "#e9ecf2";
-const GREY = "#aeb4c0";
-const DARK = "#2a2d36";
+export const WHITE = "#e9ecf2";
+export const GREY = "#aeb4c0";
+export const DARK = "#2a2d36";
 const BLUE = "#2f4a8a";
 const BLUE_DK = "#243a6e";
 const YELLOW = "#f2c230";
@@ -35,7 +35,7 @@ const LIME = "#3dff8a";
 const GLASS = "#1b2a4a"; // cockpit glass
 const TIP_GREEN = "#00a846"; // darker than the lime of the detection, so that it shows over the white fuselage
 
-const R = 10; // the airliner's radius
+export const R = 10; // the airliner's radius
 const tagGrey = new Color("#9aa0ab");
 const TAGS: Record<string, string> = { g: "#2fc25b", y: "#f2c230", r: "#e03131", k: "#16161d" };
 
@@ -47,7 +47,7 @@ const smooth = (k: number) => {
 };
 
 /** A cylinder lying along x. With `rotation.z = +90 deg` the top of the cylinder ends up at -x; `front` puts the narrow end at +x instead. */
-function tube(rTop: number, rBottom: number, len: number, color: string, x = 0, y = 0, z = 0, seg = 20, front = false): Mesh {
+export function tube(rTop: number, rBottom: number, len: number, color: string, x = 0, y = 0, z = 0, seg = 20, front = false): Mesh {
   const m = mesh(new CylinderGeometry(rTop, rBottom, len, seg), toon(color), x, y, z);
   m.rotation.z = front ? -Math.PI / 2 : Math.PI / 2;
   return m;
@@ -123,7 +123,7 @@ function noseVertex(ux: number, uy: number, uz: number, off: number): [number, n
   return [x + off * 0.6, uy * k - NOSE_DROOP * t * t, uz * k];
 }
 
-function reshapeNose<G extends SphereGeometry>(geo: G, off = 0): G {
+export function reshapeNose<G extends SphereGeometry>(geo: G, off = 0): G {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const [x, y, z] = noseVertex(pos.getX(i) / R, pos.getY(i) / R, pos.getZ(i) / R, off);
@@ -138,7 +138,7 @@ function reshapeNose<G extends SphereGeometry>(geo: G, off = 0): G {
 // height: 0 is straight up) and of angles round it (phi, which sets where along the nose and which side); the bars between the panes are
 // the skin left bare between two patches. `from` and `to` are degrees round from the front of the nose, on `side` (+1 south, -1 north).
 const glassMat = new MeshBasicMaterial({ color: GLASS, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-function nosePane(parent: Group, base: number, y0: number, side: 1 | -1, from: number, to: number, top: number, bottom: number): void {
+export function nosePane(parent: Group, base: number, y0: number, side: 1 | -1, from: number, to: number, top: number, bottom: number): void {
   const deg = Math.PI / 180;
   const front = Math.PI; // phi of the front of the nose (the sphere's +x)
   const phiStart = side > 0 ? front - to * deg : front + from * deg;
