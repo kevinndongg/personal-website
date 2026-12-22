@@ -26,6 +26,7 @@ import { nameModel } from "./namemodel";
 import { constructionModel } from "./constructionmodels";
 import { ftcModel } from "./ftcmodels";
 import { dtcModel } from "./dtcmodels";
+import { taModel } from "./templeallenmodels";
 import { uavModel } from "./uavmodels";
 
 // Models for the photography area: an Olympus OM-1 and a light table. The table shows the photos a page at a time: six
@@ -1812,6 +1813,8 @@ export function sceneryModel(id: string, footprint: Footprint | undefined, prop:
   if (ftc) return ftc;
   const dtc = dtcModel(id);
   if (dtc) return dtc;
+  const ta = taModel(id);
+  if (ta) return ta;
   const urban = uavModel(id, w, d, prop);
   if (urban) return urban;
   const zone = zones.find((z) => z.kind === "gallery");
