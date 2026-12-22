@@ -72,7 +72,9 @@ export interface Prop {
 export type UavActor =
   | { kind: "pad"; world: UavWorld }
   | { kind: "drone"; world: UavWorld }
-  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] };
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] }
+  /** Somebody the drone takes no notice of, walking `path` there and back with a while (`gap`, seconds) out of sight between. */
+  | { kind: "stroller"; path: { x: number; y: number }[]; gap: [number, number]; clip?: [number, number] };
 
 /**
  * What the Center Stage robot does, in world px: pick the two pixels up off the wall (centres), drive under the Stage Door's gap along the lane

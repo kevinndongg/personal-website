@@ -77,6 +77,7 @@ const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 
 export function attachUav(model: Group, a: UavActor) {
   if (a.kind === "drone") attachDrone(model, a.world);
   else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path, a.clip);
+  else if (a.kind === "stroller") attachStroller(model, a.path, a.gap, a.clip);
   // (the pad only reads the world: see padModel)
 }
 
@@ -227,5 +228,44 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
     pose({ phase: s * cfg.stride, t });
     alertAmt += ((w.watching && inView(w, walker) ? 1 : 0) - alertAmt) * (1 - Math.exp(-dt * 10));
     setAlert(alertAmt < 0.01 ? 0 : alertAmt, t);
+  };
+}
+
+/** Somebody the drone takes no notice of: walks `path` to its end, is gone for a while (`gap`, seconds), and walks back. */
+function attachStroller(model: Group, path: { x: number; y: number }[], gap: [number, number], clip?: [number, number]) {
+  const curve = lapCurve(path);
+  const L = curve.getLength();
+  const followMap = clip && clipToBlock(model, clip);
+  const pose = model.userData.pose as (p: WalkPose) => void;
+  const wait = () => gap[0] + Math.random() * (gap[1] - gap[0]);
+  let start = -1; // when it set off (-1: it is away)
+  let next = -1;
+  let reverse = false;
+  model.visible = false;
+
+  model.userData.animate = ({ t }: AnimCtx) => {
+    if (t <= 0) return; // reduced motion: nobody comes out
+    if (next < 0) next = t + wait();
+    if (start < 0) {
+      if (t < next) return;
+      start = t;
+      model.visible = true;
+    }
+    const s = (t - start) * MOVER.ped.speed;
+    if (s >= L) {
+      start = -1;
+      next = t + wait();
+      reverse = !reverse;
+      model.visible = false;
+      return;
+    }
+    const u = reverse ? 1 - s / L : s / L;
+    const p = curve.getPointAt(u);
+    const d = curve.getTangentAt(u);
+    followMap?.();
+    model.position.x = p.x;
+    model.position.z = p.z;
+    model.rotation.y = -Math.atan2(reverse ? -d.z : d.z, reverse ? -d.x : d.x);
+    pose({ phase: s * MOVER.ped.stride, t });
   };
 }

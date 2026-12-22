@@ -177,26 +177,39 @@ function limb(parent: Group, x: number, y: number, z: number, len: number, w: nu
   return pivot;
 }
 
-/** A pedestrian, facing +x, with a backpack. */
-export function walkerModel(): Group {
+const LOOKS: Record<string, { top: string; legs: string; hair: string; pack?: string }> = {
+  a: { top: "#d8322c", legs: "#2a3a6a", hair: "#3a2a1c", pack: "#f2c230" },
+  b: { top: "#2f74e0", legs: "#3a3d48", hair: "#16161d" },
+  c: { top: "#2fa84f", legs: "#2a3a6a", hair: "#8a5a2a", pack: "#4a4d57" },
+  d: { top: "#8a4fd0", legs: "#24262e", hair: "#16161d" },
+  e: { top: "#e8873c", legs: "#4a5a7a", hair: "#d8b060" },
+};
+
+/**
+ * A pedestrian, facing +x, in the clothes `key` picks. One the drone may flag (`flagged`) carries the detection box; one who walks but is
+ * never flagged, or stands, has none. A standing one (`walking` false) is plain, and can be joined with the rest of the street.
+ */
+export function walkerModel(key: string, walking = true, flagged = false): Group {
+  const look = LOOKS[key] ?? LOOKS.a;
   const g = new Group();
   const size = new Group();
   size.scale.setScalar(1.2);
   g.add(size);
   const figure = new Group(); // everything but the placement, so that the stride's bob can lift it
   size.add(figure);
-  const legL = limb(figure, 0, 4.6, -1.1, 4.6, 1.5, "#2a3a6a");
-  const legR = limb(figure, 0, 4.6, 1.1, 4.6, 1.5, "#2a3a6a");
-  figure.add(box(2.6, 5, 4.2, "#d8322c", 0, 4.6, 0));
-  figure.add(box(1.8, 3.4, 3.2, "#f2c230", -2.1, 5.4, 0)); // the backpack
+  const legL = limb(figure, 0, 4.6, -1.1, 4.6, 1.5, look.legs);
+  const legR = limb(figure, 0, 4.6, 1.1, 4.6, 1.5, look.legs);
+  figure.add(box(2.6, 5, 4.2, look.top, 0, 4.6, 0));
+  if (look.pack) figure.add(box(1.8, 3.4, 3.2, look.pack, -2.1, 5.4, 0)); // the backpack
   figure.add(box(3, 3, 3, "#e8b890", 0, 9.6, 0));
-  figure.add(box(3.3, 0.9, 3.3, "#3a2a1c", 0, 12.1, 0));
+  figure.add(box(3.3, 0.9, 3.3, look.hair, 0, 12.1, 0));
   for (const z of [-0.8, 0.8]) figure.add(box(0.4, 0.5, 0.5, "#16161d", 1.55, 10.9, z)); // eyes: they show which way it faces
-  const armL = limb(figure, 0, 9.2, -2.6, 4, 1.1, "#d8322c");
-  const armR = limb(figure, 0, 9.2, 2.6, 4, 1.1, "#d8322c");
+  const armL = limb(figure, 0, 9.2, -2.6, 4, 1.1, look.top);
+  const armR = limb(figure, 0, 9.2, 2.6, 4, 1.1, look.top);
+  if (!walking) return g;
 
-  const det = detectionBox(g, 6, 6, 3.4);
-  g.userData.setAlert = det.set;
+  const det = flagged ? detectionBox(g, 6, 6, 3.4) : null;
+  if (det) g.userData.setAlert = det.set;
   g.userData.pose = ({ phase }: WalkPose) => {
     const step = Math.sin(phase) * 0.6;
     legL.rotation.z = step;
@@ -206,7 +219,7 @@ export function walkerModel(): Group {
     figure.position.y = 0.05 + Math.abs(Math.sin(phase)) * 0.3;
   };
   g.userData.pose({ phase: 0, t: 0 });
-  markMoving(g, figure, legL, legR, armL, armR, det.bbox);
+  markMoving(g, figure, legL, legR, armL, armR, ...(det ? [det.bbox] : []));
   return g;
 }
 
@@ -323,10 +336,10 @@ interface Front {
 }
 
 const FRONTS: Record<string, Front> = {
-  a: { wall: "#a85a43", roof: "#4a3a34", h: 30, door: "#3b2a1e" }, // brick flats
-  b: { wall: "#e3cfa4", roof: "#6a5a44", h: 22, door: "#3f6a8a", awning: ["#d8322c", "#f4f4f4"], glass: "#9fd4e8" }, // a cafe
-  c: { wall: "#6f7f94", roof: "#3a4250", h: 36, door: "#27344d", glass: "#8fc9dc" }, // offices
-  d: { wall: "#7f9a8a", roof: "#3f524a", h: 26, door: "#3b2a1e", awning: ["#2fa84f", "#f4f4f4"], glass: "#9fd4e8" }, // the corner shop
+  a: { wall: "#a85a43", roof: "#4a3a34", h: 22, door: "#3b2a1e" }, // brick flats
+  b: { wall: "#e3cfa4", roof: "#6a5a44", h: 19, door: "#3f6a8a", awning: ["#d8322c", "#f4f4f4"], glass: "#9fd4e8" }, // a cafe
+  c: { wall: "#6f7f94", roof: "#3a4250", h: 25, door: "#27344d", glass: "#8fc9dc" }, // offices
+  d: { wall: "#7f9a8a", roof: "#3f524a", h: 20, door: "#3b2a1e", awning: ["#2fa84f", "#f4f4f4"], glass: "#9fd4e8" }, // the corner shop
 };
 
 /** One of the row of buildings along the back of the pavement, `w` wide and `d` deep, its front (+z) to the street. */
@@ -336,13 +349,13 @@ export function buildingModel(key: string, w: number, d: number): Group {
   g.add(box(w, c.h, d, c.wall, 0, 0, 0));
   g.add(box(w + 0.4, 1.6, d + 1, c.roof, 0, c.h, 0)); // the roof's edge
   g.add(box(w - 5, 0.5, d - 5, "#5a5e68", 0, c.h + 1.6, 0));
-  g.add(box(5, 2.4, 4, "#9aa0ab", w / 6, c.h + 2, -3)); // air conditioning
+  g.add(box(5, 2.2, 4, "#9aa0ab", w / 6, c.h + 2, 1)); // air conditioning
   const front = d / 2 + 0.2;
-  g.add(box(w, 1, 0.8, "#c8cad2", 0, 11.6, front)); // the ledge over the ground floor
+  g.add(box(w, 0.8, 0.8, "#c8cad2", 0, 11, front)); // the ledge over the ground floor
   const cols = Math.max(2, Math.floor(w / 10));
-  for (let row = 0, y = 15; y + 4 <= c.h - 1.5; row++, y += 7)
+  for (let row = 0, y = 13; y + 3.6 <= c.h - 1.5; row++, y += 6)
     for (let i = 0; i < cols; i++)
-      g.add(box(5, 4.2, 0.4, (i * 3 + row + key.charCodeAt(0)) % 4 === 0 ? "#f3d98a" : "#27344d", -w / 2 + (w / cols) * (i + 0.5), y, front));
+      g.add(box(5, 3.6, 0.4, (i * 3 + row + key.charCodeAt(0)) % 4 === 0 ? "#f3d98a" : "#27344d", -w / 2 + (w / cols) * (i + 0.5), y, front));
   g.add(box(6.4, 9.6, 0.5, "#c8cad2", 0, 0, front)); // the door's frame...
   g.add(box(5, 9, 0.7, c.door, 0, 0, front)); // ...and the door
   const side = w / 2 - 7; // the ground floor, either side of the door
@@ -401,6 +414,8 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
   const key = id.slice(4);
   if (key.startsWith("building-")) return buildingModel(key.slice(9), w, d);
   if (key.startsWith("parked-")) return carModel(key.slice(7), false);
+  if (key.startsWith("stroller-")) return walkerModel(key.slice(9));
+  if (key.startsWith("person-")) return walkerModel(key.slice(7), false);
   switch (key) {
     case "drone":
       return droneModel();
@@ -408,7 +423,7 @@ export function uavModel(id: string, w: number, d: number, prop: Prop): Group | 
       if (prop.uav?.kind !== "pad") throw new Error("The landing pad needs its world");
       return padModel(prop.uav.world);
     case "ped":
-      return walkerModel();
+      return walkerModel("a", true, true);
     case "cyclist":
       return cyclistModel();
     case "car":
