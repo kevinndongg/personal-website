@@ -18,13 +18,13 @@ media:
     src: "./ftc-object-detection-camera.jpg"
     alt: "The robot camera's view of scattered red, yellow and blue samples, each outlined by a detection box"
     size: half
-    caption: "Camera view."
+    caption: "Detections in camera view"
     section: "Vision"
   - type: image
     src: "./ftc-object-detection-topdown.jpg"
-    alt: "The same view warped to a top-down projection of the field, with the same detection boxes"
+    alt: "Detections, warped to a top-down projection"
     size: half
-    caption: "Warped to the floor plane."
+    caption: "Detections, warped to a top-down projection"
     section: "Vision"
   - type: video
     src: "/media/ftc/object-detection.mp4"
@@ -33,7 +33,7 @@ media:
     height: 960
     alt: "The robot finds a sample with OpenCV, then reaches out with its arm and picks it up"
     size: half
-    caption: "Finding and picking up a sample."
+    caption: "Finding and picking up a sample"
     section: "Arm"
   - type: video
     src: "/media/ftc/hang.mp4"
@@ -42,19 +42,19 @@ media:
     height: 1280
     alt: "The robot extends its arm and hangs from the rig"
     size: half
-    caption: "The hang."
+    caption: "The climb"
     section: "Arm"
   - type: image
     src: "./ftc-arm-kinematics.jpg"
     alt: "Diagram of the robot's telescoping arm on its chassis, with the arm angle and the position of the arm's base marked"
-    caption: "The arm's geometry."
+    caption: "The arm's geometry"
     section: "Arm"
   - type: youtube
     id: "jKsmP8jkICs"
     title: "A full practice match with robot 6417"
     poster: "/media/ftc/match-poster.jpg"
     start: 6
-    caption: "A full practice match."
+    caption: "A full practice match"
 ---
 
 I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide, and led our team to become a playoff captain at the World Championship.
@@ -67,7 +67,7 @@ For pickups, I built our camera pipeline, using OpenCV and a homography to find 
 
 ### Arm
 
-To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths.
+To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths. This also helped our robot climb, where a magnet on the end effector attached to a hook, and raised it onto a bar. 
 
 ### Autonomy
 
