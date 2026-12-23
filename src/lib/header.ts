@@ -92,19 +92,30 @@ export function follow(at: number, speed: number, to: number, pace: number, dt: 
   return { at: next, speed: (speed - QUICKNESS * push) * fade };
 }
 
+const HURRY = 0.25; // seconds: with less than this for all of its growing, the name would do it in a handful of frames
+
 /**
  * Whether the header's name is to grow into the large one. Going down, the large name just leaves with the page. Only when the header comes
  * back from the projects (`from`: how far down they fill most of the window) does the small one take its place, until the page is at its
- * top. If the page turns round before that, the large name comes back by itself, as it left. It is only ever swapped while it is out of
- * sight (further down than `gone`).
+ * top. If the page turns round before that, or goes up too fast for the growing to look like anything, the large name comes back by
+ * itself, as it left. It is only ever swapped while it is out of sight (further down than `gone`).
  */
 export function followName() {
+  let was = 0; // where the page was before
   const name = {
     growing: false,
-    move(y: number, gone: number, from: number, cameBack: boolean): boolean {
+    /** `pace` is how fast the page scrolls (px/s, down is positive). Returns whether it has just given up growing for going too fast. */
+    move(y: number, gone: number, from: number, cameBack: boolean, pace: number): boolean {
+      const unseen = was >= gone;
+      const fast = -pace > from / HURRY || was - y > from / 4;
+      was = y;
+      if (cameBack && y >= gone) name.growing = y >= from;
+      if (name.growing && unseen && y < from && fast) {
+        name.growing = false;
+        return true;
+      }
       if (y <= 0) name.growing = false;
-      else if (cameBack && y >= gone) name.growing = y >= from;
-      return name.growing;
+      return false;
     },
   };
   return name;
