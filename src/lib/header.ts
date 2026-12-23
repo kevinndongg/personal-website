@@ -56,11 +56,11 @@ export interface NameRoom {
 export const nameTravel = ({ large, small }: NameRoom) => Math.max(1, large.middle - small.middle);
 
 /**
- * The name with the page scrolled down by `y`, while it grows (see `followName`). It has a long way to do that, or a fast scroll would
- * show next to nothing of it: first it grows within the header, no taller than fits, as the words of the page go by under that. Once
- * they are clear of the header it grows on into the room they leave, and then moves with the page to the large one's place.
+ * How big the name is, and how far to the right, with the page scrolled down by `y`, while it grows (see `followName`). First it grows
+ * within the header, no taller than fits, as the words of the page go by under that. Once they are clear of the header it grows on into
+ * the room they leave.
  */
-export function nameAt(y: number, room: NameRoom): NamePlace {
+export function nameAt(y: number, room: NameRoom): { x: number; size: number } {
   const { large, small, bar, words, from } = room;
   const clear = Math.min(from - 1, Math.max(1, words - bar));
   const fits = Math.min(0.85 * bar, (large.size + small.size) / 2);
@@ -70,18 +70,24 @@ export function nameAt(y: number, room: NameRoom): NamePlace {
       ? small.size + ((fits - small.size) * (from - at)) / (from - clear)
       : fits + ((large.size - fits) * (clear - at)) / clear;
   const k = (large.size - size) / (large.size - small.size || 1);
-  return { x: large.x + (small.x - large.x) * k, middle: Math.max(small.middle, large.middle - at), size };
+  return { x: large.x + (small.x - large.x) * k, size };
 }
 
-const QUICKNESS = 80; // how fast the name follows the page (1/s)
+/** The height its middle is at then: at the top of the window, until the large one's place comes down past that; from there it moves with it. */
+export const nameMiddle = (y: number, size: number, { large, small }: NameRoom) => Math.max(small.middle, size / 2 + 4, large.middle - y);
+
+const QUICKNESS = 30; // how fast the name follows (1/s): it is as good as there in 6 / QUICKNESS seconds
 
 /**
- * Moves the name from `at` toward `to` for `dt` seconds, where both are how far it is from large (0) to small (1). `to` goes by where the
- * page is, and `pace` is how fast that changes (1/s). The name starts and stops gently, so that a scroll that comes in jumps looks
- * smooth, but it does not trail a page that keeps moving: it is there when the page is. It is never larger than there is room for.
- * `speed` is how fast it is already going. Returns where it is then, and how fast it goes.
+ * Moves the name from `at` toward `to` for `dt` seconds, where both are how far it is from large (0) to small (1). `pace` is how fast
+ * `to` changes (1/s). The name starts and stops gently, but it does not trail a page that keeps going up. `speed` is how fast it is
+ * already going. Returns where it is then, and how fast it goes.
  */
 export function follow(at: number, speed: number, to: number, pace: number, dt: number): { at: number; speed: number } {
+  if (at < to) {
+    const back = follow(-at, -speed, -to, 0, dt);
+    return { at: -back.at, speed: -back.speed };
+  }
   // (a spring that never swings past its end; it would run this far behind, so it aims that much further)
   const aim = to + (Math.min(0, pace) * 2) / QUICKNESS;
   const off = at - aim;
@@ -92,30 +98,31 @@ export function follow(at: number, speed: number, to: number, pace: number, dt: 
   return { at: next, speed: (speed - QUICKNESS * push) * fade };
 }
 
-const HURRY = 0.25; // seconds: with less than this for all of its growing, the name would do it in a handful of frames
+const RUSH = 0.3; // seconds
+const FAST = 0.25; // seconds
+
+/**
+ * Whether the page, at `y` and going at `pace` (px/s, up is negative), is about to be at its top, and going too fast for the name to
+ * grow by where the page is: that would be over in a few frames. It then has to grow by itself, starting now, to be large in time.
+ */
+export const rushes = (y: number, pace: number, from: number) => -pace > from / FAST && y < -pace * RUSH;
+
+/** Whether it is not going to be there soon after all: it has slowed down too much, or turned round. */
+export const lingers = (y: number, pace: number) => y > -pace * 0.5;
 
 /**
  * Whether the header's name is to grow into the large one. Going down, the large name just leaves with the page. Only when the header comes
  * back from the projects (`from`: how far down they fill most of the window) does the small one take its place, until the page is at its
- * top. If the page turns round before that, or goes up too fast for the growing to look like anything, the large name comes back by
- * itself, as it left. It is only ever swapped while it is out of sight (further down than `gone`).
+ * top. If the page turns round before that, the large name comes back by itself, as it left. It is only ever swapped while it is out of
+ * sight (further down than `gone`).
  */
 export function followName() {
-  let was = 0; // where the page was before
   const name = {
     growing: false,
-    /** `pace` is how fast the page scrolls (px/s, down is positive). Returns whether it has just given up growing for going too fast. */
-    move(y: number, gone: number, from: number, cameBack: boolean, pace: number): boolean {
-      const unseen = was >= gone;
-      const fast = -pace > from / HURRY || was - y > from / 4;
-      was = y;
-      if (cameBack && y >= gone) name.growing = y >= from;
-      if (name.growing && unseen && y < from && fast) {
-        name.growing = false;
-        return true;
-      }
+    move(y: number, gone: number, from: number, cameBack: boolean): boolean {
       if (y <= 0) name.growing = false;
-      return false;
+      else if (cameBack && y >= gone) name.growing = y >= from;
+      return name.growing;
     },
   };
   return name;

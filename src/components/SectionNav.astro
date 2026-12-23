@@ -3,8 +3,7 @@ import { withBase } from "../lib/url";
 
 // The header. At the top of a page it is only words on it; it goes away as the page scrolls down, and comes back, with a background, as
 // it scrolls up (lib/header.ts). At the top of the home page the name is left out: it is there already, large, and leaves with the
-// page. When the header has come back from the projects, its name grows into the large one on the way to the top (`moving`: a copy that does
-// so), unless the page goes too fast for that. Not on a phone, where the large one
+// page. When the header has come back from the projects, its name grows into the large one on the way to the top (`moving`: a copy that does so), and slides into its place. Not on a phone, where the large one
 // is under the photo, nor for somebody who asked for less motion: there the small one is just left out at the top.
 
 const home = withBase("");
@@ -83,13 +82,9 @@ const isHome = here === home.replace(/\/$/, "");
   }
 
   .home:not([data-bar], [data-name]) .name,
-  .home:is([data-name="away"], [data-name="fading"]) .name {
+  .home[data-name="away"] .name {
     visibility: hidden;
     opacity: 0;
-  }
-
-  .home[data-name="fading"] .name {
-    transition: opacity 120ms ease, visibility 120ms;
   }
 
   .home[data-state="top"]:not([data-name]) .name {
@@ -137,13 +132,6 @@ const isHome = here === home.replace(/\/$/, "");
     display: none;
   }
 
-  /* (it stays to fade, if it was there) */
-  .moving[data-fading] {
-    display: block;
-    opacity: 0;
-    transition: opacity 120ms ease;
-  }
-
   ul {
     display: flex;
     gap: clamp(14px, 2.4vw, 32px);
@@ -167,7 +155,7 @@ const isHome = here === home.replace(/\/$/, "");
 
 <script>
   import { glideTo } from "../lib/glide";
-  import { follow as settle, followName, followScroll, nameAt, nameTravel } from "../lib/header";
+  import { follow as settle, followName, followScroll, nameAt, nameMiddle, nameTravel, lingers, rushes } from "../lib/header";
   import type { NameRoom } from "../lib/header";
 
   let nav: HTMLElement | null = null;
@@ -175,10 +163,12 @@ const isHome = here === home.replace(/\/$/, "");
 
   let grow = followName();
 
-  // Where the name is on its way from large (0) to small (1), and how fast that changes. It goes by where the page is, with the
-  // edges taken off a scroll that comes in jumps.
+  // Where the name is on its way from large (0) to small (1), and how fast that changes. It goes by where the page is, with the edges
+  // taken off a scroll that comes in jumps. When the page goes up fast it grows ahead of that (`rushing`), and should the page stop
+  // short of its top or turn round, it goes back to where it belongs (`returning`).
   let shrunk = 0;
-  let fading = false; // whether it has made way for the large one, as the page went too fast for it to grow
+  let rushing = false;
+  let returning = false;
   let speed = 0;
   let raf = 0;
   let last = 0;
@@ -223,30 +213,35 @@ const isHome = here === home.replace(/\/$/, "");
     if (!names || !nav) return;
     const { h1, moving, room, travel } = names;
     const y = scrollY;
-    const to = grow.growing ? Math.min(1, y / room.from) : 0;
-    if (y >= room.from || to > shrunk) {
-      // (nobody sees the large one; or the page is going down, and what is under the name would run into it if it was late)
+    const idle = performance.now() - page.at; // ms since it last scrolled
+    if (rushing && (idle > 150 || lingers(y, page.pace) || !grow.growing)) {
+      rushing = false;
+      returning = grow.growing;
+    }
+    const to = grow.growing && !rushing ? Math.min(1, y / room.from) : 0;
+    if (to > shrunk && !returning) {
+      // (the page is going down, and what is under the name would run into it if it was late)
       shrunk = to;
       speed = 0;
     } else if (dt) {
-      const scrolling = performance.now() - page.at < 30;
-      ({ at: shrunk, speed } = settle(shrunk, speed, to, scrolling ? page.pace / room.from : 0, dt));
+      const pace = rushing || returning || idle > 30 ? 0 : page.pace / room.from;
+      ({ at: shrunk, speed } = settle(shrunk, speed, to, pace, dt));
+      if (shrunk >= to) returning = false;
     }
     const inHeader = grow.growing && shrunk === 1;
-    const between = shrunk > 0 && !inHeader;
+    const between = shrunk > 0 ? !inHeader : grow.growing;
     follow.top = grow.growing ? travel : followScroll(0).top; // (should the page turn round, the header stays until the name is back in it)
     h1.style.opacity = grow.growing || between ? "0" : "";
-    nav.dataset.name = inHeader ? "here" : fading ? "fading" : "away";
-    moving.toggleAttribute("data-fading", fading);
+    nav.dataset.name = inHeader ? "here" : "away";
     moving.hidden = !between;
     if (between) {
-      const at = nameAt(shrunk * room.from, room);
+      const { x, size } = nameAt(shrunk * room.from, room);
       // (once the page has been at its top the large name is part of it again, and leaves with it)
-      const middle = at.middle - (grow.growing ? 0 : y);
-      moving.style.transform = `translate(${at.x}px, ${middle - at.size / 2}px) scale(${at.size / room.large.size})`;
+      const middle = grow.growing ? nameMiddle(y, size, room) : room.large.middle - y;
+      moving.style.transform = `translate(${x}px, ${middle - size / 2}px) scale(${size / room.large.size})`;
     }
     // (it keeps going while the page scrolls, as starting again costs a frame)
-    if (!raf && (shrunk !== to || (between && performance.now() - page.at < 100))) {
+    if (!raf && (shrunk !== to || rushing || (between && idle < 100))) {
       last = performance.now();
       raf = requestAnimationFrame(step);
     }
@@ -268,7 +263,7 @@ const isHome = here === home.replace(/\/$/, "");
     follow = followScroll(scrollY);
     grow = followName();
     shrunk = speed = 0;
-    fading = false;
+    rushing = returning = false;
     measure();
     nav.dataset.state = follow.state;
     // on the home page the name goes back to the top of it, without the page being fetched again
@@ -285,17 +280,16 @@ const isHome = here === home.replace(/\/$/, "");
     () => {
       if (!nav?.isConnected) return;
       const now = performance.now();
-      const since = now - page.at;
-      page = { y: scrollY, at: now, pace: since > 2 && since < 50 ? ((scrollY - page.y) * 1000) / since : 0 };
+      const before = page;
+      const since = now - before.at;
+      page = { y: scrollY, at: now, pace: 0 };
+      // (evened out, as the frames do not come evenly)
+      if (since < 50) page.pace = before.pace + 0.5 * (((scrollY - before.y) * 1000) / Math.max(since, 4) - before.pace);
       const state = follow.move(scrollY, document.documentElement.scrollHeight - innerHeight);
       const turned = nav.dataset.state !== state;
       if (names) {
-        const gaveUp = grow.move(scrollY, names.gone, names.room.from, turned && state === "back", page.pace);
-        if (gaveUp) {
-          // whichever small name is there fades, and the large one comes in with the page
-          fading = true;
-          shrunk = speed = 0;
-        } else if (grow.growing) fading = false;
+        grow.move(scrollY, names.gone, names.room.from, turned && state === "back");
+        if (grow.growing && rushes(scrollY, page.pace, names.room.from)) rushing = true;
         placeName();
       }
       if (!turned) return;
