@@ -1,16 +1,15 @@
 :root {
-  --color-bg: #f5f1ea;
-  --color-surface: #ece2d3;
-  --color-border: #d9cab3;
-  --color-text: #3b2a20;
-  --color-text-muted: #7a6552;
-  --color-accent: #8a5a35;
-  --color-accent-dim: #8a5a3522;
+  --color-bg: #f7f6f3;
+  --color-surface: #ecebe6;
+  --color-border: #dddbd4;
+  --color-text: #1b1b1f;
+  --color-text-muted: #62625f;
+  --color-accent: #b3261e;
+  --color-accent-dim: #b3261e14;
 
-  --font-display: "Fraunces Variable", "Fraunces", serif;
+  --font-display: "Figtree", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, sans-serif;
   --font-name: "Goudy Bookletter 1911", serif;
-  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -23,6 +22,7 @@
 
   --radius: 10px;
   --content-width: 1100px;
+  --nav-height: 56px;
 
   --transition-fast: 150ms ease;
   --transition-medium: 300ms ease;
@@ -57,7 +57,8 @@ h3,
 h4 {
   font-family: var(--font-display);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   margin: 0 0 var(--space-4);
 }
 
@@ -92,8 +93,8 @@ button:focus-visible {
   font-family: var(--font-body);
   font-weight: 500;
   font-size: 0.75rem;
-  color: var(--color-accent);
-  background: var(--color-accent-dim);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 999px;
   padding: var(--space-1) var(--space-3);
@@ -105,54 +106,117 @@ button:focus-visible {
   }
 }
 
-/* During a Robotics <-> Photography slide, keep nested shared-element names
-   (photo cards, project titles) inside the sliding <main> instead of letting
-   them fade separately. Set by the listener in SectionNav.astro. */
-html[data-astro-page-slide] [data-astro-transition-scope]:not(main) {
-  view-transition-name: none;
+/* a page under the fixed navigation */
+.page {
+  padding-top: calc(var(--nav-height) + var(--space-6));
 }
 
-/* Keep duration/easing in sync with src/lib/pageTransition.ts */
-::view-transition-group(page) {
-  animation-duration: 400ms;
-  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+.button {
+  display: inline-block;
+  padding: 11px 22px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-bg);
+  background: var(--color-text);
+  border: 1px solid var(--color-text);
+  border-radius: 999px;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-/* The Photography <main> also carries the "page" view-transition-name used
-   for the Robotics <-> Photography slide, so it inherits the slide keyframes
-   on any navigation into/out of it - including a single photo page, which
-   isn't a top-level toggle. Fade it instead whenever data-astro-page-slide
-   (set by SectionNav.astro only for the actual Robotics <-> Photography
-   toggle) isn't present. This is unlayered, so it outweighs Astro's own
-   generated rules (in @layer astro) regardless of selector specificity. */
-html:not([data-astro-page-slide])::view-transition-old(page) {
-  animation-name: astroFadeOut;
+.button:hover {
+  background: #3a3a40;
+  text-decoration: none;
 }
 
-html:not([data-astro-page-slide])::view-transition-new(page) {
-  animation-name: astroFadeIn;
+.button.quiet {
+  color: var(--color-text);
+  background: transparent;
 }
 
-@keyframes pageSlideOutLeft {
-  to {
-    transform: translateX(-100vw);
+.button.quiet:hover {
+  color: var(--color-bg);
+  background: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/*
+  The live 3D view (components/Stage.astro, game/stage.ts): one canvas that stays put behind the sections as they scroll. The
+  sections let clicks through to it, except where they have something of their own.
+*/
+.stage {
+  position: relative;
+}
+
+/* (exactly as long as the sections, and cut off at their end: the canvas is see-through, but what it lies over cannot be clicked) */
+.stage > .view {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+}
+
+.stage canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100vh;
+}
+
+.split {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  max-width: 1440px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--nav-height) clamp(24px, 5vw, 88px) 0 clamp(16px, 3vw, 48px);
+  pointer-events: none;
+}
+
+.split > .copy {
+  pointer-events: auto;
+}
+
+/* where the scene is drawn */
+.frame {
+  height: min(74vh, 60vw);
+}
+
+.frame > img {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.no-webgl > .view {
+  display: none;
+}
+
+.no-webgl .frame > img {
+  display: block;
+}
+
+/* (kept in step with `stacked` in game/stage.ts) */
+@media (max-width: 860px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--space-4);
+    min-height: 100svh;
+    padding: calc(var(--nav-height) + var(--space-4)) var(--space-6) var(--space-12);
   }
-}
 
-@keyframes pageSlideInRight {
-  from {
-    transform: translateX(100vw);
-  }
-}
-
-@keyframes pageSlideOutRight {
-  to {
-    transform: translateX(100vw);
-  }
-}
-
-@keyframes pageSlideInLeft {
-  from {
-    transform: translateX(-100vw);
+  .frame {
+    height: min(46svh, 92vw);
   }
 }

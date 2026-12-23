@@ -3,14 +3,18 @@ title: "Carnegie Mellon Racing"
 image: "./CMR_Logo.png"
 alt: "CMR logo"
 summary: "Localization and path planning for an autonomous racecar."
-role: "Localization Lead, path planning software developer"
+role: "Localization Lead, path planning software"
 dateRange: "Carnegie Mellon University"
-expandable: true
 organization: "Carnegie Mellon Racing (Autonomous Formula Racing)"
 period: "Sept. 2025 – Present"
 techStack: ["C++", "Python", "Docker", "ROS 2"]
-animation: "racing-speed-lines"
-order: 2
+order: 1
+cover: "./covers/cmu-racing.jpg"
+headline: "A racecar that drives itself."
+hook: "I lead localization for Carnegie Mellon's driverless racecar: the software that works out where the car is on the track, in real time."
+stat:
+  value: "2nd"
+  label: "in driverless at FSAE Michigan 2026"
 media:
   - type: video
     src: "/media/cmr/skidpad-run.mp4"
@@ -28,8 +32,8 @@ media:
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
 ---
 
-Localization development for CMU's driverless FSAE team
+I lead the localization subteam for CMU's driverless FSAE car, where I've onboarded 10+ new members and manage the projects around our localization stack.
 
-- Implemented a real-time Extended Kalman Filter to fuse multi-sensor data for localization, validated against rosbag recordings using Foxglove and deployed for autonomous operation
-- Developed a simulation tool in Python that tests candidate racing lines using vehicle dynamics models, enabling rapid evaluation and iteration
-- Implemented minimum-curvature trajectory optimization, reducing simulated lap times by 20%
+In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
+
+Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. This tool enabled me to reduce position RMSE by 40% (0.64m -> 0.37m), and reduce heading RMSE by 80% (6.8 deg -> 1.2 deg) by tracing the error to a negated IMU point-of-interest. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).

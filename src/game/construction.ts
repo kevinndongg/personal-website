@@ -101,16 +101,8 @@ export function constructionScene(ox: number, oy: number, id: string): Scene {
     { sprite: "cone-o", ...at(84, 141), solid: circle(3), seed },
   ];
 
-  const structure = { x: ox + (mirror ? W - 114 : 54), y: oy + 62, w: 60, h: 46 };
-
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: structure,
-    // The title is wider than the box, so it cannot fit between the masts: it floats above the whole site instead. At
-    // this camera tilt a point at the back of the box and 96 up lands about 40 px above the box's top edge, clear of
-    // the jib tips (the tall crane's reach back, slewed fully, is about 32 px above it).
-    labelAt: { x: ox + W / 2, y: oy + 14 },
-    labelHeight: 96,
     height: 78, // the cranes: tall enough that the zoomed-in framing includes them
     props,
     decals,

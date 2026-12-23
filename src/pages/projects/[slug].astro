@@ -1,7 +1,7 @@
 ---
-import { getCollection, render } from "astro:content";
+import { getCollection } from "astro:content";
 import ProjectLayout from "../../layouts/ProjectLayout.astro";
-import PlaceholderAnimation from "../../components/animations/FtcGears.astro";
+import ProjectMedia from "../../components/ProjectMedia.astro";
 
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
@@ -12,12 +12,26 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
-const { Content } = await render(project);
+const media = project.data.media ?? [];
+
+// The text, cut before each heading, so that a picture can go under the part it belongs to (its `section`; without one it goes
+// under the opening).
+const parts = (project.rendered?.html ?? "").split(/(?=<h[2-6][ >])/).map((html) => {
+  const heading = html.match(/^<h[2-6][^>]*>(.*?)<\/h[2-6]>/s)?.[1].replace(/<[^>]+>/g, "").trim();
+  return { html, media: media.filter((m) => m.section === heading) };
+});
+const placed = new Set(parts.flatMap((p) => p.media));
+const lost = media.find((m) => !placed.has(m));
+if (lost) throw new Error(`${project.id}: no heading "${lost.section}" in the text for a picture to go under`);
 ---
 
 <ProjectLayout project={project}>
-  <Fragment slot="animation">
-    <PlaceholderAnimation />
-  </Fragment>
-  <Content />
+  {
+    parts.map((part) => (
+      <>
+        <Fragment set:html={part.html} />
+        {part.media.length > 0 && <ProjectMedia media={part.media} />}
+      </>
+    ))
+  }
 </ProjectLayout>

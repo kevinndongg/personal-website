@@ -1,10 +1,10 @@
 // Free-form project areas. Everything here is positioned in world pixels, not tiles.
 import { constructionScene } from "./construction";
-import { SLAB, nameZone } from "./name";
-import { slabScene, nameScene } from "./namescenes";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
-import { photoDeskScene } from "./photodesk";
+import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
+import type { MoverKind, UavWorld } from "./uavworld";
+import { templeAllenScene, H as TA_H, W as TA_W } from "./templeallen";
 
 export interface Rect {
   x: number;
@@ -17,7 +17,6 @@ export type Decal =
   | { kind: "checker"; x: number; y: number; w: number; h: number; angle: number } // x,y = center; angle = direction of the width axis
   | { kind: "cable"; points: { x: number; y: number }[] }
   | { kind: "frame"; x: number; y: number; w: number; h: number; angle: number; color: string; fill: string } // painted pit box, x,y = center
-  | { kind: "pad"; x: number; y: number; w: number; h: number; color: string }
   /** A filled polygon on the ground (a desk mat, water, a gravel patch) with an optional border and speckle. */
   | { kind: "pool"; points: { x: number; y: number }[]; fill: string; border?: string; speckle?: string[] };
 
@@ -37,11 +36,6 @@ export interface Prop {
   ground?: boolean; // flat on the floor: drawn in the ground layer, never y-sorted
   /** Variation for models that differ from one project to the next (a construction site is seeded by its project id). */
   seed?: number;
-  /**
-   * What the prop does when the camera zooms into its project: it scales about its own centre and moves by (dx, dz)
-   * world px, easing in with the zoom and back out again on the map. `tall` replaces it on portrait screens.
-   */
-  focus?: PropFocus & { tall?: PropFocus };
   /** A lap the prop drives now and then (world px; the first and last points are its parked pose). See drive.ts. */
   drive?: { x: number; y: number }[];
   /** A trip the prop makes now and then, one way (world px, from where it starts out of sight to where it stops). See errand.ts. */
@@ -58,6 +52,31 @@ export interface Prop {
   scout?: MedicPlan;
   /** A medic: parked at its post, it is sent to casualties the drone and the robot find, and walks the site's paths to them. See dtcflight.ts. */
   medic?: MedicPlan;
+  /** What the prop does in the UAV landing area: the pad, the drone, or somebody who crosses under it. See uavflight.ts. */
+  uav?: UavActor;
+}
+
+/**
+ * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
+ * crosses it while it is coming down (`walker`, along `path`). A path starts and ends out of sight: inside a building, or past the edges
+ * of the block, outside which `clip` (an x range) cuts it off.
+ */
+export type UavActor =
+  | { kind: "pad"; world: UavWorld }
+  | { kind: "drone"; world: UavWorld }
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] }
+  /** Somebody the drone takes no notice of, walking `path` there and back with a while (`gap`, seconds) out of sight between. */
+  | { kind: "stroller"; path: { x: number; y: number }[]; stops: StrollStop[]; gap: [number, number]; clip?: [number, number] };
+
+/**
+ * Where a stroller stands for a while: at waypoint `at` of their path, for `secs` seconds (a range), turned to `face` (radians), on the way
+ * `out`, on the way `back`, or both.
+ */
+export interface StrollStop {
+  at: number;
+  secs: [number, number];
+  face: number;
+  way?: "out" | "back";
 }
 
 /**
@@ -144,62 +163,29 @@ export interface MedicPlan {
   calls: { at: { x: number; y: number }; angle: number; node: string; face: number; spot?: { node: string; face: number } }[];
 }
 
-export interface PropFocus {
-  /** Uniform scale at full zoom (default 1). */
-  scale?: number;
-  /** Per-axis scale along the ground, for flat props such as a mat that has to cover a bigger area (default `scale`). */
-  sx?: number;
-  sz?: number;
-  dx?: number;
-  dz?: number;
-}
-
 export interface Scene {
-  area: Rect; // the project box: hovering it lifts the props; clicking it opens the project
-  /** The world rect to frame (and keep sharp) when zoomed in, for props that grow beyond `area`. Defaults to `area`. */
-  focusArea?: Rect;
-  /** Like `focusArea` but for portrait screens, where the props are laid out stacked rather than side by side. */
-  focusAreaTall?: Rect;
-  /** How much of the free part of the screen the framed area fills when zoomed in (0..1). Defaults to 0.82. */
-  focusFill?: number;
-  /**
-   * When this project is zoomed into, the whole map (ground, neighbours, everything) scales up by `scale` about the
-   * point `about`, so what grows stays in proportion with what is around it. Props then describe their own `focus`
-   * relative to that, and `focusArea` is the framing after the map has grown. `tall` is the scale on portrait screens.
-   */
-  zoom?: { about: { x: number; y: number }; scale: number; tall?: number };
-  building: Rect;
-  labelAt: { x: number; y: number };
-  labelHeight: number; // how high above the ground the HTML label hovers (3D px)
-  /** Tallest prop (world units), used when the camera frames the whole box. Defaults to 26. */
+  area: Rect; // the ground the scene stands on: its tile is this size
+  /** Tallest prop (world units), used when the camera frames the scene. Defaults to 26. */
   height?: number;
-  /** Optional per-scene tuning of the hover effect (defaults live in render3d.ts). */
-  hover?: { lift?: number; glow?: number }; // lift is in rendered pixels
-  /** Animations default to running all the time; a scene can freeze them while its box is hovered. */
-  animation?: { pauseOnHover?: boolean };
   props: Prop[];
   decals: Decal[];
 }
 
-export type ZoneVariant = "garage" | "building" | "office" | "photodesk" | "name" | "slab" | "construction" | "ftc" | "dtc";
+export type ZoneVariant = "garage" | "construction" | "ftc" | "dtc" | "uav" | "templeallen";
 
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
 /** The side door in the garage's south wall (the one facing the tent): its centre (x from the garage centre), width and height. */
 export const GARAGE_DOOR = { x: -52, w: 9, h: 19 };
 
-const BUILDING = { building: { w: 128, h: 80 }, office: { w: 96, h: 80 } } as const;
-
 /** Area size (px, tile multiples) for a variant. */
 export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
   if (variant === "garage") return { w: 224, h: 256 };
-  if (variant === "photodesk") return { w: 256, h: 144 };
-  if (variant === "name") return { w: nameZone().w, h: nameZone().h };
-  if (variant === "slab") return { w: SLAB.w, h: SLAB.areaH };
-  if (variant === "construction") return { w: 160, h: 144 }; // the same footprint as the generic building
   if (variant === "ftc") return { w: FTC_W, h: FTC_H };
   if (variant === "dtc") return { w: DTC_W, h: DTC_H };
-  return { w: BUILDING[variant].w + 32, h: 144 };
+  if (variant === "templeallen") return { w: TA_W, h: TA_H };
+  if (variant === "uav") return { w: UAV_W, h: UAV_H };
+  return { w: 160, h: 144 }; // (construction)
 }
 
 const circle = (r: number): Footprint => ({ kind: "circle", r });
@@ -221,7 +207,6 @@ function racingScene(ox: number, oy: number): Scene {
   const C = at(78, 69); // garage center; its left corner sits against the map edge
   const M = along(C, 75, 0); // mouth of the bay (its open east end)
   const bay = along(C, 42, 0); // center of the bay: the car parks here
-  const building = { x: C.x - 77, y: C.y - 68, w: 154, h: 136 }; // bounding box of the rotated garage
 
   const laptopAt = along(M, 24, 36);
   const props: Prop[] = [
@@ -344,7 +329,8 @@ function racingScene(ox: number, oy: number): Scene {
     { x: lane, y: 140 },
     ...arc,
   ];
-  props.find((p) => p.sprite === "formula")!.drive = lap;
+  const car = props.find((p) => p.sprite === "formula")!;
+  car.drive = lap;
 
   // The burger run: out of the garage's side door (the long wall facing the tent, at its back end), down to the grill's
   // side table. Clear of the tent and of the car's lane.
@@ -369,41 +355,16 @@ function racingScene(ox: number, oy: number): Scene {
 
   return {
     area: { x: ox, y: oy, w, h },
-    building,
-    labelAt: { x: C.x - 6, y: C.y - 30 }, // just above the garage roof
-    labelHeight: 26,
     props,
     decals,
   };
 }
 
-/** Placeholder scene for every other zone: one building, a pad in front of the door. */
-function defaultScene(ox: number, oy: number, id: string, variant: "building" | "office"): Scene {
-  const { w, h } = sceneSize(variant);
-  const b = BUILDING[variant];
-  const building = { x: ox + 16, y: oy + 8, w: b.w, h: b.h };
-  const pad = { x: building.x + b.w / 2, y: building.y + b.h + 16 }; // painted pad in front of the door
-  return {
-    area: { x: ox, y: oy, w, h },
-    building,
-    labelAt: { x: building.x + b.w / 2, y: building.y + 6 },
-    labelHeight: 40,
-    props: [
-      { sprite: `bld:${id}`, x: building.x + b.w / 2, y: building.y + b.h, solid: rect(b.w, b.h) },
-      { sprite: "cone-o", x: pad.x - 44, y: pad.y + 10, solid: circle(3) },
-      { sprite: "cone-o", x: pad.x + 44, y: pad.y + 10, solid: circle(3) },
-    ],
-    decals: [{ kind: "pad", x: pad.x - 32, y: pad.y - 16, w: 64, h: 32, color: "" }],
-  };
-}
-
 export function buildScene(id: string, variant: ZoneVariant, ox: number, oy: number): Scene {
   if (variant === "garage") return racingScene(ox, oy);
-  if (variant === "photodesk") return photoDeskScene(ox, oy);
-  if (variant === "name") return nameScene(ox, oy);
-  if (variant === "slab") return slabScene(ox, oy, id);
-  if (variant === "construction") return constructionScene(ox, oy, id);
   if (variant === "ftc") return ftcScene(ox, oy);
   if (variant === "dtc") return dtcScene(ox, oy);
-  return defaultScene(ox, oy, id, variant);
+  if (variant === "templeallen") return templeAllenScene(ox, oy);
+  if (variant === "uav") return uavScene(ox, oy);
+  return constructionScene(ox, oy, id); // a project without a scene of its own yet
 }

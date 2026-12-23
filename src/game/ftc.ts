@@ -14,9 +14,6 @@ import type { Decal, Footprint, Prop, Scene } from "./scenes";
 export const W = 168;
 export const H = 204;
 
-/** The carpet under the stacks, the driver station and the pit, just below the field's south wall (area-local; the forest preview). */
-export const FTC_APRON = { x: 1, y: 143, w: 140, h: 56 };
-
 /** The field's top-left corner (area-local) and side. */
 const FIELD = { x: 8, y: 22, size: 120 };
 
@@ -81,11 +78,12 @@ export function ftcScene(ox: number, oy: number): Scene {
   const props: Prop[] = [];
 
   // ---- the wall round the field: four low runs just outside the tiles
+  const WALL = half + 1.5;
   props.push(
-    block("ftc-wall", f(0, -half - 1.5), FIELD.size + 6, 3),
-    block("ftc-wall", f(0, half + 1.5), FIELD.size + 6, 3),
-    block("ftc-wall", f(-half - 1.5, 0), 3, FIELD.size),
-    block("ftc-wall", f(half + 1.5, 0), 3, FIELD.size)
+    block("ftc-wall", f(0, -WALL), FIELD.size + 6, 3),
+    block("ftc-wall", f(0, WALL), FIELD.size + 6, 3),
+    block("ftc-wall", f(-WALL, 0), 3, FIELD.size),
+    block("ftc-wall", f(WALL, 0), 3, FIELD.size)
   );
 
   // ---- Power Play (left wedge): junction poles on the tile corners, cone stacks to feed them, and the robot that works them
@@ -242,12 +240,8 @@ export function ftcScene(ox: number, oy: number): Scene {
     },
   ];
 
-  const fieldBox = { x: ox + FIELD.x, y: oy + FIELD.y, w: FIELD.size, h: FIELD.size };
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: fieldBox,
-    labelAt: { x: ox + W / 2, y: oy + 14 },
-    labelHeight: 40, // clear of the scoreboard under it
     height: 44, // the banner
     props,
     decals,

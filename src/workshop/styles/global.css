@@ -1,0 +1,158 @@
+:root {
+  --color-bg: #f5f1ea;
+  --color-surface: #ece2d3;
+  --color-border: #d9cab3;
+  --color-text: #3b2a20;
+  --color-text-muted: #7a6552;
+  --color-accent: #8a5a35;
+  --color-accent-dim: #8a5a3522;
+
+  --font-display: "Fraunces Variable", "Fraunces", serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --font-name: "Goudy Bookletter 1911", serif;
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius: 10px;
+  --content-width: 1100px;
+
+  --transition-fast: 150ms ease;
+  --transition-medium: 300ms ease;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 500;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 var(--space-4);
+}
+
+p {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.container {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+}
+
+.tag {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: var(--color-accent);
+  background: var(--color-accent-dim);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: var(--space-1) var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 var(--space-4);
+  }
+}
+
+/* During a Robotics <-> Photography slide, keep nested shared-element names
+   (photo cards, project titles) inside the sliding <main> instead of letting
+   them fade separately. Set by the listener in SectionNav.astro. */
+html[data-astro-page-slide] [data-astro-transition-scope]:not(main) {
+  view-transition-name: none;
+}
+
+/* Keep duration/easing in sync with src/lib/pageTransition.ts */
+::view-transition-group(page) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The Photography <main> also carries the "page" view-transition-name used
+   for the Robotics <-> Photography slide, so it inherits the slide keyframes
+   on any navigation into/out of it - including a single photo page, which
+   isn't a top-level toggle. Fade it instead whenever data-astro-page-slide
+   (set by SectionNav.astro only for the actual Robotics <-> Photography
+   toggle) isn't present. This is unlayered, so it outweighs Astro's own
+   generated rules (in @layer astro) regardless of selector specificity. */
+html:not([data-astro-page-slide])::view-transition-old(page) {
+  animation-name: astroFadeOut;
+}
+
+html:not([data-astro-page-slide])::view-transition-new(page) {
+  animation-name: astroFadeIn;
+}
+
+@keyframes pageSlideOutLeft {
+  to {
+    transform: translateX(-100vw);
+  }
+}
+
+@keyframes pageSlideInRight {
+  from {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes pageSlideOutRight {
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes pageSlideInLeft {
+  from {
+    transform: translateX(-100vw);
+  }
+}

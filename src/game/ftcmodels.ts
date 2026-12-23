@@ -59,15 +59,10 @@ function picture(w: number, h: number, canvas: HTMLCanvasElement, twoSided = fal
 
 // ---------------------------------------------------------------- the field
 
-/** How high the floor sheet lies above the ground: over all of the ground's layers (shadow catcher 0.05, leaf shade 0.08, hover glow 0.12). */
+/** How high the floor sheet lies above the ground: over the ground's shadow catcher (0.05). */
 const SHEET_Y = 0.13;
 
-/**
- * The field's floor: foam tiles and the tape between the wedges, as a flat sheet just above
- * the ground, on a thin slab that only shows once the floor has risen. It lies over the ground's shadow catcher and leaf
- * shade, so it brings its own (`liftOverlay`): the ground's would flicker against it as it passes their height on the way
- * up and down. It is not flagged `flat`, so it lifts with the rest of the field when hovered.
- */
+/** The field's floor: foam tiles and the tape between the wedges, as a flat sheet over the ground (it brings its own shadow catcher: `shadowSheet`). */
 function floorModel(): Group {
   const g = new Group();
   const { size, tiles, tape } = FLOOR;
@@ -108,7 +103,7 @@ function floorModel(): Group {
   sheet.position.y = SHEET_Y;
   g.add(sheet);
   g.add(box(size, 3, size, "#6d717e", 0, SHEET_Y - 0.02 - 3, 0)); // its top just under the sheet
-  g.userData.liftOverlay = { w: size, d: size, y: SHEET_Y }; // see Renderer3D.addLiftOverlay
+  g.userData.shadowSheet = { w: size, d: size, y: SHEET_Y }; // see stage.ts
   return g;
 }
 

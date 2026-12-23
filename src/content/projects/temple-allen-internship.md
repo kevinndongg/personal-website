@@ -1,7 +1,6 @@
 ---
 title: "Temple Allen Industries"
 image: "./temple-allen-internship.jpg"
-cardLogo: false
 alt: "Temple Allen Industries logo"
 summary: "Robotics Software development and tooling."
 role: "Robotics Software Intern"
@@ -10,8 +9,10 @@ organization: "Temple Allen Industries"
 location: "Rockville, MD"
 period: "May 2025 – Aug. 2025"
 techStack: ["C++", "Python", "OpenCV", "ROS 2", "rqt"]
-animation: "temple-allen-flight-path"
 order: 3
+cover: "./covers/temple-allen-internship.jpg"
+headline: "Better tools for building robots."
+hook: "I built ROS 2 tools for camera calibration and computer vision tuning that replaced slow manual work, and redesigned the state machine architecture."
 ---
 
 At Temple Allen, I worked on robotics software development and tooling in ROS 2.

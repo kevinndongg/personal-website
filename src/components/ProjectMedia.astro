@@ -1,0 +1,157 @@
+---
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { withBase } from "../lib/url";
+
+// A project's pictures and clips, halves two to a row. The clips play (muted) while they are in view.
+interface Props {
+  media: NonNullable<CollectionEntry<"projects">["data"]["media"]>;
+}
+
+const { media } = Astro.props;
+---
+
+<div class="media">
+  {
+    media.map((m) => (
+      <figure class:list={[m.size]}>
+        {m.type === "image" && <Image src={m.src} alt={m.alt} width={1200} />}
+        {m.type === "video" && (
+          <video
+            data-clip
+            src={withBase(m.src)}
+            poster={withBase(m.poster)}
+            width={m.width}
+            height={m.height}
+            aria-label={m.alt}
+            controls
+            muted
+            loop
+            playsinline
+            preload="none"
+          />
+        )}
+        {m.type === "youtube" && (
+          <a
+            class="youtube"
+            data-youtube={`https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0${m.start ? `&start=${m.start}` : ""}`}
+            href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`}
+            aria-label={`Play video: ${m.title}`}
+          >
+            <img src={withBase(m.poster)} alt="" loading="lazy" decoding="async" />
+            <span aria-hidden="true">▶ Play</span>
+          </a>
+        )}
+        {m.caption && <figcaption>{m.caption}</figcaption>}
+      </figure>
+    ))
+  }
+</div>
+
+<style>
+  .media {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-4);
+    align-items: start;
+    margin: var(--space-6) 0 var(--space-12);
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  .full {
+    grid-column: 1 / -1;
+  }
+
+  .media :is(img, video),
+  .media :global(iframe) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  .media :global(iframe) {
+    aspect-ratio: 16 / 9;
+  }
+
+  figcaption {
+    margin-top: var(--space-2);
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  .youtube {
+    position: relative;
+    display: block;
+  }
+
+  .youtube span {
+    position: absolute;
+    left: var(--space-3);
+    bottom: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-bg);
+    background: var(--color-text);
+    border-radius: 999px;
+  }
+
+  @media (max-width: 640px) {
+    .media {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  let observer: IntersectionObserver | undefined;
+
+  document.addEventListener("astro:page-load", () => {
+    // nothing is asked of YouTube until the picture is pressed
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-youtube]")) {
+      link.addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        const frame = document.createElement("iframe");
+        frame.src = link.dataset.youtube!;
+        frame.title = link.getAttribute("aria-label") ?? "Video";
+        frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        frame.allowFullscreen = true;
+        link.replaceWith(frame);
+      });
+    }
+
+    observer?.disconnect();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const stoppedByViewer = new WeakSet<HTMLVideoElement>();
+    const stoppedByUs = new WeakSet<HTMLVideoElement>();
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          const video = target as HTMLVideoElement;
+          if (isIntersecting) {
+            if (!stoppedByViewer.has(video)) void video.play().catch(() => {});
+          } else if (!video.paused) {
+            stoppedByUs.add(video);
+            video.pause();
+          }
+        }
+      },
+      { threshold: 0.4 }
+    );
+    for (const video of document.querySelectorAll<HTMLVideoElement>("[data-clip]")) {
+      // a pause we did not cause is the viewer's
+      video.addEventListener("pause", () => {
+        if (!stoppedByUs.delete(video)) stoppedByViewer.add(video);
+      });
+      video.addEventListener("play", () => stoppedByViewer.delete(video));
+      observer.observe(video);
+    }
+  });
+</script>

@@ -2,12 +2,11 @@
 import { ClientRouter } from "astro:transitions";
 import "@fontsource/figtree/500.css";
 import "@fontsource/figtree/600.css";
-import "@fontsource-variable/fraunces";
 import "@fontsource/goudy-bookletter-1911/400.css";
-import "@fontsource/caveat/latin-600.css";
 import "../styles/global.css";
 import { withBase } from "../lib/url";
 import SectionNav from "../components/SectionNav.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 
 interface Props {
   title: string;
@@ -17,7 +16,7 @@ interface Props {
 
 const {
   title,
-  description = "Robotics engineer — projects in autonomous systems, computer vision, and mechanical design.",
+  description = "Kevin Dong, a computer science student at Carnegie Mellon, building autonomous systems.",
   hideNav = false,
 } = Astro.props;
 ---
@@ -35,5 +34,18 @@ const {
   <body>
     {!hideNav && <SectionNav />}
     <slot />
+    {!hideNav && <SiteFooter />}
   </body>
 </html>
+
+<script>
+  // Cloudflare, which the site is served through, hides e-mail addresses from robots: a mailto: link arrives as
+  // /cdn-cgi/l/email-protection#(the address, each byte XORed with the first). Its own script puts them right, but only when a page
+  // is loaded whole, not when the router swaps one in, so the links are put right here too.
+  document.addEventListener("astro:page-load", () => {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href*="/cdn-cgi/l/email-protection#"]')) {
+      const bytes = (a.href.split("#")[1].match(/../g) ?? []).map((h) => parseInt(h, 16));
+      a.href = `mailto:${String.fromCharCode(...bytes.slice(1).map((b) => b ^ bytes[0]))}`;
+    }
+  });
+</script>

@@ -1,0 +1,59 @@
+---
+import { contactLinks } from "../lib/contact";
+import { withBase } from "../lib/url";
+---
+
+<footer class="container">
+  <p>Kevin Dong</p>
+  <ul>
+    <li><a href={withBase("workshop")}>3D workshop</a></li>
+    {
+      contactLinks.map((l) => {
+        const external = !l.href.startsWith("mailto:");
+        return (
+          <li>
+            <a href={l.href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
+              {l.label}
+            </a>
+          </li>
+        );
+      })
+    }
+  </ul>
+</footer>
+
+<style>
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  p {
+    margin: 0;
+    font-family: var(--font-name);
+    font-size: 1.1rem;
+    color: var(--color-text);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--color-text-muted);
+  }
+
+  a:hover {
+    color: var(--color-text);
+  }
+</style>

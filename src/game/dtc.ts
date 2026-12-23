@@ -176,9 +176,6 @@ export function dtcScene(ox: number, oy: number): Scene {
 
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: { x: ox + 24, y: oy + 50, w: 134, h: 62 },
-    labelAt: { x: ox + 100, y: oy + 24 },
-    labelHeight: 52, // clear of the tail's fin and the smoke
     height: 56, // the smoke
     props,
     decals,
