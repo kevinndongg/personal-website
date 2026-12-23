@@ -40,17 +40,36 @@ export interface NamePlace {
   size: number;
 }
 
-/** How far from the top the small name starts to turn into the large one: where that one would be level with the header by itself. */
-export const nameTravel = (large: NamePlace, small: NamePlace) => Math.max(1, large.middle - small.middle);
+/** What the name grows between: the two names, and what is round them (px, with the page at its top). */
+export interface NameRoom {
+  large: NamePlace;
+  small: NamePlace;
+  /** How tall the header is. */
+  bar: number;
+  /** Where the words under the large name start. */
+  words: number;
+  /** How far down the page is when the name starts to grow. */
+  start: number;
+}
+
+/** How far from the top the name leaves the header: where the large one would be level with it by itself. */
+export const nameTravel = ({ large, small }: NameRoom) => Math.max(1, large.middle - small.middle);
 
 /**
- * The name with the page scrolled down by `y`, while it grows (see `followName`). It moves with the page like everything round it, so it
- * never runs into what is under it, and on the way it grows and moves over from the small name's place to the large one's.
+ * The name with the page scrolled down by `y`, while it grows (see `followName`). That goes by where the page is and nothing else. It has
+ * a long way for it, so that a fast scroll still shows it growing: first within the header, no taller than that, as the words of the page
+ * go by under it. Once they are clear of the header it grows on into the room they leave, and moves with the page to the large one's place.
  */
-export function nameAt(y: number, large: NamePlace, small: NamePlace): NamePlace {
-  const k = Math.min(1, Math.max(0, y / nameTravel(large, small)));
-  const mix = (a: number, b: number) => a + (b - a) * k;
-  return { x: mix(large.x, small.x), middle: mix(large.middle, small.middle), size: mix(large.size, small.size) };
+export function nameAt(y: number, { large, small, bar, words, start }: NameRoom): NamePlace {
+  const clear = Math.min(start - 1, Math.max(1, words - bar));
+  const fits = Math.min(bar, (large.size + small.size) / 2);
+  const at = Math.min(start, Math.max(0, y));
+  const size =
+    at > clear
+      ? small.size + ((fits - small.size) * (start - at)) / (start - clear)
+      : fits + ((large.size - fits) * (clear - at)) / clear;
+  const k = (large.size - size) / (large.size - small.size || 1);
+  return { x: large.x + (small.x - large.x) * k, middle: Math.max(small.middle, large.middle - at), size };
 }
 
 /**
