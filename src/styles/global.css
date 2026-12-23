@@ -152,12 +152,13 @@ button:focus-visible {
   position: relative;
 }
 
-/* (exactly as long as the sections, and cut off at their end: the canvas is see-through, but what it lies over cannot be clicked) */
+/* (as long as the sections, so that the canvas stops where they end. Where they are shorter than the window it lies over what comes
+   next too, see-through: so it is never what is clicked, see game/stage.ts) */
 .stage > .view {
   position: absolute;
   inset: 0;
   z-index: 0;
-  overflow: clip;
+  pointer-events: none;
 }
 
 .stage canvas {
@@ -183,6 +184,7 @@ button:focus-visible {
 }
 
 .split > .copy {
+  cursor: auto;
   pointer-events: auto;
 }
 
