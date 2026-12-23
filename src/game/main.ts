@@ -71,6 +71,12 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   const canvas = root.querySelector<HTMLCanvasElement>("[data-canvas]")!;
   const labelsEl = root.querySelector<HTMLElement>("[data-labels]")!;
   const hint = root.querySelector<HTMLElement>("[data-hint]");
+  const linkList = root.querySelector<HTMLElement>(".fallback");
+  /** With a card (or the photo desk) open, the quick link goes, and Tab does not reach the hidden list of links behind it. */
+  const setCardOpen = (on: boolean) => {
+    root.classList.toggle("card-open", on);
+    if (linkList) linkList.inert = on;
+  };
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -286,6 +292,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
     else renderer.recallCar();
     zoomKey = ""; // `focus` frames the whole project: say again where the view should be zoomed to, if anywhere
     panel.open(zone, side);
+    setCardOpen(true);
     hoveredId = zone.id;
     hint?.classList.add("gone");
     renderer.setInvite(false);
@@ -301,6 +308,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
   }
 
   panel.onClose = () => {
+    setCardOpen(false);
     if (import.meta.env.DEV) watch = { t0: performance.now(), rows: [] };
     if (openZone?.kind === "gallery") {
       const rig = filmRig(openZone);
@@ -1037,6 +1045,7 @@ export function startGame(root: HTMLElement, intro: Intro | null = null): () => 
       rig.dispose?.();
     }
     panel.destroy();
+    setCardOpen(false);
     abort.abort();
     renderer.dispose();
     labels.forEach((el) => el.remove());

@@ -13,13 +13,22 @@ interface Props {
   title: string;
   description?: string;
   hideNav?: boolean;
+  /** The picture for link previews: a path under public/, or null for none (the default is the racecar, wrong for a page about something else). */
+  image?: string | null;
+  /** The page this one is a copy of, when it is one (/forest is the home page in another setting). */
+  canonicalPath?: string;
 }
 
 const {
   title,
-  description = "Robotics engineer — projects in autonomous systems, computer vision, and mechanical design.",
+  description = "Kevin Dong, computer science student at Carnegie Mellon. Robotics projects in localization, planning and computer vision.",
   hideNav = false,
+  image = "/media/cmr/skidpad-run.jpg",
+  canonicalPath,
 } = Astro.props;
+
+const canonical = new URL(canonicalPath ? withBase(canonicalPath) : Astro.url.pathname, Astro.site).href;
+const previewImage = image && new URL(withBase(image), Astro.site).href;
 ---
 
 <!doctype html>
@@ -30,6 +39,14 @@ const {
     <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kevin Dong" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {previewImage && <meta property="og:image" content={previewImage} />}
+    <meta name="twitter:card" content={previewImage ? "summary_large_image" : "summary"} />
     <ClientRouter />
   </head>
   <body>

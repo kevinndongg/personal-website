@@ -1,5 +1,6 @@
 ---
 import { withBase } from "../lib/url";
+import FtcGears from "./animations/FtcGears.astro";
 
 interface Props {
   slug: string;
@@ -11,22 +12,33 @@ interface Props {
   location?: string;
   period?: string;
   techStack?: string[];
+  links?: { paper?: string; repo?: string; demo?: string };
 }
 
-const { slug, title, summary, animation, role, organization, location, period, techStack } =
+const { slug, title, summary, animation, role, organization, location, period, techStack, links = {} } =
   Astro.props;
 
 const metaParts = [role, organization, location, period].filter(
   (v): v is string => Boolean(v)
 );
+
+const buttons = [
+  { label: "Read the paper", href: links.paper },
+  { label: "Source code", href: links.repo },
+  { label: "Live demo", href: links.demo },
+].filter((b) => b.href);
 ---
 
 <header class="hero">
-  <div class="hero-animation" data-animation={animation} aria-hidden="true">
-    <slot name="animation" />
-  </div>
+  {
+    animation === "ftc-gears" && (
+      <div class="hero-animation" aria-hidden="true">
+        <FtcGears />
+      </div>
+    )
+  }
   <div class="hero-text container">
-    <a class="back" href={`${withBase("")}#${slug}`}>← Back to all projects</a>
+    <a class="back" href={withBase("robotics")}>← All projects</a>
     <h1 transition:name={`project-title-${slug}`}>{title}</h1>
     <p>{summary}</p>
     {metaParts.length > 0 && <p class="meta">{metaParts.join(" · ")}</p>}
@@ -39,6 +51,10 @@ const metaParts = [role, organization, location, period].filter(
         </ul>
       )
     }
+    <p class="links">
+      {buttons.map((b) => <a class="button" href={b.href} target="_blank" rel="noopener noreferrer">{b.label}</a>)}
+      <a class="button quiet" href={`${withBase("")}#${slug}`}>See it in the workshop</a>
+    </p>
   </div>
 </header>
 
@@ -81,6 +97,29 @@ const metaParts = [role, organization, location, period].filter(
     font-family: var(--font-body);
     font-size: 0.85rem;
     color: var(--color-text-muted);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-6) 0 0;
+  }
+
+  .button {
+    padding: 10px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-bg);
+    background: var(--color-text);
+    border: 1px solid var(--color-text);
+    border-radius: 999px;
+  }
+
+  .button.quiet {
+    color: var(--color-text);
+    background: transparent;
+    border-color: var(--color-border);
   }
 
   .tech-stack {

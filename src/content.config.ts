@@ -44,6 +44,9 @@ const projects = defineCollection({
       problem: z.string().optional(),
       did: z.string().optional(),
       result: z.string().optional(),
+      // the cover on /robotics: a photo of the work (a path under public/), or, with no `image` either, a line of text
+      cardCover: z.string().optional(),
+      coverLabel: z.string().optional(),
       role: z.string().optional(),
       dateRange: z.string().optional(),
       organization: z.string().optional(),

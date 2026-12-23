@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "./BaseLayout.astro";
 import ProjectHero from "../components/ProjectHero.astro";
+import ProjectMedia from "../components/ProjectMedia.astro";
 import type { CollectionEntry } from "astro:content";
 import { withBase } from "../lib/url";
 
@@ -12,8 +13,9 @@ const { project } = Astro.props;
 ---
 
 <BaseLayout
-  title={`${project.data.title} — Kevin Dong`}
+  title={`${project.data.title} | Kevin Dong`}
   description={project.data.summary}
+  image={project.data.cardCover ?? null}
 >
   <ProjectHero
     slug={project.id}
@@ -25,19 +27,23 @@ const { project } = Astro.props;
     location={project.data.location}
     period={project.data.period}
     techStack={project.data.techStack}
-  >
-    <slot name="animation" slot="animation" />
-  </ProjectHero>
+    links={project.data.links}
+  />
   <main class="container project-body">
     <slot />
-    <a class="back-link" href={`${withBase("")}#${project.id}`}>← Back to all projects</a>
+    {project.data.media && <ProjectMedia media={project.data.media} />}
+    <a class="back-link" href={withBase("robotics")}>← All projects</a>
   </main>
 </BaseLayout>
 
 <style>
   .project-body {
-    padding: var(--space-8) 0 var(--space-16);
+    padding-block: var(--space-8) var(--space-16);
     max-width: 720px;
+  }
+
+  .project-body :global(:is(p, li)) {
+    color: var(--color-text);
   }
 
   .back-link {
