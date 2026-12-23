@@ -109,9 +109,6 @@ export function templeAllenScene(ox: number, oy: number): Scene {
 
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: { x: ox + 36, y: oy + 36, w: 120, h: 72 },
-    labelAt: { x: ox + 100, y: oy + 40 },
-    labelHeight: 42, // clear of the fuselage and the arm
     height: 36,
     props,
     decals,

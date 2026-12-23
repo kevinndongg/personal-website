@@ -2,12 +2,11 @@
 import { ClientRouter } from "astro:transitions";
 import "@fontsource/figtree/500.css";
 import "@fontsource/figtree/600.css";
-import "@fontsource-variable/fraunces";
 import "@fontsource/goudy-bookletter-1911/400.css";
-import "@fontsource/caveat/latin-600.css";
 import "../styles/global.css";
 import { withBase } from "../lib/url";
 import SectionNav from "../components/SectionNav.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 
 interface Props {
   title: string;
@@ -17,7 +16,7 @@ interface Props {
 
 const {
   title,
-  description = "Robotics engineer — projects in autonomous systems, computer vision, and mechanical design.",
+  description = "Kevin Dong, a computer science student at Carnegie Mellon, building autonomous systems.",
   hideNav = false,
 } = Astro.props;
 ---
@@ -35,5 +34,6 @@ const {
   <body>
     {!hideNav && <SectionNav />}
     <slot />
+    {!hideNav && <SiteFooter />}
   </body>
 </html>

@@ -1,0 +1,153 @@
+---
+import { getImage } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import FilmCanister from "./FilmCanister.astro";
+import { withBase } from "../lib/url";
+
+// The photos as a roll of film, pulled out of its canister as it scrolls into view. The strip scrolls sideways, and each frame
+// opens its photo.
+interface Props {
+  photos: CollectionEntry<"photos">[];
+}
+
+const { photos } = Astro.props;
+
+// (the shape comes from the image that is served, not from the photo itself: reading that would make Astro publish the original
+// too, 10-15 MB each)
+const frames = await Promise.all(
+  photos.map(async ({ id, data }) => {
+    const { src, attributes } = await getImage({ src: data.image, height: 520, quality: 75 });
+    return { id, src, alt: data.alt, width: Number(attributes.width), height: Number(attributes.height) };
+  })
+);
+---
+
+<div class="reel">
+  <div class="can"><FilmCanister /></div>
+  <div class="gate">
+    <!-- (the timeline is set here because the build folds it into the `animation` shorthand, where browsers do not take it) -->
+    <ol class="strip" style="animation-timeline: --reel">
+      {
+        frames.map((f, i) => (
+          <li>
+            <a href={withBase(`photography/${f.id}`)} style={`aspect-ratio: ${f.width} / ${f.height}`}>
+              <img src={f.src} alt={f.alt} width={f.width} height={f.height} loading="lazy" decoding="async" transition:name={`photo-${f.id}`} />
+            </a>
+            <span aria-hidden="true">{i + 1}</span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</div>
+
+<style>
+  .reel {
+    --u: clamp(1.45px, 0.17vw, 2.5px); /* one unit of the canister's drawing (FilmCanister.astro) */
+    --film: #0c0a09;
+    --band: calc(var(--u) * 13); /* the film above and below the photos, with the holes in it */
+    --film-h: calc(var(--u) * 126);
+    position: relative;
+    padding: var(--space-4) 0 var(--space-8);
+    margin-left: clamp(16px, 5vw, 88px);
+    view-timeline: --reel block;
+  }
+
+  .can {
+    position: relative;
+    z-index: 2; /* the film comes from behind the barrel */
+    width: max-content;
+    pointer-events: none;
+  }
+
+  /* the film starts under the barrel's right edge, just below its top face */
+  .gate {
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--u) * 82);
+    right: 0;
+    top: calc(var(--space-4) + var(--u) * 17.6);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  .strip {
+    /* the holes are openings in the film: the page shows through them */
+    --m: calc(var(--u) * 2.2);
+    --h: calc(var(--u) * 5);
+    --solid: linear-gradient(var(--film), var(--film));
+    --holes: repeating-linear-gradient(
+      90deg,
+      var(--film) 0 calc(var(--u) * 3.6),
+      transparent calc(var(--u) * 3.6) calc(var(--u) * 11.4),
+      var(--film) calc(var(--u) * 11.4) calc(var(--u) * 15)
+    );
+    display: flex;
+    gap: calc(var(--u) * 5);
+    width: max-content;
+    height: var(--film-h);
+    margin: 0;
+    padding: var(--band) calc(var(--u) * 24) var(--band) calc(var(--u) * 12);
+    list-style: none;
+    background:
+      var(--solid) 0 calc(var(--m) + var(--h)) / 100% calc(100% - 2 * (var(--m) + var(--h))) no-repeat,
+      var(--solid) 0 0 / 100% var(--m) no-repeat,
+      var(--holes) 0 var(--m) / 100% var(--h) no-repeat,
+      var(--solid) 0 100% / 100% var(--m) no-repeat,
+      var(--holes) 0 calc(100% - var(--m)) / 100% var(--h) no-repeat;
+  }
+
+  li {
+    position: relative;
+    height: 100%;
+  }
+
+  li a {
+    display: block;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  li a:focus-visible {
+    outline-color: #e8a33d;
+    outline-offset: 0;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--transition-medium);
+  }
+
+  li a:hover img {
+    transform: scale(1.03);
+  }
+
+  li span {
+    position: absolute;
+    left: 2px;
+    top: 100%;
+    font: 600 calc(var(--u) * 5) / 1.1 system-ui, sans-serif;
+    color: #e8a33d;
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .strip {
+        animation: pull linear both;
+        animation-range: entry 60% cover 55%;
+      }
+    }
+  }
+
+  @keyframes pull {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+</style>

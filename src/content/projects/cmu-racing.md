@@ -5,12 +5,16 @@ alt: "CMR logo"
 summary: "Localization and path planning for an autonomous racecar."
 role: "Localization Lead, path planning software"
 dateRange: "Carnegie Mellon University"
-expandable: true
 organization: "Carnegie Mellon Racing (Autonomous Formula Racing)"
 period: "Sept. 2025 – Present"
 techStack: ["C++", "Python", "Docker", "ROS 2"]
-animation: "racing-speed-lines"
-order: 2
+order: 1
+cover: "./covers/cmu-racing.jpg"
+headline: "A racecar that drives itself."
+hook: "I lead localization for Carnegie Mellon's driverless racecar: the software that works out where the car is on the track, in real time."
+stat:
+  value: "2nd"
+  label: "in driverless at FSAE Michigan 2026"
 media:
   - type: video
     src: "/media/cmr/skidpad-run.mp4"

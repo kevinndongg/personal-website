@@ -6,7 +6,6 @@ import { box, cyl, mesh, toon } from "./models";
 import { markMoving } from "./bake";
 import type { AnimCtx } from "./models";
 import type { Prop } from "./scenes";
-import type { Zone } from "./world";
 
 // Models for the construction site (see construction.ts): tower cranes and a mobile crane.
 // Same conventions as models.ts: 1 unit = 1 world px, origin at the footprint centre on the ground.
@@ -545,15 +544,9 @@ function workerModel(seed: number, name: string, route: Route, look: Look): Grou
  * The model for a construction-site prop id, or null when the id is not one of ours. `prop.seed` carries the project's
  * seed: it decides which way the site is mirrored, and the heights and pace of each crane.
  */
-export function constructionModel(id: string, w: number, d: number, prop: Prop, zones: Zone[]): Group | null {
+export function constructionModel(id: string, w: number, d: number, prop: Prop): Group | null {
   const seed = prop.seed ?? 0;
   const m = isMirrored(seed) ? -1 : 1;
-  // the project this prop stands in: its colour goes on the cabin roof and the sign
-  const owner = zones.find((z) => {
-    const a = z.scene.area;
-    return prop.x >= a.x && prop.x <= a.x + a.w && prop.y >= a.y && prop.y <= a.y + a.h;
-  });
-  const accent = owner?.accent ?? YELLOW;
   const r = (name: string, spread: number) => (siteRand(seed, `${name}-size`)() - 0.5) * 2 * spread;
   switch (id) {
     case "tcrane-a": // the tall one, pointing in over the structure
@@ -584,7 +577,7 @@ export function constructionModel(id: string, w: number, d: number, prop: Prop, 
     case "structure":
       return structureModel(seed, w, d);
     case "cabin":
-      return cabinModel(w, d, accent, m);
+      return cabinModel(w, d, YELLOW, m);
     case "pallet-a":
       return palletModel(w, d, "bricks");
     case "pallet-b":
@@ -592,7 +585,7 @@ export function constructionModel(id: string, w: number, d: number, prop: Prop, 
     case "fence":
       return fenceModel(w);
     case "hazardsign":
-      return hazardSignModel(accent);
+      return hazardSignModel(YELLOW);
   }
   return null;
 }

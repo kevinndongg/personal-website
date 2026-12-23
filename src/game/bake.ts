@@ -30,13 +30,13 @@ export function markMoving(model: Object3D, ...parts: Object3D[]): void {
 /**
  * Whether the model can be joined at all. What can change it, once it is built, is handed out through `userData` as functions
  * (`animate`, `pose`, `drive`, `setGlow`...), which hold on to its parts: such a model has to have said what moves (see
- * `markMoving`), and only its own group may carry the functions. One that lifts a sheet of its own (`liftOverlay`) is left alone.
+ * `markMoving`), and only its own group may carry the functions. One that lifts a sheet of its own (`shadowSheet`) is left alone.
  */
 function joinable(model: Object3D): boolean {
   let ok = true;
   model.traverse((o) => {
     for (const [key, value] of Object.entries(o.userData)) {
-      if (key === "liftOverlay" || (typeof value === "function" && !(o === model && model.userData.bakeable))) ok = false;
+      if (key === "shadowSheet" || (typeof value === "function" && !(o === model && model.userData.bakeable))) ok = false;
     }
   });
   return ok;
@@ -138,7 +138,7 @@ export function canJoinAcross(model: Object3D): boolean {
   let meshes = 0;
   model.traverse((o) => {
     for (const [key, value] of Object.entries(o.userData)) {
-      if (typeof value === "function" || MARKS.includes(key) || ["flat", "liftOverlay", "moves", "bakeable"].includes(key)) ok = false;
+      if (typeof value === "function" || MARKS.includes(key) || ["flat", "shadowSheet", "moves", "bakeable"].includes(key)) ok = false;
     }
     if (!o.visible) ok = false;
     const mesh = o as Mesh;

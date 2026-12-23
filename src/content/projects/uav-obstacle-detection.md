@@ -9,8 +9,13 @@ period: "June 2024 – Sept. 2024"
 techStack: ["OpenCV", "Python", "numpy", "PyTorch", "Ultralytics"]
 links:
   paper: "https://arc.aiaa.org/doi/abs/10.2514/6.2025-3521"
-animation: "uav-radar-sweep"
 order: 5
+cover: "./covers/uav-obstacle-detection.jpg"
+headline: "Safer landings for delivery drones."
+hook: "I compared two kinds of AI detector at spotting people, cars and bikes around a landing site, and co-authored the paper."
+stat:
+  value: "0.53 vs. 0.49"
+  label: "mAP@0.5, RT-DETR against YOLOv8"
 ---
 
 I co-authored an AIAA Aviation Forum paper on helping delivery drones land safely by detecting people, cars and bikes around the landing site.

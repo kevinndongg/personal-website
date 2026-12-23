@@ -1,0 +1,17 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/url";
+---
+
+<BaseLayout title="Page not found | Kevin Dong">
+  <main class="container page">
+    <h1>This page isn't here.</h1>
+    <p><a href={withBase("")}>Go to the home page</a></p>
+  </main>
+</BaseLayout>
+
+<style>
+  main {
+    min-height: 70vh;
+  }
+</style>

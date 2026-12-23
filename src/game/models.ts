@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
   ConeGeometry,
@@ -14,7 +13,7 @@ import {
   PlaneGeometry,
   RedFormat,
 } from "three";
-import type { BufferGeometry, Material, Vector3 } from "three";
+import type { BufferGeometry, Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import cmrLogo from "../content/projects/CMR_Logo.png";
 import { carWatch } from "./drive";
@@ -24,7 +23,6 @@ import type { WalkerPose } from "./errand";
 import { shade } from "./ground";
 import { GARAGE_DOOR } from "./scenes";
 import type { Footprint } from "./scenes";
-import type { Zone } from "./world";
 
 // All models: 1 unit = 1 world px, origin at the footprint center on the ground, +X = forward/east.
 
@@ -111,41 +109,6 @@ function disc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, 
     const half = Math.floor(Math.sqrt(r * r - y * y) + 0.5);
     ctx.fillRect(cx - half, cy + y, half * 2, 1);
   }
-}
-
-/** Material list for a box whose top face carries `top` (BoxGeometry order: +x -x +y -y +z -z). */
-function withTop(side: Material, top: Material): Material[] {
-  return [side, side, top, side, side, side];
-}
-
-// ---------------------------------------------------------------- roofs
-
-function zoneRoofTexture(w: number, d: number, zone: Zone): CanvasTexture {
-  const accent = zone.accent;
-  const dark = shade(accent, -0.35);
-  const light = shade(accent, 0.25);
-  const [c, ctx] = canvasOf(w, d);
-  fillRect(ctx, 0, 0, w, d, accent);
-  for (let y = 4; y < d; y += 4) fillRect(ctx, 0, y, w, 1, dark);
-  for (let x = 4; x < w; x += 8) fillRect(ctx, x, 0, 1, d, dark);
-  fillRect(ctx, 0, 0, w, 2, light);
-  fillRect(ctx, 0, d - 2, w, 2, dark);
-  const ex = Math.floor(w / 2);
-  const ey = Math.floor(d / 2);
-  disc(ctx, ex, ey, 14, "#16161d");
-  disc(ctx, ex, ey, 12, "#f4f4f4");
-  if (zone.kind === "gallery") {
-    disc(ctx, ex, ey, 8, "#2a2d38");
-    disc(ctx, ex, ey, 5, "#2f74e0");
-    fillRect(ctx, ex - 3, ey - 3, 2, 2, "#cfe6ff");
-  } else {
-    disc(ctx, ex, ey, 9, accent);
-    disc(ctx, ex, ey, 4, "#f4f4f4");
-    fillRect(ctx, ex - 1, ey - 11, 2, 22, accent);
-    fillRect(ctx, ex - 11, ey - 1, 22, 2, accent);
-    disc(ctx, ex, ey, 2, "#f4f4f4");
-  }
-  return nearestTexture(c);
 }
 
 // ---------------------------------------------------------------- buildings
@@ -294,29 +257,6 @@ export function garageModel(w: number, d: number): Group {
   return g;
 }
 
-/** Generic project building: grey walls, accent roof with an emblem, door and windows on the south face. */
-export function buildingModel(w: number, d: number, zone: Zone): Group {
-  const g = new Group();
-  const H = 34;
-  const hz = d / 2;
-  g.add(box(w, H, d, WALL, 0, 0, 0));
-  const rw = w + 4;
-  const rd = d + 4;
-  const top = new MeshToonMaterial({ map: zoneRoofTexture(rw, rd, zone), gradientMap: gradient });
-  const roof = mesh(new BoxGeometry(rw, 4, rd), top, 0, H + 2, 0);
-  roof.material = withTop(toon(shade(zone.accent, -0.3)), top);
-  g.add(roof);
-  // door + windows on the south (+z) face
-  g.add(box(18, 22, 1.5, "#16161d", 0, 0, hz + 0.5));
-  g.add(box(14, 20, 1.6, "#5a6a8a", 0, 0, hz + 0.9));
-  g.add(box(1.4, 20, 1.7, "#16161d", 0, 0, hz + 1));
-  for (const wx of [-w / 2 + 18, w / 2 - 18]) {
-    g.add(box(16, 12, 1.5, "#16161d", wx, 14, hz + 0.5));
-    g.add(box(14, 10, 1.6, "#8fdcff", wx, 15, hz + 0.9));
-  }
-  return g;
-}
-
 // ---------------------------------------------------------------- vehicles
 
 /** Number roundel on the nose: white disc, black ring, "46". */
@@ -413,41 +353,6 @@ export function formulaModel(): Group {
   const g = new Group();
   g.add(car);
 
-  // a soft halo on the floor under the car
-  const [halo, haloCtx] = canvasOf(128, 128);
-  const fade = haloCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  fade.addColorStop(0, "rgba(255,217,166,1)");
-  fade.addColorStop(0.55, "rgba(255,217,166,0.55)");
-  fade.addColorStop(1, "rgba(255,217,166,0)");
-  haloCtx.fillStyle = fade;
-  haloCtx.fillRect(0, 0, 128, 128);
-  const haloMat = new MeshBasicMaterial({
-    map: new CanvasTexture(halo),
-    transparent: true,
-    opacity: 0,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  });
-  const glow = new Mesh(new PlaneGeometry(72, 46), haloMat);
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.set(-0.5, 0.2, 0);
-  glow.renderOrder = 1;
-  glow.userData.noPick = true; // (never something to click: the hit box below is the click area)
-  glow.visible = false;
-  g.add(glow);
-
-  /** The hover glow, `amount` 0..1: the pool of light on the floor under the car comes up (a gentle pulse, so it reads as live). The car itself does not light up. */
-  g.userData.setGlow = (amount: number, t: number) => {
-    haloMat.opacity = amount * (0.7 + 0.15 * Math.sin(t * 4));
-    glow.visible = amount > 0.001;
-  };
-
-  // An invisible box a little bigger than the car (about 4 px all round, at the car's scale): where it can be hovered and
-  // clicked, so the thin wings and wheels are not fiddly to hit. It is never drawn, but rays still hit it.
-  const hit = new Mesh(new BoxGeometry(55, 14.5, 32), new MeshBasicMaterial({ visible: false }));
-  hit.position.set(-0.5, 7.25, 0);
-  g.add(hit);
-  markMoving(g, glow); // (the lap moves the whole car; only the halo is shown and hidden)
   return g;
 }
 
@@ -796,10 +701,7 @@ export function extinguisherModel(): Group {
 /** Animation context handed to `userData.animate` callbacks each frame. */
 export interface AnimCtx {
   t: number; // seconds (0 when reduced motion is on)
-  hover: number; // 0..1, how hovered this model's project box is
-  focus: number; // 0..1, eased: how far the camera has zoomed into this model's project (0 on the map)
-  pixel: number; // world height of one rendered pixel, for stepping motion in whole pixels
-  view: Vector3; // the way the camera looks from (a unit vector from the map's centre to the camera); read only
+  pixel: number; // a small step (map px), for motion that goes in steps
 }
 
 /** Team box truck (no trailer): white box, red band, checkered cab. +x = front (cab), length w, width d. */
@@ -927,44 +829,11 @@ export function cookModel(): Group {
   return g;
 }
 
-/** Warm wood grain for the side of the slab the map sits on (tiles horizontally). */
-export function woodTexture(): CanvasTexture {
-  const w = 512;
-  const h = 64;
-  const [c, ctx] = canvasOf(w, h);
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, "#b07a49");
-  grad.addColorStop(1, "#7d522f");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-  let seed = 11;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  // long grain streaks, lighter and darker
-  for (let i = 0; i < 90; i++) {
-    const y = rand() * h;
-    const x = rand() * w;
-    const len = 40 + rand() * 220;
-    ctx.fillStyle = rand() < 0.55 ? "rgba(60,32,14,0.20)" : "rgba(235,190,130,0.16)";
-    ctx.fillRect(x, y, len, 1 + (rand() < 0.2 ? 1 : 0));
-    if (x + len > w) ctx.fillRect(x - w, y, len, 1);
-  }
-  // a lit top edge and a shaded bottom edge, so it reads as a rounded board rather than a flat band
-  ctx.fillStyle = "rgba(255,226,170,0.35)";
-  ctx.fillRect(0, 0, w, 3);
-  ctx.fillStyle = "rgba(30,14,4,0.35)";
-  ctx.fillRect(0, h - 4, w, 4);
-  return new CanvasTexture(c);
-}
-
 /** Build the model for a scene prop id, sized to its collision footprint. */
-export function createModel(id: string, footprint: Footprint | undefined, zones: Zone[]): Group {
+export function createModel(id: string, footprint: Footprint | undefined): Group {
   const w = footprint?.kind === "rect" ? footprint.w : 0;
   const d = footprint?.kind === "rect" ? footprint.h : 0;
   if (id === "garage") return garageModel(w, d);
-  if (id.startsWith("bld:")) return buildingModel(w, d, zones.find((z) => z.id === id.slice(4))!);
   if (id.startsWith("cone-")) return coneModel(id.slice(5));
   if (id.startsWith("person-")) return personModel(id.slice(7));
   if (id.startsWith("sit-")) return sittingPersonModel(id.slice(4));

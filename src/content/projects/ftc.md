@@ -5,14 +5,16 @@ alt: "Blu Cru logo"
 summary: "Full stack software development for autonomous & teleoperated robot. "
 role: "Team Captain, Software Lead"
 dateRange: "High School"
-expandable: true
 organization: "FIRST Tech Challenge, team 6417 (Int'l Robotics Competition)"
-cardBrand: "FIRST Tech Challenge"
-cardNote: "Blu Cru, #6417"
 period: "Sept. 2022 – Aug. 2025"
 techStack: ["Java", "OpenCV", "Python"]
-animation: "ftc-gears"
 order: 4
+cover: "./covers/ftc.jpg"
+headline: "Three seasons, all the way to Worlds."
+hook: "I captained our robotics team and wrote the robot's full software: vision, arm kinematics, localization and autonomous routines."
+stat:
+  value: "7th of 7,000+"
+  label: "teams worldwide, at our highest"
 media:
   - type: image
     src: "./ftc-object-detection-camera.jpg"

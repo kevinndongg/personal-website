@@ -1,7 +1,9 @@
 ---
-import BaseLayout from "./BaseLayout.astro";
-import ProjectHero from "../components/ProjectHero.astro";
+import { getCollection } from "astro:content";
 import type { CollectionEntry } from "astro:content";
+import { Image } from "astro:assets";
+import BaseLayout from "./BaseLayout.astro";
+import Stage from "../components/Stage.astro";
 import { withBase } from "../lib/url";
 
 interface Props {
@@ -9,42 +11,139 @@ interface Props {
 }
 
 const { project } = Astro.props;
+const { title, summary, role, organization, location, period, techStack = [], links = {}, cover, stat } = project.data;
+
+const facts = [role, organization, [location, period].filter(Boolean).join(" · ")].filter(Boolean);
+const buttons = [
+  { label: "Read the paper", href: links.paper },
+  { label: "Source code", href: links.repo },
+  { label: "Live demo", href: links.demo },
+].filter((b) => b.href);
+
+const all = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+const next = all[(all.findIndex((p) => p.id === project.id) + 1) % all.length];
 ---
 
-<BaseLayout
-  title={`${project.data.title} — Kevin Dong`}
-  description={project.data.summary}
->
-  <ProjectHero
-    slug={project.id}
-    title={project.data.title}
-    summary={project.data.summary}
-    animation={project.data.animation}
-    role={project.data.role}
-    organization={project.data.organization}
-    location={project.data.location}
-    period={project.data.period}
-    techStack={project.data.techStack}
-  >
-    <slot name="animation" slot="animation" />
-  </ProjectHero>
-  <main class="container project-body">
-    <slot />
-    <a class="back-link" href={`${withBase("")}#${project.id}`}>← Back to all projects</a>
+<BaseLayout title={`${title} | Kevin Dong`} description={summary}>
+  <main>
+    <Stage>
+      <header class="split" data-scene={project.id}>
+        <div class="frame" data-frame>
+          {cover && <Image src={cover} alt="" width={1000} loading="lazy" />}
+        </div>
+        <div class="copy">
+          <a class="back" href={`${withBase("")}#${project.id}`}>← All projects</a>
+          <h1>{title}</h1>
+          <p class="summary">{summary}</p>
+          {
+            stat && (
+              <p class="stat">
+                <strong>{stat.value}</strong> {stat.label}
+              </p>
+            )
+          }
+          <ul class="facts">{facts.map((f) => <li>{f}</li>)}</ul>
+          <ul class="stack">{techStack.map((t) => <li class="tag">{t}</li>)}</ul>
+          {
+            buttons.length > 0 && (
+              <p class="actions">
+                {buttons.map((b) => (
+                  <a class="button" href={b.href} target="_blank" rel="noopener noreferrer">
+                    {b.label}
+                  </a>
+                ))}
+              </p>
+            )
+          }
+        </div>
+      </header>
+    </Stage>
+
+    <article class="container">
+      <slot />
+      <a class="next" href={withBase(`projects/${next.id}`)}>
+        <span>Next project</span>
+        {next.data.title} →
+      </a>
+    </article>
   </main>
 </BaseLayout>
 
 <style>
-  .project-body {
-    padding: var(--space-8) 0 var(--space-16);
-    max-width: 720px;
+  .split {
+    min-height: 88vh;
   }
 
-  .back-link {
+  .back {
     display: inline-block;
+    margin-bottom: var(--space-6);
+    font-size: 0.92rem;
+    color: var(--color-text-muted);
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 3.8vw, 3.5rem);
+    text-wrap: balance;
+  }
+
+  .summary {
+    font-size: 1.2rem;
+  }
+
+  .stat strong {
+    color: var(--color-text);
+  }
+
+  .facts,
+  .stack {
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+  }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  article {
+    max-width: 768px;
+    padding-block: var(--space-8) var(--space-16);
+    font-size: 1.08rem;
+    line-height: 1.65;
+  }
+
+  article :global(h2) {
+    margin-top: var(--space-12);
+    font-size: 1.7rem;
+  }
+
+  article :global(h3) {
     margin-top: var(--space-8);
-    font-family: var(--font-body);
+    font-size: 1.25rem;
+  }
+
+  article :global(ul) {
+    padding-left: 1.2em;
+    color: var(--color-text-muted);
+  }
+
+  .next {
+    display: block;
+    margin-top: var(--space-16);
+    padding-top: var(--space-6);
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--color-text);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .next span {
+    display: block;
+    font-size: 0.92rem;
     font-weight: 500;
-    font-size: 0.9rem;
+    color: var(--color-text-muted);
   }
 </style>

@@ -1,5 +1,5 @@
 ---
-// The 35 mm film canister of the loading screen (see pages/index.astro, styles/intro.css, game/intro.ts), as one vector
+// The 35 mm film canister the photos on the home page come out of (see FilmStrip.astro), as one vector
 // drawing, so that its ellipses, curves, type and shading are exact.
 //
 // It is drawn in units, `W` across the barrel (so the radius `R` is `W / 2`). The proportions are those of a real
@@ -184,7 +184,7 @@ const knobTop = (((TOP - SPOOL - MIN_Y) / VIEW_H) * 100).toFixed(3);
 const knobWidth = (((KNOB_R * 2) / VIEW_W) * 100).toFixed(3);
 ---
 
-<div class="intro-roll" data-intro-roll aria-hidden="true" style={`--k:${K}; --knob-top:${knobTop}%; --knob-w:${knobWidth}%; --aspect:${(VIEW_W / VIEW_H).toFixed(4)}; --knob-ar:${(1 / K).toFixed(4)}`}>
+<div class="canister" aria-hidden="true" style={`--k:${K}; --knob-top:${knobTop}%; --knob-w:${knobWidth}%; --aspect:${(VIEW_W / VIEW_H).toFixed(4)}; --knob-ar:${(1 / K).toFixed(4)}`}>
   <svg class="can-art" viewBox={`${-MARGIN} ${MIN_Y} ${VIEW_W} ${VIEW_H}`}>
     <defs>
       <clipPath id="fc-body"><path d={bodyPath}></path></clipPath>
@@ -299,6 +299,41 @@ const knobWidth = (((KNOB_R * 2) / VIEW_W) * 100).toFixed(3);
   <!-- the knob on the stub: a window onto a strip of its frames, each the face as it looks at that angle, already squashed
        to the tilt's ellipse (see the top of this file) -->
   <span class="can-knob" style={`--frames:${KNOB_FRAMES}`}>
-    <span class="can-disc" data-intro-disc data-frames={KNOB_FRAMES} style={`background-image:url("${knobStrip}")`}></span>
+    <span class="can-disc" style={`background-image:url("${knobStrip}")`}></span>
   </span>
 </div>
+
+<style>
+  /* `--u` is one unit of the drawing (the barrel is 82 across, and the drawing, with its margins, 90 by 166.8) */
+  .canister {
+    position: relative;
+    width: calc(var(--u) * 90);
+    aspect-ratio: var(--aspect);
+  }
+
+  .can-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* the knob: a window onto a strip of its frames, each the face already squashed to the tilt's ellipse */
+  .can-knob {
+    position: absolute;
+    left: 50%;
+    top: var(--knob-top);
+    width: var(--knob-w);
+    aspect-ratio: var(--knob-ar);
+    transform: translate(-50%, -50%);
+    overflow: hidden;
+  }
+
+  .can-disc {
+    display: block;
+    width: calc(var(--frames) * 100%);
+    height: 100%;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+</style>

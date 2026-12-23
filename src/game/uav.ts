@@ -156,9 +156,6 @@ export function uavScene(ox: number, oy: number): Scene {
 
   return {
     area: { x: ox, y: oy, w: W, h: H },
-    building: { x: ox + 10, y: oy + 30, w: 156, h: 90 },
-    labelAt: { x: ox + 80, y: oy + 14 },
-    labelHeight: 40,
     height: 34,
     props,
     decals,
