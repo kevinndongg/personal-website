@@ -31,11 +31,15 @@ import {
   WebGLRenderer,
 } from "three";
 import type { Group, Object3D } from "three";
+import { holdPath } from "../lib/hold";
 import { buildCameraTile } from "./omcamera";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
 import { VIEW_H, buildWelcome } from "./welcome";
 import type { VehicleId, Welcome } from "./welcome";
+
+// (not in every browser yet, nor in TypeScript's own types)
+declare const ViewTimeline: new (options: { subject: Element; axis: string }) => AnimationTimeline;
 
 // Colors are authored as plain sRGB hex values; lighting is tuned by eye, so no color management.
 ColorManagement.enabled = false;
@@ -243,6 +247,7 @@ export function startStage(root: HTMLElement): () => void {
   const { canvas, camera, sun, scenes, build, fit, trim, render } = mine;
   const holder = root.querySelector<HTMLElement>(".view")!;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stacked = matchMedia("(max-width: 860px)"); // (the page puts each scene above its text: see global.css)
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -359,10 +364,11 @@ export function startStage(root: HTMLElement): () => void {
     }
   }
 
+  const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio; // (on a whole pixel, to stay sharp)
+
   /** Where every section is now. */
   function measure(): Placed[] {
     const stage = root.getBoundingClientRect();
-    const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio; // (on a whole pixel, to stay sharp)
     return panels.map((panel) => {
       const r = panel.frame.getBoundingClientRect();
       // (rounded so that it comes out the same wherever the page is scrolled to)
@@ -476,6 +482,28 @@ export function startStage(root: HTMLElement): () => void {
     }
   }
 
+  let holds: Animation[] = [];
+
+  /**
+   * Has each project's model settle in the middle of the window for a moment (see lib/hold.ts). The browser moves the pictures itself
+   * as it scrolls, so this costs no drawing and is never late. Where it cannot, the models just stay with their sections.
+   */
+  function hold() {
+    for (const h of holds) h.cancel();
+    holds = [];
+    if (reduceMotion || stacked.matches || !("ViewTimeline" in window)) return;
+    const tall = document.documentElement.clientHeight;
+    for (const { panel, y, w, h } of measure()) {
+      if (panel.id === "welcome" || w === 0) continue;
+      const rest = tall / 2 - y; // where its canvas starts in the window while it holds
+      // (the last one goes with its section, or it would lie over what comes after the stage)
+      const path = holdPath(h, tall, snap(rest) - rest, panel !== panels[panels.length - 1]);
+      const frames = path.map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
+      const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
+      for (const el of [panel.picture.canvas, ...panel.parts]) holds.push(el.animate(frames, { timeline, fill: "both" }));
+    }
+  }
+
   // ---- the page
 
   function resize() {
@@ -484,6 +512,7 @@ export function startStage(root: HTMLElement): () => void {
     const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * screen)));
     ratio = Math.max(Math.min(1, full), full * mine.detail);
     placeVehicles();
+    hold();
   }
 
   /** Lays the welcome out for this window, and puts the page's links over the vehicles. */
@@ -572,6 +601,7 @@ export function startStage(root: HTMLElement): () => void {
     abort.abort();
     cancelAnimationFrame(raf);
     observer.disconnect();
+    for (const h of holds) h.cancel();
     for (const { picture } of panels) picture.canvas.width = 0; // (lets go of its memory now, not whenever the page is collected)
   };
 }
