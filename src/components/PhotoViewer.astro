@@ -43,7 +43,7 @@ const photos = await Promise.all(
     <div class="window" data-window>
       {
         photos.map((p, i) => (
-          <a href={withBase(`photography/${p.id}`)} data-photo data-title={p.title} data-place={p.place} hidden={i > 0} draggable="false">
+          <a href={withBase(`photography/${p.id}`)} data-photo data-title={p.title} data-place={p.place} hidden={i > 0} draggable="false" style={`--shape: ${Number(p.width) / Number(p.height)}`}>
             <img
               src={p.src}
               srcset={p.srcset}
@@ -56,6 +56,7 @@ const photos = await Promise.all(
               draggable="false"
               transition:name={`photo-${p.id}`}
             />
+            <span class="number" aria-hidden="true">{i + 1}</span>
           </a>
         ))
       }
@@ -145,30 +146,64 @@ const photos = await Promise.all(
     white-space: nowrap;
   }
 
-  /* the photos go by in here, side by side like frames on a roll */
+  /* the photos go by in here, each on its own piece of film */
   .window {
     position: relative;
-    height: min(58vh, 37vw);
+    height: min(62vh, 40vw);
     overflow: hidden;
+    container-type: size;
     touch-action: pan-y pinch-zoom;
   }
 
+  /* 35 mm film: a band above and below the photo with the sprocket holes in it, which are openings (the page shows through) */
   .window a {
+    --film: #0c0a09;
+    --band: 8cqh;
+    --side: 2.4cqh;
+    --edge: calc(var(--band) * 0.125); /* film outside the holes, so that they are holes and not notches */
+    --hole: calc(var(--band) * 0.3);
+    --photo-h: min(100cqh - 2 * var(--band), (100cqw - 2 * var(--side)) / var(--shape)); /* as big as fits */
+    --solid: linear-gradient(var(--film), var(--film));
+    --holes: linear-gradient(90deg, var(--film) 21%, transparent 21% 79%, var(--film) 79%);
     position: absolute;
-    inset: 0;
+    left: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: calc(var(--photo-h) * var(--shape) + 2 * var(--side));
+    height: calc(var(--photo-h) + 2 * var(--band));
+    padding: var(--band) var(--side);
+    /* (`round`: a whole number of holes, however long the piece is; the parts overlap by a pixel, so that no line shows between them) */
+    background:
+      var(--solid) 0 50% / 100% calc(100% - 2 * (var(--edge) + var(--hole)) + 2px) no-repeat,
+      var(--solid) 0 0 / 100% calc(var(--edge) + 1px) no-repeat,
+      var(--holes) 0 var(--edge) / calc(var(--band) * 0.95) var(--hole) round no-repeat,
+      var(--holes) 0 calc(100% - var(--edge)) / calc(var(--band) * 0.95) var(--hole) round no-repeat,
+      var(--solid) 0 100% / 100% calc(var(--edge) + 1px) no-repeat;
   }
 
   .window a[hidden] {
     display: none;
   }
 
-  /* (whatever its shape, a photo keeps to the left and stands on its caption) */
+  .window a:focus-visible {
+    outline: 3px solid #e8a33d;
+    outline-offset: -3px;
+  }
+
   .window img {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
-    object-position: left bottom;
+    object-fit: cover;
+  }
+
+  .number {
+    position: absolute;
+    left: var(--side);
+    bottom: calc(var(--band) * 0.4);
+    font: 600 calc(var(--band) * 0.5) / 1 system-ui, sans-serif;
+    color: #e8a33d;
+    opacity: 0.85;
   }
 
   .under {
@@ -232,7 +267,7 @@ const photos = await Promise.all(
     }
 
     .window {
-      height: min(52svh, 74vw);
+      height: min(56svh, 78vw);
     }
   }
 </style>
@@ -252,7 +287,7 @@ const photos = await Promise.all(
     const image = (i: number) => photos[(i + n) % n].querySelector("img")!;
     let shown = 0; // the photo in the window: behind `at` while the next one is still loading
 
-    /** Puts photo `at` in the window: the film moves on (1), back (-1), or (0) it is just there. */
+    /** Puts photo `at` in the window: the film moves on (1) or back (-1), or (0) it is just there. */
     function show(direction: number) {
       const from = photos[shown];
       const to = photos[at];
@@ -267,9 +302,10 @@ const photos = await Promise.all(
       image(at + 1).loading = image(at - 1).loading = "eager"; // (the ones it can go to next)
       if (!direction || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const timing = { duration: 480, easing: "cubic-bezier(0.6, 0, 0.2, 1)" };
+      const across = direction * frame.clientWidth; // (from right outside the window, and all the way out of it)
       from.hidden = false;
-      to.animate({ transform: [`translateX(${direction * 104}%)`, "none"] }, timing);
-      from.animate({ transform: ["none", `translateX(${direction * -104}%)`] }, timing).onfinish = () => {
+      to.animate({ transform: [`translateX(${across}px)`, "none"] }, timing);
+      from.animate({ transform: ["none", `translateX(${-across}px)`] }, timing).onfinish = () => {
         from.hidden = from !== photos[shown];
       };
     }
