@@ -1,7 +1,7 @@
 let stop: (() => void) | undefined;
 
 /** How long a glide takes (ms): longer the further it goes, so that what it passes can be seen, but never a wait. */
-export const glideTime = (distance: number, screen: number) => Math.min(1800, 600 + 300 * (Math.abs(distance) / screen));
+export const glideTime = (distance: number, screen: number) => Math.min(1000, 400 + 150 * (Math.abs(distance) / screen));
 
 /** Slow at both ends. */
 export const glideEase = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);

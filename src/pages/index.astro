@@ -61,6 +61,11 @@ const skills = [
             <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
           </div>
         </div>
+        <a class="more" href="#projects" aria-label="Scroll to projects">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 9 7 7 7-7" />
+          </svg>
+        </a>
       </header>
 
       <div id="projects">
@@ -231,6 +236,47 @@ const skills = [
 
   .vehicle:hover {
     text-decoration: none;
+  }
+
+  /* the hint that there is more below */
+  .more {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    color: var(--color-text-muted);
+    border-radius: 999px;
+    pointer-events: auto;
+    transition: color var(--transition-fast);
+  }
+
+  .more:hover {
+    color: var(--color-text);
+  }
+
+  .more svg {
+    animation: nudge 2.4s ease-in-out infinite;
+  }
+
+  @keyframes nudge {
+    0%,
+    50%,
+    100% {
+      transform: translateY(-3px);
+    }
+    25% {
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .more svg {
+      animation: none;
+    }
   }
 
   .project {
