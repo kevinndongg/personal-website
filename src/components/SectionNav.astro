@@ -43,7 +43,11 @@ const isHome = here === home.replace(/\/$/, "");
     transition: transform 280ms cubic-bezier(0.3, 0, 0.1, 1);
   }
 
-  /* its background, on a layer of its own so that it can fade */
+  /*
+    Its background, on a layer of its own so that it can fade. It and the small name belong to the header that comes back (`data-bar`):
+    they are put on while it is out of sight, all at once, and fade only where it comes to rest at the top. A header leaving the top goes as
+    it is, with neither.
+  */
   .site-nav::before {
     content: "";
     position: absolute;
@@ -51,11 +55,14 @@ const isHome = here === home.replace(/\/$/, "");
     z-index: -1;
     background: color-mix(in srgb, var(--color-bg) 82%, transparent);
     backdrop-filter: blur(14px);
-    transition: opacity 200ms ease;
+  }
+
+  .site-nav:not([data-bar])::before {
+    opacity: 0;
   }
 
   .site-nav[data-state="top"]::before {
-    opacity: 0;
+    transition: opacity 200ms ease;
   }
 
   .site-nav[data-state="away"] {
@@ -67,9 +74,17 @@ const isHome = here === home.replace(/\/$/, "");
     transform: none;
   }
 
-  .home[data-state="top"] .name {
+  .site-nav[data-state="away"]:has(:focus-visible)::before {
+    opacity: 1;
+  }
+
+  .home:not([data-bar]) .name {
     visibility: hidden;
     opacity: 0;
+  }
+
+  .home[data-state="top"] .name {
+    transition: opacity 200ms ease, visibility 200ms;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -84,7 +99,6 @@ const isHome = here === home.replace(/\/$/, "");
     font-family: var(--font-name);
     font-size: 1.25rem;
     white-space: nowrap;
-    transition: opacity 200ms ease, visibility 200ms;
   }
 
   ul {
@@ -136,7 +150,9 @@ const isHome = here === home.replace(/\/$/, "");
     () => {
       if (!nav?.isConnected) return;
       const state = follow.move(scrollY, document.documentElement.scrollHeight - innerHeight);
-      if (nav.dataset.state !== state) nav.dataset.state = state;
+      if (nav.dataset.state === state) return;
+      nav.dataset.state = state;
+      if (state !== "away") nav.toggleAttribute("data-bar", state === "back"); // (going away, it keeps the look it has)
     },
     { passive: true }
   );
