@@ -6,7 +6,7 @@ import { bakeStatic } from "./bake";
 import { csRobotModel } from "./ftccsrobot";
 import { ppRobotModel } from "./ftcpprobot";
 import { robotModel } from "./ftcrobot";
-import { coneModel, formulaModel } from "./models";
+import { formulaModel } from "./models";
 import { shadowCatcher } from "./tile";
 import { droneModel } from "./uavmodels";
 import type { DronePose } from "./uavflight";
@@ -73,13 +73,6 @@ export function buildWelcome(): Welcome {
     { model: add(csRobotModel()), spot: spots.robots, dx: 9, dz: 4, scale: 3, heading: 2.1, from: { x: 1, z: 0 }, delay: 1.2, seconds: 1.8 },
     { model: add(ppRobotModel()), spot: spots.robots, dx: 1, dz: -11, scale: 3, heading: 1.6, from: { x: 1, z: 0 }, delay: 1.8, seconds: 1.8 },
   ];
-  // a few cones down either side of the car's way in, which stand there from the start
-  const cones = [-34, -10, 14].flatMap((a) =>
-    (["b", "y"] as const).map((colour) => {
-      const side = colour === "b" ? -17 : 17;
-      return { model: add(coneModel(colour)), dx: along.x * a - along.z * side, dz: along.z * a + along.x * side };
-    })
-  );
   const drone = add(droneModel());
   const setFlight = drone.children[0].userData.setFlight as (p: DronePose) => void;
 
@@ -101,11 +94,6 @@ export function buildWelcome(): Welcome {
       Object.assign(spots.robots, narrow ? { u: 0.75, v: 0.88 } : { u: 0.85, v: 0.76 });
       Object.assign(spots.drone, narrow ? { u: 0.78, v: 0.23 } : { u: 0.83, v: 0.4 });
       droneHeight = HOVER * k;
-      for (const c of cones) {
-        const p = place(spots.car);
-        c.model.position.set(p.x + c.dx * 2.7 * k, 0, p.z + c.dz * 2.7 * k);
-        c.model.scale.setScalar(2.4 * k);
-      }
     },
     update(t, dt, still) {
       for (const m of movers) {

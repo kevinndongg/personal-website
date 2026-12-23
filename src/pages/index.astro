@@ -145,10 +145,19 @@ const skills = [
     pointer-events: none;
   }
 
+  /* the photo beside the name, as one block: the photo is about as tall as the text next to it */
   .intro {
+    --photo: clamp(150px, 15vw, 212px);
     position: relative;
-    max-width: 480px;
-    text-align: center;
+    display: grid;
+    grid-template-columns: var(--photo) auto;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: clamp(20px, 2.6vw, 38px);
+    margin-bottom: 5vh; /* (a little above the middle, clear of the vehicles) */
+  }
+
+  .intro > * {
+    grid-column: 2;
   }
 
   .intro :is(a, h1, p, .portrait) {
@@ -156,11 +165,12 @@ const skills = [
   }
 
   /* the photo, cropped to the face */
-  .portrait {
+  .intro > .portrait {
     position: relative;
-    width: 148px;
-    height: 148px;
-    margin: 0 auto var(--space-6);
+    grid-area: 1 / 1 / -1 / 2;
+    align-self: center;
+    width: var(--photo);
+    height: var(--photo);
     overflow: hidden;
     border-radius: 50%;
   }
@@ -175,21 +185,25 @@ const skills = [
   }
 
   h1 {
+    align-self: end;
     margin-bottom: var(--space-3);
     font-family: var(--font-name);
-    font-size: clamp(3rem, 6.4vw, 5.2rem);
+    font-size: clamp(2.7rem, 5.6vw, 5rem);
     font-weight: 400;
     line-height: 1;
+    white-space: nowrap;
   }
 
+  /* (two lines, about as wide as the name) */
   .intro p {
-    font-size: clamp(1.1rem, 1.5vw, 1.3rem);
-    text-wrap: balance;
+    max-width: 20.2em;
+    margin-bottom: var(--space-3);
+    font-size: 1.1rem;
+    line-height: 1.45;
   }
 
   .intro ul {
     display: flex;
-    justify-content: center;
     gap: var(--space-6);
     margin: 0;
     padding: 0;
@@ -337,11 +351,32 @@ const skills = [
     }
   }
 
+  /* on a phone the photo and the name share a row, and the rest runs under both */
   @media (max-width: 560px) {
-    .portrait {
-      width: 116px;
-      height: 116px;
-      margin-bottom: var(--space-4);
+    .intro {
+      --photo: 88px;
+      grid-template-columns: var(--photo) auto;
+      grid-template-rows: auto;
+      column-gap: var(--space-4);
+      align-items: center;
+    }
+
+    .intro > .portrait {
+      grid-area: 1 / 1;
+    }
+
+    h1 {
+      align-self: center;
+      margin: 0;
+      font-size: clamp(2.2rem, 11.5vw, 3rem);
+    }
+
+    .intro > :is(p, ul) {
+      grid-column: 1 / -1;
+    }
+
+    .intro p {
+      margin-top: var(--space-4);
     }
   }
 </style>
