@@ -6,6 +6,7 @@ The home page is one long scroll: a welcome, a screen for each project with its 
 
 - `src/content/projects/`: one file per project. `headline`, `hook` and `stat` are its home page screen, `order` its place, and the text below is its full page.
 - `src/game/stage.ts`: the single 3D canvas behind the page. `tile.ts` builds a project's scene, `welcome.ts` the vehicles round the welcome, `omcamera.ts` the camera beside the photos, and `world.ts` says which scene goes with which project (a new one gets a construction site).
+- `src/workshop/`: the original home page, a 3D workshop to explore, kept as it was at `/workshop`. It has its own copy of the scenes, so changes to `src/game` do not reach it; the project text and photos are shared.
 
 ## 🚀 Project Structure
 

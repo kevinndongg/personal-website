@@ -13,7 +13,7 @@ const nodeModules = entry.slice(0, entry.lastIndexOf('node_modules') + 'node_mod
 export default defineConfig({
   site: 'https://kevin-dong.com',
   prefetch: true,
-  // the 3D map and the plain list of projects were pages of their own; the home page is both now
-  redirects: { '/world': '/', '/forest': '/', '/robotics': '/' },
+  // (the workshop used to live at /world; the plain list of projects is the home page now)
+  redirects: { '/world': '/workshop', '/forest': '/', '/robotics': '/' },
   vite: { server: { fs: { allow: [process.cwd(), nodeModules] } } },
 });
