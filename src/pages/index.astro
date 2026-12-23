@@ -66,6 +66,7 @@ const skills = [
             <path d="m5 9 7 7 7-7" />
           </svg>
         </a>
+        <noscript><style is:inline>.welcome .more { visibility: visible !important; opacity: 1 !important; transform: none !important; }</style></noscript>
       </header>
 
       <div id="projects">
@@ -238,7 +239,7 @@ const skills = [
     text-decoration: none;
   }
 
-  /* the hint that there is more below */
+  /* the hint that there is more below: it comes up once the vehicles are in their places (game/stage.ts), or at once if there are none */
   .more {
     position: absolute;
     bottom: 12px;
@@ -251,7 +252,17 @@ const skills = [
     color: var(--color-text-muted);
     border-radius: 999px;
     pointer-events: auto;
-    transition: color var(--transition-fast);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 500ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.3, 1), color var(--transition-fast);
+  }
+
+  .welcome[data-arrived] .more,
+  :global(.no-webgl) .more {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
   }
 
   .more:hover {
@@ -274,6 +285,10 @@ const skills = [
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .more {
+      transition: none;
+    }
+
     .more svg {
       animation: none;
     }

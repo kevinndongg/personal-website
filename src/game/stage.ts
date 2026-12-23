@@ -249,6 +249,7 @@ export function startStage(root: HTMLElement): () => void {
 
   function drawWelcome(d: Drawn, welcome: Welcome, time: number, dt: number) {
     welcome.update(time, dt, reduceMotion);
+    if (reduceMotion || time >= welcome.arrived) d.panel.el.dataset.arrived = ""; // (the page then shows its arrow)
     show(welcome.group);
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);

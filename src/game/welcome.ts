@@ -42,6 +42,8 @@ const easeOut = (u: number) => 1 - Math.pow(1 - u, 3);
 
 export interface Welcome {
   group: Group;
+  /** When everything has come to its place (seconds in). */
+  arrived: number;
   /** Places everything for a window `viewW` view units across; `depth` is how many units on the ground one up the screen is. */
   layout: (viewW: number, depth: number) => void;
   /** Moves everything to where it is `t` seconds in (`still`: straight to its place). */
@@ -81,10 +83,13 @@ export function buildWelcome(): Welcome {
   let deep = 1;
   const place = (s: Spot) => ({ x: (s.u - 0.5) * width, z: (s.v - 0.5) * VIEW_H * deep });
   const HOVER = 34;
+  const DRONE_DELAY = 0.7;
+  const DRONE_SECONDS = 2.4;
   let droneHeight = HOVER;
 
   return {
     group,
+    arrived: Math.max(DRONE_DELAY + DRONE_SECONDS, ...movers.map((m) => m.delay + m.seconds)),
     layout(viewW, depth) {
       width = viewW;
       deep = depth;
@@ -104,7 +109,7 @@ export function buildWelcome(): Welcome {
         m.model.rotation.y = -m.heading;
         m.model.scale.setScalar(m.scale * k);
       }
-      const u = still ? 1 : easeOut(Math.min(1, Math.max(0, (t - 0.7) / 2.4)));
+      const u = still ? 1 : easeOut(Math.min(1, Math.max(0, (t - DRONE_DELAY) / DRONE_SECONDS)));
       const p = place(spots.drone);
       const drift = still ? 0 : 1;
       drone.position.set(
