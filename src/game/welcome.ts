@@ -75,7 +75,7 @@ export function buildWelcome(): Welcome {
     { model: add(csRobotModel()), spot: spots.robots, dx: 9, dz: 4, scale: 3, heading: 2.1, from: { x: 1, z: 0 }, delay: 1.2, seconds: 1.8 },
     { model: add(ppRobotModel()), spot: spots.robots, dx: 1, dz: -11, scale: 3, heading: 1.6, from: { x: 1, z: 0 }, delay: 1.8, seconds: 1.8 },
   ];
-  const drone = add(droneModel());
+  const drone = add(droneModel({ calmProps: true }));
   const setFlight = drone.children[0].userData.setFlight as (p: DronePose) => void;
 
   let k = 1; // everything is smaller on a small window
