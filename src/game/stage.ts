@@ -12,7 +12,8 @@
 //   <div data-stage>
 //     <div class="view"></div> (where the canvases go)
 //     <section data-scene="welcome"> ...links to the vehicles: <a data-vehicle="car">... </section>
-//     <section data-scene="(a project's id)"> <div data-frame></div> ...text... </section>
+//     <section data-scene="(a project's id)"> <div data-frame> <a data-open>(over its model)</a> </div> ...text...
+//       <button data-lap>(sends its car round)</button> </section>
 //     <section data-scene="camera"> <div data-frame> ...buttons over its controls: <button data-part="lever">... </div> ... </section>
 //       (it winds when a `wind` event reaches the section, with the direction, 1 or -1, as its `detail`)
 import {
@@ -87,6 +88,9 @@ interface Panel {
   el: HTMLElement;
   /** The buttons over parts of its scene. */
   parts: HTMLElement[];
+  /** The link over its model, and the button that sends its car round a lap. */
+  open: HTMLElement | null;
+  lap: HTMLElement | null;
   frame: HTMLElement;
   /** What the page shows of it: the picture last drawn, which stays there while it is off screen. */
   picture: CanvasRenderingContext2D;
@@ -258,6 +262,8 @@ export function startStage(root: HTMLElement): () => void {
     fixed: el.dataset.scene === "camera",
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
+    open: el.querySelector<HTMLElement>("[data-open]"),
+    lap: el.querySelector<HTMLElement>("[data-lap]"),
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
     picture: holder.appendChild(document.createElement("canvas")).getContext("2d")!,
     top: -1,
@@ -348,6 +354,18 @@ export function startStage(root: HTMLElement): () => void {
     aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp, d.pw / ratio, d.ph / ratio);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
     if (tile.spots) placeParts(d, tile.spots, upp);
+    const { open, lap } = d.panel;
+    if (open) {
+      // (as big as the model is at rest, in the middle of the frame like it)
+      const w = `${Math.round((box.x1 - box.x0) / upp)}px`;
+      const h = `${Math.round((box.y1 - box.y0) / upp)}px`;
+      if (open.style.width !== w) open.style.width = w;
+      if (open.style.height !== h) open.style.height = h;
+    }
+    if (lap) {
+      const out = String(tile.driving?.() ?? false);
+      if (lap.getAttribute("aria-disabled") !== out) lap.setAttribute("aria-disabled", out);
+    }
     light(center, Math.hypot(tile.w, tile.d) / 2 + tile.height * 0.5);
     render(tile.group);
   }
@@ -430,7 +448,6 @@ export function startStage(root: HTMLElement): () => void {
 
   let last = performance.now();
   let raf = 0;
-  let front: Panel | undefined; // the section nearest the middle of the window
   let allBuilt = false;
   let gaps: number[] = []; // between the latest frames (ms)
 
@@ -455,9 +472,6 @@ export function startStage(root: HTMLElement): () => void {
 
     if (seen.length) {
       watch(gap);
-      front = seen.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
-      const cursor = front.built?.tile?.drive && !reduceMotion ? "pointer" : "";
-      if (root.style.cursor !== cursor) root.style.cursor = cursor;
       trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
     }
 
@@ -490,7 +504,8 @@ export function startStage(root: HTMLElement): () => void {
 
   /**
    * Has each project's model settle in the middle of the window for a moment (see lib/hold.ts). The browser moves the pictures itself
-   * as it scrolls, so this costs no drawing and is never late. Where it cannot, the models just stay with their sections.
+   * as it scrolls, so this costs no drawing and is never late. Where it cannot, the models just stay with their sections. The link
+   * over a model goes with it.
    */
   function hold() {
     const tall = document.documentElement.clientHeight;
@@ -503,11 +518,11 @@ export function startStage(root: HTMLElement): () => void {
     if (now === held) return;
     held = now;
     for (const h of holds) h.cancel();
-    holds = which.map(({ panel, y, h }) => {
+    holds = which.flatMap(({ panel, y, h }) => {
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
       const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
-      return panel.picture.canvas.animate(frames, { timeline, fill: "both" });
+      return [panel.picture.canvas, panel.open].flatMap((el) => el?.animate(frames, { timeline, fill: "both" }) ?? []);
     });
   }
 
@@ -548,16 +563,6 @@ export function startStage(root: HTMLElement): () => void {
 
   const observer = new ResizeObserver(resize);
   observer.observe(holder);
-  // (the canvases let clicks through, since they can lie over the page's text: what is clicked is the stage itself, wherever there is
-  // nothing of the page's own)
-  root.addEventListener(
-    "click",
-    (e) => {
-      if (reduceMotion || (e.target as Element).closest("a, button, .copy")) return;
-      front?.built?.tile?.drive?.();
-    },
-    { signal }
-  );
 
   /** Puts a scene that can be drawn in its section. */
   function settle(panel: Panel, built: Built) {
@@ -565,6 +570,10 @@ export function startStage(root: HTMLElement): () => void {
     if (built.welcome) placeVehicles();
     const { tile } = built;
     if (!tile) return;
+    if (panel.lap && tile.drive && !reduceMotion) {
+      panel.lap.addEventListener("click", () => tile.drive?.(), { signal });
+      panel.lap.dataset.ready = ""; // (the page then shows it)
+    }
     panel.el.addEventListener("wind", (e) => tile.wind?.((e as CustomEvent<number>).detail), { signal });
     for (const el of panel.parts) {
       el.addEventListener("pointerenter", () => tile.hover?.(el.dataset.part), { signal });

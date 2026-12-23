@@ -26,7 +26,8 @@ export function lapCurve(path: { x: number; y: number }[]) {
 
 /**
  * Makes `model` follow `path` (world px; its first and last points are where it is parked) on its own every so often.
- * `model.userData.drive()` starts a lap on demand, and returns whether it did (false while one is already under way).
+ * `model.userData.drive()` starts a lap on demand, and returns whether it did (false while one is already under way);
+ * `model.userData.driving()` says whether one is.
  */
 export function attachLap(model: Group, path: { x: number; y: number }[]) {
   const curve = lapCurve(path);
@@ -42,6 +43,8 @@ export function attachLap(model: Group, path: { x: number; y: number }[]) {
     requested = true;
     return true;
   };
+
+  model.userData.driving = () => start >= 0 || requested;
 
   carWatch.driving = false;
 

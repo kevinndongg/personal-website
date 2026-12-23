@@ -70,6 +70,8 @@ export interface Tile {
   animators: ((c: AnimCtx) => void)[];
   /** Sends the scene's car round its lap, when it has one (false while it is already out). */
   drive?: () => boolean;
+  /** Whether it is out on one, or about to be. */
+  driving?: () => boolean;
   /** How far down it goes below the ground (the slab, unless it says otherwise), and how steeply it is seen (radians). */
   base?: number;
   tilt?: number;
@@ -207,7 +209,10 @@ export function buildTile(projectId: string): Tile {
       catcher.position.y = sheet.y + 0.02;
       model.add(catcher);
     }
-    if (typeof model.userData.drive === "function") tile.drive = model.userData.drive;
+    if (typeof model.userData.drive === "function") {
+      tile.drive = model.userData.drive;
+      tile.driving = model.userData.driving;
+    }
     model.traverse((o) => {
       if (typeof o.userData.animate === "function") tile.animators.push(o.userData.animate);
     });

@@ -42,6 +42,7 @@ const projects = defineCollection({
       headline: z.string(),
       hook: z.string(),
       stat: z.object({ value: z.string(), label: z.string() }).optional(),
+      lap: z.boolean().optional(), // its scene has a car that can be sent round a lap: gives it a button
       cover: image().optional(), // a still, shown where the live scene cannot be
       location: z.string().optional(),
       period: z.string().optional(),

@@ -138,6 +138,22 @@ button:focus-visible {
   background: var(--color-text);
 }
 
+/* the button that sends a scene's car round: only there once it can, see game/stage.ts (its place is kept, so nothing moves) */
+.lap {
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.lap:not([data-ready]) {
+  visibility: hidden;
+}
+
+.lap[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -152,8 +168,8 @@ button:focus-visible {
   position: relative;
 }
 
-/* (a scene can lie over what is next to its section, see-through: so it is never what is clicked, see game/stage.ts, which also
-   reads the window's height from the min-height here) */
+/* (a scene can lie over what is next to its section, see-through: so it is never what is clicked, the page's own links and buttons
+   are, see `.open`; game/stage.ts also reads the window's height from the min-height here) */
 .stage > .view {
   position: absolute;
   inset: 0;
@@ -182,13 +198,24 @@ button:focus-visible {
 }
 
 .split > .copy {
-  cursor: auto;
   pointer-events: auto;
 }
 
 /* where the scene is drawn */
 .frame {
+  position: relative;
   height: min(74vh, 60vw);
+}
+
+/* a link over a scene's model, which game/stage.ts makes as big as the model */
+.frame > .open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: auto;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .frame > img {
