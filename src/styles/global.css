@@ -152,14 +152,20 @@ button:focus-visible {
   position: relative;
 }
 
-.stage > canvas {
+/* (exactly as long as the sections, and cut off at their end: the canvas is see-through, but what it lies over cannot be clicked) */
+.stage > .view {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+}
+
+.stage canvas {
   position: sticky;
   top: 0;
-  z-index: 0;
   display: block;
   width: 100%;
   height: 100vh;
-  margin-bottom: -100vh;
 }
 
 .split {
@@ -192,7 +198,7 @@ button:focus-visible {
   object-fit: contain;
 }
 
-.no-webgl > canvas {
+.no-webgl > .view {
   display: none;
 }
 

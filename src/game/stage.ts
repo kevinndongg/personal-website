@@ -4,7 +4,7 @@
 //
 // In the page:
 //   <div data-stage>
-//     <canvas data-canvas>
+//     <div class="view"><canvas data-canvas></div>
 //     <section data-scene="welcome"> ...links to the vehicles: <a data-vehicle="car">... </section>
 //     <section data-scene="(a project's id)"> <div data-frame></div> ...text... </section>
 //     <section data-scene="camera"> <div data-frame> ...buttons over its controls: <button data-part="lever">... </div> ... </section>

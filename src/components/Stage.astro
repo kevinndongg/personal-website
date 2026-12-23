@@ -3,10 +3,10 @@
 ---
 
 <div class="stage" data-stage>
-  <canvas data-canvas aria-hidden="true"></canvas>
+  <div class="view"><canvas data-canvas aria-hidden="true"></canvas></div>
   <slot />
 </div>
-<noscript><style is:inline>.stage > canvas { display: none; } .frame > img { display: block !important; }</style></noscript>
+<noscript><style is:inline>.stage > .view { display: none; } .frame > img { display: block !important; }</style></noscript>
 
 <script>
   let stop: (() => void) | undefined;

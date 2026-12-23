@@ -37,3 +37,15 @@ const {
     {!hideNav && <SiteFooter />}
   </body>
 </html>
+
+<script>
+  // Cloudflare, which the site is served through, hides e-mail addresses from robots: a mailto: link arrives as
+  // /cdn-cgi/l/email-protection#(the address, each byte XORed with the first). Its own script puts them right, but only when a page
+  // is loaded whole, not when the router swaps one in, so the links are put right here too.
+  document.addEventListener("astro:page-load", () => {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href*="/cdn-cgi/l/email-protection#"]')) {
+      const bytes = (a.href.split("#")[1].match(/../g) ?? []).map((h) => parseInt(h, 16));
+      a.href = `mailto:${String.fromCharCode(...bytes.slice(1).map((b) => b ^ bytes[0]))}`;
+    }
+  });
+</script>
