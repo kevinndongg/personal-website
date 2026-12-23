@@ -130,6 +130,22 @@ const skills = [
   </main>
 </BaseLayout>
 
+<script>
+  // The welcome is passed when it no longer reaches into the lower half of the window: half way to the first project.
+  const passing = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) (e.target as HTMLElement).toggleAttribute("data-passed", !e.isIntersecting);
+    },
+    { rootMargin: "-50% 0px 0px 0px" }
+  );
+
+  document.addEventListener("astro:page-load", () => {
+    passing.disconnect();
+    const welcome = document.querySelector(".welcome");
+    if (welcome) passing.observe(welcome);
+  });
+</script>
+
 <style>
   /*
     The welcome: the name at the left with the car under it, the photo in the middle, the drone and the robots at the right. The
@@ -263,6 +279,13 @@ const skills = [
     visibility: visible;
     opacity: 1;
     transform: none;
+  }
+
+  /* (half way to the first project it has done its work: see the script) */
+  .welcome[data-passed] .more {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 180ms ease, visibility 180ms;
   }
 
   .more:hover {
