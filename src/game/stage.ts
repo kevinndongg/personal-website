@@ -486,25 +486,29 @@ export function startStage(root: HTMLElement): () => void {
   }
 
   let holds: Animation[] = [];
+  let held = ""; // what they were made for
 
   /**
    * Has each project's model settle in the middle of the window for a moment (see lib/hold.ts). The browser moves the pictures itself
    * as it scrolls, so this costs no drawing and is never late. Where it cannot, the models just stay with their sections.
    */
   function hold() {
-    for (const h of holds) h.cancel();
-    holds = [];
-    if (reduceMotion || stacked.matches || !("ViewTimeline" in window)) return;
     const tall = document.documentElement.clientHeight;
-    for (const { panel, y, w, h } of measure()) {
-      if (panel.id === "welcome" || panel.fixed || w === 0) continue;
+    const can = !reduceMotion && !stacked.matches && "ViewTimeline" in window;
+    // (not the last one: it goes with its section, or it would lie over what comes after the stage)
+    const last = panels[panels.length - 1];
+    const which = can ? measure().filter(({ panel, w }) => panel.id !== "welcome" && !panel.fixed && panel !== last && w > 0) : [];
+    // (made again only if they would come out different: a model can jump as its animation is replaced)
+    const now = JSON.stringify([tall, ...which.map(({ panel, y, h }) => [panel.id, y, h])]);
+    if (now === held) return;
+    held = now;
+    for (const h of holds) h.cancel();
+    holds = which.map(({ panel, y, h }) => {
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
-      // (the last one goes with its section, or it would lie over what comes after the stage)
-      const path = holdPath(h, tall, snap(rest) - rest, panel !== panels[panels.length - 1]);
-      const frames = path.map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
+      const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
-      holds.push(panel.picture.canvas.animate(frames, { timeline, fill: "both" }));
-    }
+      return panel.picture.canvas.animate(frames, { timeline, fill: "both" });
+    });
   }
 
   // ---- the page
