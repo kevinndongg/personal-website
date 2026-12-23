@@ -3,7 +3,7 @@
 ---
 
 <div class="stage" data-stage>
-  <div class="view"><canvas data-canvas aria-hidden="true"></canvas></div>
+  <div class="view" aria-hidden="true"></div>
   <slot />
 </div>
 <noscript><style is:inline>.stage > .view { display: none; } .frame > img { display: block !important; }</style></noscript>
@@ -25,7 +25,7 @@
 
   const find = () => document.querySelector<HTMLElement>("[data-stage]");
 
-  // Between pages the 3D view is moved into the new one before it is shown, so the scene never goes away.
+  // Between pages the scene is drawn in the new one before it is shown, so it never goes away.
   document.addEventListener("astro:after-swap", () => {
     const root = find();
     if (!root) stage?.closeStage();
