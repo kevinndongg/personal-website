@@ -222,3 +222,8 @@ button:focus-visible {
     height: min(46svh, 92vw);
   }
 }
+
+/* (a section a link has gone to: the focus is there for the keyboard to go on from, see lib/glide.ts) */
+:is(section, div)[tabindex="-1"]:focus {
+  outline: none;
+}

@@ -148,6 +148,7 @@ const isHome = here === home.replace(/\/$/, "");
 </style>
 
 <script>
+  import { glideTo } from "../lib/glide";
   import { followName, followScroll, nameAt, nameTravel } from "../lib/header";
   import type { NamePlace } from "../lib/header";
 
@@ -216,7 +217,7 @@ const isHome = here === home.replace(/\/$/, "");
       if (!nav?.classList.contains("home") || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       history.replaceState(history.state, "", location.pathname + location.search);
-      scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      glideTo(0);
     });
   }
 
