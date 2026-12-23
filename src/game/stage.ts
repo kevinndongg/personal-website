@@ -1,6 +1,11 @@
-// The live 3D view behind the page. One canvas, as big as the window, stays put (it is `position: sticky`) while the page's sections
-// scroll over it; every section that has a scene says where it goes with a `data-frame` element, and the scene is drawn there. Two
-// can be on screen at once, one leaving as the next comes in: they are drawn one after the other into the same picture.
+// The live 3D view behind the page. One canvas, somewhat taller than the window, lies behind the page's sections; every section that
+// has a scene says where it goes with a `data-frame` element, and the scene is drawn there. Two can be on screen at once, one leaving
+// as the next comes in: they are drawn one after the other into the same picture.
+//
+// The canvas is part of the page, not pinned to the window: each frame it is moved to where the window is, and drawn for that place.
+// The browser scrolls without waiting for us, so a pinned canvas would always show its scenes a frame or more behind the text. This
+// way what is drawn scrolls along with the text whatever we do, and all that can come late is the next move, which the part of the
+// canvas outside the window leaves time for.
 //
 // In the page:
 //   <div data-stage>
@@ -21,9 +26,10 @@ import {
   Scene,
   Texture,
   Vector3,
+  WebGLRenderTarget,
   WebGLRenderer,
 } from "three";
-import type { Group } from "three";
+import type { Group, Object3D } from "three";
 import { buildCameraTile } from "./omcamera";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
@@ -39,12 +45,15 @@ const WELCOME_TILT = deg(40);
 /** A scene is seen a little from the right, and turns as its section scrolls through the window. */
 const YAW = deg(17);
 const YAW_SWEEP = deg(20);
-/** How far a section can scroll (in windows) before its scene starts to move with it. */
-const DWELL = 0.12;
+/** How far outside the window (in windows) a scene's frame can be and still be drawn: what stands in it can reach out of it a bit. */
+const REACH = 0.1;
+/** The same on the side the page is scrolling toward, where the browser may already have scrolled further than we know. */
+const REACH_AHEAD = 0.35;
+const SCROLL_REST = 200; // ms without scrolling after which the page is at rest
 const CAMERA_FAR = 1500;
 /** The light: from up, left and in front (as a direction). */
 const SUN = new Vector3(-300, 330, 250).normalize();
-const MAX_PIXELS = 4.2e6; // the canvas never has more than this, however big or dense the screen
+const MAX_PIXELS = 4.2e6; // the window's part of the canvas never has more than this, however big or dense the screen
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const ENTER_SECONDS = 0.8;
 
@@ -112,8 +121,36 @@ function createView(canvas: HTMLCanvasElement) {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
+  // (three would work out where everything is in every scene, hidden ones too, each time one is drawn: see `render`)
+  scene.updateMatrixWorld(true);
+  scene.matrixWorldAutoUpdate = false;
 
   const scenes = new Map<string, Built>();
+
+  /** Draws one of the scenes, and nothing of the others. */
+  function render(group: Group) {
+    for (const b of scenes.values()) b.group.visible = b.group === group;
+    group.updateMatrixWorld();
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    renderer.render(scene, camera);
+  }
+
+  /** Draws all of a scene once where nobody sees it, so that its textures and shapes are on the GPU before it scrolls into view. */
+  function warm(group: Group) {
+    const culled: Object3D[] = [];
+    group.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+    });
+    const target = new WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(target);
+    render(group);
+    renderer.setRenderTarget(null);
+    target.dispose();
+    for (const o of culled) o.frustumCulled = true;
+  }
+
   /** The scene for a section, built the first time it is asked for. */
   function build(id: string): Built {
     const old = scenes.get(id);
@@ -129,7 +166,11 @@ function createView(canvas: HTMLCanvasElement) {
       () => {}
     );
     const built: Built = { tile, welcome, group, time: 0, ready: compiled, isReady: false };
-    built.ready = compiled.then(() => void (built.isReady = true));
+    built.ready = compiled.then(() => {
+      if (renderer.getContext().isContextLost()) return; // (the stage was closed meanwhile)
+      warm(group);
+      built.isReady = true;
+    });
     scenes.set(id, built);
     return built;
   }
@@ -151,7 +192,7 @@ function createView(canvas: HTMLCanvasElement) {
     renderer.forceContextLoss();
   }
 
-  return { canvas, renderer, scene, camera, sun, scenes, build, dispose };
+  return { canvas, renderer, camera, sun, scenes, build, render, dispose };
 }
 
 let view: ReturnType<typeof createView> | undefined;
@@ -168,10 +209,10 @@ export function closeStage(): void {
  */
 export function startStage(root: HTMLElement): () => void {
   const place = root.querySelector<HTMLCanvasElement>("[data-canvas]")!;
-  const { canvas, renderer, scene, camera, sun, scenes, build } = (view ??= createView(place));
+  const { canvas, renderer, camera, sun, scenes, build, render } = (view ??= createView(place));
   if (canvas !== place) place.replaceWith(canvas);
+  canvas.style.transform = "";
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stacked = matchMedia("(max-width: 860px)"); // (the page puts each scene above its text: see global.css)
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -184,8 +225,9 @@ export function startStage(root: HTMLElement): () => void {
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
 
-  let width = 1; // css px
-  let height = 1;
+  let width = 0; // the canvas, in css px
+  let height = 0;
+  let screen = 1; // how tall the window is
 
   // ---- the camera and the light
 
@@ -243,20 +285,15 @@ export function startStage(root: HTMLElement): () => void {
 
   const center = new Vector3();
 
-  function show(group: Group) {
-    for (const b of scenes.values()) b.group.visible = b.group === group;
-  }
-
   function drawWelcome(d: Drawn, welcome: Welcome, time: number, dt: number) {
     welcome.update(time, dt, reduceMotion);
     if (reduceMotion || time >= welcome.arrived) d.panel.el.dataset.arrived = ""; // (the page then shows its arrow)
-    show(welcome.group);
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);
     aim(center, 0, WELCOME_TILT, upp, d.x, d.y);
     light(center, Math.hypot(d.w * upp, VIEW_H / Math.sin(WELCOME_TILT)) / 2 + 40);
     renderer.clearDepth();
-    renderer.render(scene, camera);
+    render(welcome.group);
   }
 
   function drawTile(d: Drawn, tile: Tile, time: number) {
@@ -271,23 +308,20 @@ export function startStage(root: HTMLElement): () => void {
     const late = Math.pow(1 - panel.enter, 3) * (d.x + d.w * 0.75); // (still sliding in: see `enter`)
     aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp - late, d.y + (box.y0 + box.y1) / 2 / upp);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
-    if (tile.spots) placeParts(panel, tile.spots, upp);
-    show(tile.group);
+    if (tile.spots) placeParts(d, tile.spots, upp);
     light(center, Math.hypot(tile.w, tile.d) / 2 + tile.height * 0.5);
     renderer.clearDepth();
-    renderer.render(scene, camera);
+    render(tile.group);
   }
 
   /** Keeps the page's buttons over the parts of the scene they stand for. */
-  function placeParts(panel: Panel, spots: NonNullable<Tile["spots"]>, upp: number) {
-    const from = canvas.getBoundingClientRect();
-    const to = panel.frame.getBoundingClientRect();
-    for (const el of panel.parts) {
+  function placeParts(d: Drawn, spots: NonNullable<Tile["spots"]>, upp: number) {
+    for (const el of d.panel.parts) {
       const spot = spots[el.dataset.part!];
       if (!spot) continue;
       corner.copy(spot.at).project(camera);
-      const x = ((corner.x + 1) / 2) * width + from.left - to.left;
-      const y = ((1 - corner.y) / 2) * height + from.top - to.top;
+      const x = ((corner.x + 1) / 2) * width - (d.x - d.w / 2);
+      const y = ((1 - corner.y) / 2) * height - (d.y - d.h / 2);
       const size = Math.max(44, (2 * spot.r) / upp);
       el.hidden = false;
       el.style.width = el.style.height = `${size.toFixed(1)}px`;
@@ -295,25 +329,39 @@ export function startStage(root: HTMLElement): () => void {
     }
   }
 
-  /** Which sections are on screen, and where their scenes go. */
-  function onScreen(): Drawn[] {
-    const c = canvas.getBoundingClientRect();
-    if (c.bottom <= 0 || c.top >= innerHeight) return [];
-    // side by side, a scene holds still for a moment as its section passes the middle; stacked, it moves with its text
-    const dwell = stacked.matches ? 0 : DWELL;
-    const drawn: Drawn[] = [];
-    for (const panel of panels) {
-      const r = panel.frame.getBoundingClientRect();
-      if (r.bottom < -height * 0.35 || r.top > height * 1.35 || r.width === 0) continue;
-      const off = (r.top + r.height / 2 - height / 2) / height;
-      const hold = panel.id === "welcome" ? 0 : dwell;
-      const eased = (Math.sign(off) * Math.max(0, Math.abs(off) - hold)) / (1 - hold);
-      let y = height / 2 + eased * height - c.top;
-      // (at the end of the page's 3D part the canvas scrolls away with the last section: the scene goes with it, no lower)
-      if (c.top < 0 && hold) y = Math.min(y, height / 2);
-      drawn.push({ panel, x: r.left + r.width / 2 - c.left, y, w: r.width, h: r.height, off });
-    }
-    return drawn;
+  let scrolled = scrollY;
+  let scrolledAt = -Infinity; // when it last scrolled
+  let heading = 0; // and which way: 1 down, -1 up
+
+  /** Moves the canvas to where the window is. Returns which sections are on screen, and where on the canvas their scenes go. */
+  function onScreen(now: number): Drawn[] {
+    if (scrollY !== scrolled) {
+      heading = Math.sign(scrollY - scrolled);
+      scrolled = scrollY;
+      scrolledAt = now;
+    } else if (now - scrolledAt > SCROLL_REST) heading = 0;
+    const above = screen * (heading < 0 ? REACH_AHEAD : REACH);
+    const below = screen * (heading > 0 ? REACH_AHEAD : REACH);
+
+    // (everything is measured before the canvas is moved, so that the page is laid out only once)
+    const stage = root.getBoundingClientRect();
+    const near = panels
+      .map((panel) => ({ panel, r: panel.frame.getBoundingClientRect() }))
+      .filter(({ r }) => r.bottom >= -above && r.top <= screen + below && r.width > 0);
+    if (!near.length) return []; // (the canvas stays where it was, with what was last drawn on it still in its place)
+
+    // as much of it above the window as below, but never outside the stage; on a whole pixel of the screen, to stay sharp
+    const wanted = Math.max(0, Math.min(-stage.top - (height - screen) / 2, stage.height - height));
+    const top = Math.round(wanted * devicePixelRatio) / devicePixelRatio;
+    canvas.style.transform = `translateY(${top}px)`;
+    return near.map(({ panel, r }) => ({
+      panel,
+      x: r.left + r.width / 2 - stage.left,
+      y: r.top + r.height / 2 - stage.top - top,
+      w: r.width,
+      h: r.height,
+      off: (r.top + r.height / 2 - screen / 2) / screen,
+    }));
   }
 
   let last = performance.now();
@@ -324,7 +372,7 @@ export function startStage(root: HTMLElement): () => void {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(MAX_STEP, Math.max(0, (now - last) / 1000));
     last = now;
-    const drawn = onScreen();
+    const drawn = onScreen(now);
     if (!drawn.length) return;
 
     front = drawn.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
@@ -347,7 +395,8 @@ export function startStage(root: HTMLElement): () => void {
   function resize() {
     width = canvas.clientWidth || 1;
     height = canvas.clientHeight || 1;
-    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)));
+    screen = parseFloat(getComputedStyle(canvas).minHeight) || innerHeight; // (100vh: see global.css)
+    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * screen)));
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     placeVehicles();
