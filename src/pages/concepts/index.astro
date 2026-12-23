@@ -4,6 +4,8 @@ import "@fontsource/figtree/latin-500.css";
 import ConceptLayout from "../../layouts/ConceptLayout.astro";
 import { withBase } from "../../lib/url";
 
+const agreed = { slug: "next", by: "All three, together", name: "Next Frame", idea: "Every project and photo is a frame, and the last one is always blank, for whatever comes next. Pick up the camera and take your own.", bg: "#FFC21A", ink: "#17191C" };
+
 const concepts = [
   { slug: "ux", by: "The UX designer", name: "You Are Here (roughly)", idea: "The site is a parking lot seen from above, and you are the lost robot. Drag the car, watch its ghost lose track, then let it see the cones.", bg: "#D5DADC", ink: "#14191D" },
   { slug: "career", by: "The career counselor", name: "6.8 Degrees Off", idea: "The page arrives as crooked as the racecar's heading was. Fix the sign in red pencil and it swings straight.", bg: "#1F5C4D", ink: "#FAFBF8" },
@@ -11,9 +13,15 @@ const concepts = [
 ];
 ---
 
-<ConceptLayout title="Three redesign concepts" description="Three ground-up redesigns of kevin-dong.com to compare.">
+<ConceptLayout title="Redesign concepts" description="Ground-up redesigns of kevin-dong.com to compare.">
   <main>
-    <h1>Three ways this site could go</h1>
+    <h1>The one they agreed on</h1>
+    <a href={withBase(`concepts/${agreed.slug}`)} style={`background:${agreed.bg};color:${agreed.ink}`}>
+      <span>{agreed.by}</span>
+      <strong>{agreed.name}</strong>
+      <span>{agreed.idea}</span>
+    </a>
+    <h2>The three it came from</h2>
     {
       concepts.map((c) => (
         <a href={withBase(`concepts/${c.slug}`)} style={`background:${c.bg};color:${c.ink}`}>
@@ -44,6 +52,7 @@ const concepts = [
   }
 
   h1,
+  h2,
   strong {
     font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
     line-height: 1.05;
@@ -53,6 +62,11 @@ const concepts = [
   h1 {
     margin: 0 0 20px;
     font-size: clamp(2rem, 6vw, 3.4rem);
+  }
+
+  h2 {
+    margin: 36px 0 8px;
+    font-size: 1.6rem;
   }
 
   a {

@@ -55,6 +55,14 @@ media:
     poster: "/media/ftc/match-poster.jpg"
     start: 6
     caption: "A full practice match"
+cover: "../../assets/stills/ftc.jpg"
+coverAlt: "A miniature 3D model of a robotics competition field, with robots, game pieces and a yellow duck mascot"
+headline: "A robot that notices when it misses, and tries again."
+stat: "As high as 7th"
+statLabel: "of 7,000+ teams worldwide"
+problem: "In the autonomous part of a match, nobody is driving. The robot has to find game pieces, pick them up, and recover by itself when a grab fails."
+did: "I designed and shipped the full software stack: camera vision, arm kinematics, PID control, motion profiles and localization. My autonomous routines use the claw sensor to catch a missed pickup and retry."
+result: "Recovering from misses improved scoring consistency by 40%. As captain, I led our team to become a playoff captain at the World Championship."
 ---
 
 I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide, and led our team to become a playoff captain at the World Championship.

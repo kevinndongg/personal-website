@@ -35,6 +35,15 @@ const projects = defineCollection({
       summary: z.string(),
       image: image().optional(),
       alt: z.string().optional(),
+      // the project as a frame on the home page: a picture, a headline anyone can follow, and the work in three short parts
+      cover: image().optional(),
+      coverAlt: z.string().optional(),
+      headline: z.string().optional(),
+      stat: z.string().optional(), // the one result to show large, when there is a number for it...
+      statLabel: z.string().optional(), // ...and what it measures
+      problem: z.string().optional(),
+      did: z.string().optional(),
+      result: z.string().optional(),
       role: z.string().optional(),
       dateRange: z.string().optional(),
       organization: z.string().optional(),

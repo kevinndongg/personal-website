@@ -1,0 +1,221 @@
+---
+import "@fontsource-variable/bricolage-grotesque/wght.css";
+import "@fontsource/figtree/latin-500.css";
+import "@fontsource/figtree/latin-600.css";
+import "@fontsource/caveat-brush/latin-400.css";
+import "../../concepts/next/next.css";
+import { getImage, Image } from "astro:assets";
+import { getCollection } from "astro:content";
+import ConceptLayout from "../../layouts/ConceptLayout.astro";
+import Print from "../../concepts/next/Print.astro";
+import Project from "../../concepts/next/Project.astro";
+import { contactLinks } from "../../lib/contact";
+import { next, nextNote, now } from "../../lib/now";
+import { sortPhotos } from "../../lib/photos";
+import { withBase } from "../../lib/url";
+import portrait from "../../assets/about-me.jpg";
+import workshop from "../../assets/stills/workshop.jpg";
+
+// Everything about the projects comes from src/content/projects, in the order of their `order` field: a new file there is a new frame here.
+const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+
+// one picture on the first screen moves: the first project in order that has a landscape video
+const filmOf = (p: (typeof projects)[number]) => {
+  for (const m of p.data.media ?? []) if (m.type === "video" && m.width > m.height) return m;
+};
+const filmed = projects.find(filmOf);
+// ...and it gets the large print there, real footage before models; the rest keep their order
+const opening = filmed ? [filmed, ...projects.filter((p) => p !== filmed)] : projects;
+
+// skills: every tool the projects name, most used first, grouped; one with no group yet still shows, under "Also"
+const groups: Record<string, string[]> = {
+  Languages: ["C++", "C", "Python", "Java", "Rust", "MATLAB", "TypeScript"],
+  Robotics: ["ROS 2", "rqt", "Gazebo", "MuJoCo", "Simulink"],
+  "Vision and learning": ["PyTorch", "OpenCV", "Hugging Face", "Ultralytics", "numpy"],
+};
+const uses = new Map<string, number>();
+for (const tool of projects.flatMap((p) => p.data.techStack ?? [])) uses.set(tool, (uses.get(tool) ?? 0) + 1);
+const tools = [...uses.keys()].sort((a, b) => uses.get(b)! - uses.get(a)!);
+const known = Object.values(groups).flat();
+const grouped: [string, string[]][] = Object.entries(groups).map(([name, items]) => [name, tools.filter((t) => items.includes(t))]);
+grouped.push(["Also", tools.filter((t) => !known.includes(t))]);
+const skills = grouped.filter(([, items]) => items.length);
+
+// photos in rows of one height, a portrait one in each while they last (the shape is read off the served image: reading it off the original would
+// put that, 10-15 MB, in the build)
+const photos = await Promise.all(
+  sortPhotos(await getCollection("photos")).map(async (p) => {
+    const { attributes } = await getImage({ src: p.data.image, width: 1000 });
+    return { id: p.id, ...p.data, aspect: Number(attributes.width) / Number(attributes.height) };
+  })
+);
+const wide = photos.filter((p) => p.aspect >= 1);
+const tall = photos.filter((p) => p.aspect < 1);
+const rows: (typeof photos)[] = [];
+while (wide.length || tall.length) {
+  if (!tall.length) rows.push(wide.splice(0, wide.length === 3 ? 3 : 2));
+  else if (!wide.length) rows.push(tall.splice(0, 3));
+  else rows.push(rows.length % 2 ? [tall.shift()!, wide.shift()!] : [wide.shift()!, tall.shift()!]);
+}
+
+const [email, ...profiles] = contactLinks;
+---
+
+<ConceptLayout title="Kevin Dong, robotics software" description="Kevin Dong writes software for robots. Computer science at Carnegie Mellon, May 2028, looking for robotics software internships.">
+  <a class="skip" href="#projects">Skip to the projects</a>
+
+  <header class="bar">
+    <a class="me" href="#top">Kevin Dong</a>
+    <nav aria-label="Page">
+      <a href="#projects">Projects</a>
+      <a href="#short">Short version</a>
+      <a href="#photos">Photos</a>
+    </nav>
+    <nav aria-label="Contact">
+      {contactLinks.map((l) => <a href={l.href}>{l.label}</a>)}
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="opening">
+      <div class="hello">
+        <h1><span>Hi, I'm Kevin.</span> <span>I write software for robots.</span> <span>I also take photos.</span></h1>
+        <p>Computer science at Carnegie Mellon, May 2028. Looking for robotics software internships.</p>
+        <dl class="now">
+          <div><dt>Now</dt><dd>{now}</dd></div>
+          <div><dt>Next</dt><dd>{next}</dd></div>
+        </dl>
+        <p class="buttons">
+          <a class="button" href={email.href}>Email me</a>
+          <a class="button line" href="#short">The short version</a>
+          <button class="button line" type="button" data-camera-open hidden>Take a photo</button>
+        </p>
+      </div>
+      <div class="frames">
+        <h2 class="sr">Projects at a glance</h2>
+        <ul class="prints">
+          {opening.map((project, i) => <Print project={project} lead={i === 0} film={project === filmed ? filmOf(project) : undefined} />)}
+        </ul>
+        <p class="models">The miniature scenes are models from <a href="#workshop">my 3D workshop</a>, not photos of the real thing.</p>
+      </div>
+    </section>
+
+    <section class="projects" id="projects">
+      <h2>The projects</h2>
+      {projects.map((project) => <Project project={project} />)}
+    </section>
+
+    <section class="short" id="short">
+      <h2>The short version</h2>
+      <ol class="rows">
+        {projects.map(({ id, data }) => (
+          <li>
+            <a href={`#${id}`}>{data.title}</a>
+            <span>{data.stat && <strong>{data.stat} {data.statLabel}. </strong>}{data.result ?? data.summary}</span>
+            <span class="who">{data.role}<span>{data.period ?? data.dateRange}</span></span>
+          </li>
+        ))}
+      </ol>
+      <div class="study">
+        <div>
+          <h3>Education</h3>
+          <p><strong>Carnegie Mellon University</strong></p>
+          <p>B.S. Computer Science, concentration in Machine Learning</p>
+          <p>May 2028, GPA 3.90/4.00</p>
+        </div>
+        <div>
+          <h3>Skills</h3>
+          <dl>
+            {skills.map(([name, items]) => (
+              <div><dt>{name}</dt><dd>{items.join(", ")}</dd></div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="photos" id="photos">
+      <h2>I also take photos.</h2>
+      <p>Here are {photos.length}, taken just for fun.</p>
+      {rows.map((row) => (
+        <div class:list={["strip-row", row.every((p) => p.aspect >= 1) && "allwide"]}>
+          {row.map((p) => (
+            <figure style={`--aspect:${p.aspect.toFixed(4)}`}>
+              <a href={withBase(`photography/${p.id}`)} data-shot={p.title}>
+                <Image src={p.image} alt={p.alt} width={1000} widths={[420, 1000]} sizes="(min-width: 900px) 55vw, 94vw" />
+              </a>
+              <figcaption><strong>{p.title}</strong> <span>{p.location}</span></figcaption>
+            </figure>
+          ))}
+        </div>
+      ))}
+    </section>
+
+    <div class="taken" data-strip hidden></div>
+
+    <section class="tiny" id="workshop">
+      <a class="picture" href={withBase("")} data-shot="The 3D workshop">
+        <Image src={workshop} alt="The 3D workshop seen from above: a miniature scene for each project around the name Kevin Dong" width={1189} widths={[480, 1189]} sizes="(min-width: 900px) 600px, 94vw" />
+      </a>
+      <div>
+        <h2>The same projects, very small.</h2>
+        <p>There's a 3D workshop too, where my projects are little moving scenes. Go poke it.</p>
+        <p><a class="button" href={withBase("")}>Visit the workshop</a></p>
+      </div>
+    </section>
+
+    <section class="last" id="contact">
+      <div class="blank">
+        <p class="note"><span>Next:</span> {next}</p>
+      </div>
+      <div class="ask">
+        <h2>The next frame is blank.</h2>
+        <p>{nextNote}</p>
+        <p>I'm looking for robotics software internships. Got a robot in mind? Write to me.</p>
+        <p class="buttons">
+          <a class="button" href={email.href}>Email me</a>
+          {profiles.map((l) => <a class="button line" href={l.href}>{l.label}</a>)}
+        </p>
+        <p class="address">{email.href.replace("mailto:", "")}</p>
+        {profiles.map((l) => <p class="address">{l.href.replace("https://", "")}</p>)}
+      </div>
+      <Image class="face" src={portrait} alt="Kevin Dong, smiling at a restaurant table" width={480} widths={[240, 480]} sizes="200px" />
+    </section>
+  </main>
+</ConceptLayout>
+
+<script>
+  import { startCamera } from "../../concepts/next/camera";
+
+  startCamera(document);
+
+  // the one moving picture: only while it is on screen, and for someone who asked for less motion only if they press play
+  const film = document.querySelector<HTMLVideoElement>("[data-film]");
+  const toggle = document.querySelector<HTMLButtonElement>("[data-film-toggle]");
+  if (film && toggle) {
+    let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let seen = false;
+    const label = () => (toggle.textContent = wanted ? "Pause" : "Play");
+    const update = () => {
+      if (!wanted || !seen) return film.pause();
+      if (!film.src) film.src = film.dataset.film!;
+      film.play().catch(() => {
+        // refused (a phone saving power, say), and not just paused again before it began: the photo stays
+        if (film.paused && seen) wanted = false;
+        label();
+      });
+    };
+    film.addEventListener("playing", () => (film.hidden = false));
+    toggle.hidden = false;
+    label();
+    toggle.addEventListener("click", () => {
+      wanted = !wanted;
+      label();
+      update();
+    });
+    new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      update();
+    }).observe(film.parentElement!);
+  }
+</script>

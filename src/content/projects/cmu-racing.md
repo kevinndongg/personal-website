@@ -26,6 +26,14 @@ media:
     height: 1440
     alt: "A Foxglove window showing the car's position and the skidpad cones during the run"
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
+cover: "../../assets/stills/cmu-racing.jpg"
+coverAlt: "The driverless racecar waiting at the start of a course marked with orange, blue and yellow cones"
+headline: "A racecar with no driver has to work out where it is."
+stat: "0.64 → 0.37 m"
+statLabel: "position error (RMSE), checked against RTK GPS"
+problem: "To follow a racing line, a driverless car needs to know where it is and which way it is pointing, in real time, at up to 10 m/s."
+did: "I built the Extended Kalman Filter that combines LiDAR, camera and IMU data into one position, and a tool that checks it against RTK GPS. I also wrote a simulator for testing racing lines, and I now lead the localization subteam."
+result: "Position error fell 40% and heading error fell 80% after I traced the error to a flipped sign in the motion sensor setup (a negated IMU point-of-interest). In my first season, the team finished 2nd in driverless and 4th overall at FSAE Michigan 2026."
 ---
 
 I lead the localization subteam for CMU's driverless FSAE car, where I've onboarded 10+ new members and manage the projects around our localization stack.

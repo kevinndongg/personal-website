@@ -1,0 +1,131 @@
+---
+// A project in full. Every one is laid out from the same optional fields of its Markdown file, so a new one needs no design of its own: whatever
+// it does not have is left out, and what is there closes up.
+import { getImage, Image } from "astro:assets";
+import { render, type CollectionEntry } from "astro:content";
+import { withBase } from "../../lib/url";
+
+interface Props {
+  project: CollectionEntry<"projects">;
+}
+const { project } = Astro.props;
+const { data, id } = project;
+const { Content } = await render(project);
+
+const facts = [
+  ["Role", data.role],
+  ["Where", [data.organization, data.location].filter(Boolean).join(", ")],
+  ["When", data.period ?? data.dateRange],
+  ["Built with", data.techStack?.join(", ")],
+].filter(([, value]) => value);
+const parts = [
+  ["Problem", data.problem],
+  ["What I did", data.did],
+  ["Result", data.result],
+].filter(([, value]) => value);
+const links = [
+  ["Read the paper", data.links?.paper],
+  ["Source code", data.links?.repo],
+  ["Live demo", data.links?.demo],
+].filter(([, href]) => href);
+// each picture or video takes width in proportion to its shape, so a row of them has one height
+const media = await Promise.all(
+  (data.media ?? []).map(async (m) => {
+    if (m.type === "video") return { ...m, aspect: m.width / m.height };
+    if (m.type === "youtube") return { ...m, aspect: 16 / 9 };
+    const { attributes } = await getImage({ src: m.src, width: 1100 });
+    return { ...m, aspect: Number(attributes.width) / Number(attributes.height) };
+  })
+);
+---
+
+<article class:list={["project", !data.cover && "bare"]} id={id}>
+  <header>
+    {data.headline && <p class="name">{data.title}</p>}
+    <h3>{data.headline ?? data.title}</h3>
+  </header>
+
+  {
+    data.cover && (
+      <figure class="cover">
+        <div data-shot={data.title} data-shot-href={`#${id}`}>
+          <Image src={data.cover} alt={data.coverAlt ?? ""} widths={[480, 960, 1400]} width={1400} sizes="(min-width: 900px) 680px, 94vw" />
+        </div>
+        {/* the description is shown too, since it says whether this is a photo or one of the workshop's models */}
+        {data.coverAlt && <figcaption aria-hidden="true">{data.coverAlt}.</figcaption>}
+      </figure>
+    )
+  }
+
+  <div class="side">
+    {
+      data.stat && (
+        <p class="stat">
+          <strong>{data.stat}</strong>
+          <svg viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true"><path d="M3 7C60 2 130 10 190 5S270 4 297 8" /></svg>
+          <span>{data.statLabel}</span>
+        </p>
+      )
+    }
+    <dl class="facts">
+      {facts.map(([name, value]) => (
+        <div>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+    {links.map(([label, href]) => <a class="button" href={href} target="_blank" rel="noopener">{label}</a>)}
+  </div>
+
+  {
+    parts.length ? (
+      <dl class="parts">
+        {parts.map(([name, value]) => (
+          <div>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    ) : (
+      <p class="parts">{data.summary}</p>
+    )
+  }
+
+  {
+    media.length > 0 && (
+      <div class="media">
+        {media.map((m) => (
+          <figure style={`--aspect:${m.aspect.toFixed(4)}`}>
+            {m.type === "video" ? (
+              <div data-shot={data.title} data-shot-href={`#${id}`}>
+                <video controls playsinline muted preload="none" poster={withBase(m.poster)} width={m.width} height={m.height} aria-label={m.alt}>
+                  <source src={withBase(m.src)} type="video/mp4" />
+                </video>
+              </div>
+            ) : m.type === "image" ? (
+              <div data-shot={data.title} data-shot-href={`#${id}`}>
+                <Image src={m.src} alt={m.alt} width={1100} widths={[420, 1100]} sizes="(min-width: 900px) 50vw, 94vw" />
+              </div>
+            ) : (
+              <a href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`} target="_blank" rel="noopener">
+                <img src={withBase(m.poster)} alt={m.title} loading="lazy" />
+              </a>
+            )}
+            <figcaption>{m.type === "youtube" ? `${m.caption ?? m.title} (opens YouTube)` : m.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    project.body?.trim() && (
+      <details>
+        <summary>The full story<span class="sr">: {data.title}</span></summary>
+        <div class="prose"><Content /></div>
+      </details>
+    )
+  }
+</article>

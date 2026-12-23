@@ -1,0 +1,36 @@
+---
+// A project as a print on the first screen: its picture, and its name, role and result, always readable. The whole print opens the project.
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { withBase } from "../../lib/url";
+
+interface Props {
+  project: CollectionEntry<"projects">;
+  lead: boolean; // the first and largest
+  film?: { src: string; poster: string }; // the one picture on the screen that moves
+}
+const { project, lead, film } = Astro.props;
+const { title, role, cover, coverAlt, stat, statLabel, result, summary } = project.data;
+const firstSentence = (text: string) => /^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;
+---
+
+<li class:list={["print", lead && "lead", !cover && !film && "bare"]}>
+  {
+    (cover || film) && (
+      <div class="picture" data-shot={title} data-shot-href={`#${project.id}`}>
+        {cover ? (
+          <Image src={cover} alt={coverAlt ?? ""} widths={[320, 640, 1280]} width={1280} sizes={lead ? "(min-width: 1180px) 850px, 94vw" : "(min-width: 640px) 220px, 120px"} loading="eager" />
+        ) : (
+          film && <img src={withBase(film.poster)} alt="" />
+        )}
+        {film && <video data-film={withBase(film.src)} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden />}
+      </div>
+    )
+  }
+  <div class="words">
+    <h3><a href={`#${project.id}`}>{title}</a></h3>
+    {role && <p class="role">{role}</p>}
+    <p class="brief">{stat ? <Fragment><strong>{stat}</strong> {statLabel}</Fragment> : firstSentence(result ?? summary)}</p>
+  </div>
+  {film && <button class="hold" type="button" data-film-toggle hidden>Pause</button>}
+</li>
