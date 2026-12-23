@@ -1,10 +1,12 @@
 ---
 import { getImage } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
+import { FILM_SIDE, layFilm } from "../lib/filmstrip";
 import { withBase } from "../lib/url";
 
-// The photography section: one photo at a time, with the camera beside it (game/omcamera.ts). The camera's lever and rewind
-// knob change the photo, as do the arrows under it, which work without the camera too.
+// The photography section: a roll of film with one photo in the middle and the ones either side of it dimmed, and the camera beside
+// it (game/omcamera.ts). The camera's lever and rewind knob wind the film, as do the arrows under it, which work without the
+// camera too.
 interface Props {
   photos: CollectionEntry<"photos">[];
 }
@@ -25,9 +27,11 @@ const photos = await Promise.all(
       srcset: `${small.src} 800w, ${large.src} 1400w`,
       width: large.attributes.width,
       height: large.attributes.height,
+      shape: Number(large.attributes.width) / Number(large.attributes.height),
     };
   })
 );
+const places = layFilm(photos.map((p) => p.shape), 0);
 ---
 
 <section class="split viewer" id="photos" data-scene="camera" data-viewer aria-labelledby="photos-title">
@@ -40,26 +44,40 @@ const photos = await Promise.all(
       <h2 id="photos-title">Photography</h2>
       <a href={withBase("photography")}>See all photos</a>
     </div>
-    <div class="window" data-window>
-      {
-        photos.map((p, i) => (
-          <a href={withBase(`photography/${p.id}`)} data-photo data-title={p.title} data-place={p.place} hidden={i > 0} draggable="false" style={`--shape: ${Number(p.width) / Number(p.height)}`}>
-            <img
-              src={p.src}
-              srcset={p.srcset}
-              sizes="(max-width: 860px) 92vw, 50vw"
-              alt={p.alt}
-              width={p.width}
-              height={p.height}
-              loading="lazy"
-              decoding="async"
+    <div class="window" data-window style={`--side: ${FILM_SIDE}`}>
+      <div class="roll" data-roll>
+        {
+          photos.map((p, i) => (
+            <a
+              href={withBase(`photography/${p.id}`)}
+              class:list={[i === 0 && "current"]}
+              data-photo
+              data-shape={p.shape}
+              data-title={p.title}
+              data-place={p.place}
+              hidden={places[i] === null}
+              tabindex={i === 0 ? undefined : -1}
+              aria-hidden={i === 0 ? undefined : "true"}
               draggable="false"
-              transition:name={`photo-${p.id}`}
-            />
-            <span class="number" aria-hidden="true">{i + 1}</span>
-          </a>
-        ))
-      }
+              style={`--shape: ${p.shape}; --x: ${places[i] ?? 0}`}
+            >
+              <img
+                src={p.src}
+                srcset={p.srcset}
+                sizes="(max-width: 860px) 80vw, 43vw"
+                alt={p.alt}
+                width={p.width}
+                height={p.height}
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                transition:name={`photo-${p.id}`}
+              />
+              <span class="number" aria-hidden="true">{i + 1}</span>
+            </a>
+          ))
+        }
+      </div>
     </div>
     <div class="under">
       <p aria-live="polite">
@@ -146,33 +164,45 @@ const photos = await Promise.all(
     white-space: nowrap;
   }
 
-  /* the photos go by in here, each on its own piece of film */
+  /*
+    The film goes by in here. It is a little wider than the text, into the space either side, so that there is room for the photos
+    before and after, and the film fades out at its ends. Everything on it is measured in the height of a photo (--h).
+  */
   .window {
-    position: relative;
-    height: min(62vh, 40vw);
+    --bleed: clamp(24px, 4vw, 72px); /* (no more than the space beside the text: see .split in global.css) */
+    --most: 74cqw; /* how wide a landscape photo gets */
+    margin-inline: calc(-1 * var(--bleed));
     overflow: hidden;
-    container-type: size;
+    container-type: inline-size;
     touch-action: pan-y pinch-zoom;
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
   }
 
-  /* 35 mm film: a band above and below the photo with the sprocket holes in it, which are openings (the page shows through) */
+  .roll {
+    --h: min(52vh, var(--most) * 0.75);
+    --band: calc(var(--h) * 0.095); /* the film above and below the photos */
+    position: relative;
+    height: calc(var(--h) + 2 * var(--band));
+  }
+
+  /* one frame of 35 mm film: a band above and below the photo with the sprocket holes in it, which are openings (the page shows
+     through). Each is a pixel wider than its place, so that no line shows where two meet. */
   .window a {
     --film: #0c0a09;
-    --band: 8cqh;
-    --side: 2.4cqh;
     --edge: calc(var(--band) * 0.125); /* film outside the holes, so that they are holes and not notches */
     --hole: calc(var(--band) * 0.3);
-    --photo-h: min(100cqh - 2 * var(--band), (100cqw - 2 * var(--side)) / var(--shape)); /* as big as fits */
     --solid: linear-gradient(var(--film), var(--film));
     --holes: linear-gradient(90deg, var(--film) 21%, transparent 21% 79%, var(--film) 79%);
     position: absolute;
-    left: 0;
-    bottom: 0;
+    left: 50%;
+    top: 0;
     box-sizing: border-box;
-    width: calc(var(--photo-h) * var(--shape) + 2 * var(--side));
-    height: calc(var(--photo-h) + 2 * var(--band));
-    padding: var(--band) var(--side);
-    /* (`round`: a whole number of holes, however long the piece is; the parts overlap by a pixel, so that no line shows between them) */
+    width: calc(var(--h) * (var(--shape) + 2 * var(--side)) + 1px);
+    height: 100%;
+    padding: var(--band) calc(var(--h) * var(--side));
+    transform: translateX(calc(-50% + var(--x) * var(--h)));
+    /* (`round`: a whole number of holes, however wide the frame is, so they carry on from one to the next; the parts overlap by a
+       pixel, so that no line shows between them) */
     background:
       var(--solid) 0 50% / 100% calc(100% - 2 * (var(--edge) + var(--hole)) + 2px) no-repeat,
       var(--solid) 0 0 / 100% calc(var(--edge) + 1px) no-repeat,
@@ -195,11 +225,30 @@ const photos = await Promise.all(
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: filter 480ms ease;
+  }
+
+  /* the photos before and after: black and white, and dark */
+  .window a:not(.current) img {
+    filter: grayscale(1) brightness(0.42);
+    view-transition-name: none !important; /* (only the one in the middle grows into its page) */
+  }
+
+  @media (hover: hover) {
+    .window a:not(.current):hover img {
+      filter: grayscale(1) brightness(0.6);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .window img {
+      transition: none;
+    }
   }
 
   .number {
     position: absolute;
-    left: var(--side);
+    left: calc(var(--h) * var(--side));
     bottom: calc(var(--band) * 0.4);
     font: 600 calc(var(--band) * 0.5) / 1 system-ui, sans-serif;
     color: #e8a33d;
@@ -267,12 +316,16 @@ const photos = await Promise.all(
     }
 
     .window {
-      height: min(56svh, 78vw);
+      --bleed: var(--space-6);
+      --most: 80cqw;
+      mask-image: none; /* (it runs off both sides of the screen) */
     }
   }
 </style>
 
 <script>
+  import { layFilm } from "../lib/filmstrip";
+
   let at = 0; // the photo it is on, kept for when the viewer comes back from a photo's page
 
   function start() {
@@ -284,43 +337,62 @@ const photos = await Promise.all(
     if (!photos.length) return;
     const n = photos.length;
     const out = (name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;
-    const image = (i: number) => photos[(i + n) % n].querySelector("img")!;
-    let shown = 0; // the photo in the window: behind `at` while the next one is still loading
+    const roll = root.querySelector<HTMLElement>("[data-roll]")!;
+    const shapes = photos.map((p) => Number(p.dataset.shape));
+    let places = layFilm(shapes, 0);
+    let near = false; // the section is close enough for its photos to be fetched
 
-    /** Puts photo `at` in the window: the film moves on (1) or back (-1), or (0) it is just there. */
-    function show(direction: number) {
-      const from = photos[shown];
-      const to = photos[at];
-      for (const p of photos) {
-        p.getAnimations().forEach((a) => a.cancel());
-        p.hidden = p !== to;
-      }
-      shown = at;
-      out("title-out").textContent = to.dataset.title!;
-      out("place-out").textContent = to.dataset.place!;
+    /** Winds the film until photo `at` is in the middle (or, not `moving`, just puts it there). */
+    function show(moving: boolean) {
+      // The frames are laid out anew round the photo, and the roll is moved to where that leaves everything as it was on the
+      // screen; then it runs back to the middle. (In the middle of a move it goes on from wherever it is.)
+      const height = photos[at].hidden ? 0 : photos[at].querySelector("img")!.clientHeight;
+      const from = new DOMMatrix(getComputedStyle(roll).transform).m41 + (places[at] ?? 0) * height;
+      roll.getAnimations().forEach((a) => a.cancel());
+      places = layFilm(shapes, at);
+      photos.forEach((p, i) => {
+        const current = i === at;
+        p.hidden = places[i] === null;
+        p.style.setProperty("--x", String(places[i] ?? 0));
+        p.classList.toggle("current", current);
+        if (current) p.removeAttribute("aria-hidden");
+        else p.setAttribute("aria-hidden", "true");
+        p.tabIndex = current ? 0 : -1;
+      });
+      out("title-out").textContent = photos[at].dataset.title!;
+      out("place-out").textContent = photos[at].dataset.place!;
       out("count").textContent = `${at + 1} / ${n}`;
-      image(at + 1).loading = image(at - 1).loading = "eager"; // (the ones it can go to next)
-      if (!direction || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const timing = { duration: 480, easing: "cubic-bezier(0.6, 0, 0.2, 1)" };
-      const across = direction * frame.clientWidth; // (from right outside the window, and all the way out of it)
-      from.hidden = false;
-      to.animate({ transform: [`translateX(${across}px)`, "none"] }, timing);
-      from.animate({ transform: ["none", `translateX(${-across}px)`] }, timing).onfinish = () => {
-        from.hidden = from !== photos[shown];
-      };
+      fetchPhotos();
+      if (!moving || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      roll.animate({ transform: [`translateX(${from}px)`, "none"] }, { duration: 520, easing: "cubic-bezier(0.45, 0, 0.15, 1)" });
     }
 
-    async function step(direction: number) {
-      const mine = (at = (at + direction + n) % n);
-      root!.dispatchEvent(new CustomEvent("wind", { detail: direction }));
-      const next = image(at);
-      next.loading = "eager";
-      await next.decode().catch(() => {}); // (not a blank frame while it loads)
-      if (at === mine && shown !== mine) show(direction);
+    /** Fetches the photos in view, and the next ones along. */
+    function fetchPhotos() {
+      if (!near) return;
+      photos.forEach((p, i) => {
+        const x = places[i];
+        if (x !== null && Math.abs(x) < 3) p.querySelector("img")!.loading = "eager";
+      });
     }
+
+    function step(direction: number) {
+      at = (at + direction + n) % n;
+      root!.dispatchEvent(new CustomEvent("wind", { detail: direction }));
+      show(true);
+    }
+
+    // a photo beside the middle one comes to the middle; the one there opens its page
+    photos.forEach((p, i) =>
+      p.addEventListener("click", (e) => {
+        if (i === at || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        step(Math.sign(places[i] ?? 1));
+      })
+    );
 
     for (const button of root.querySelectorAll<HTMLElement>("[data-step]")) {
-      button.addEventListener("click", () => void step(Number(button.dataset.step)));
+      button.addEventListener("click", () => step(Number(button.dataset.step)));
     }
 
     // on a touch screen the photo can be swiped too
@@ -333,21 +405,21 @@ const photos = await Promise.all(
       from = undefined;
       if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
       e.preventDefault(); // (not a tap on the photo)
-      void step(dx < 0 ? 1 : -1);
+      step(dx < 0 ? 1 : -1);
     });
 
     if (at >= n) at = 0;
-    if (at) show(0);
-    // the photos either side of the first one are fetched once the section is near
-    const near = new IntersectionObserver(
+    if (at) show(false);
+    const watch = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
-        near.disconnect();
-        image(at + 1).loading = image(at - 1).loading = "eager";
+        watch.disconnect();
+        near = true;
+        fetchPhotos();
       },
       { rootMargin: "60%" }
     );
-    near.observe(root);
+    watch.observe(root);
   }
 
   document.addEventListener("astro:after-swap", start); // (before the new page is seen, so that it opens on the right photo)
