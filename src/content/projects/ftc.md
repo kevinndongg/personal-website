@@ -59,7 +59,7 @@ media:
     caption: "A full practice match"
 ---
 
-I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide, and led our team to become a playoff captain at the World Championship.
+I wrote all of the software for our robot and captained the team. We ranked as high as 7th of 7,000+ teams worldwide, and were a playoff captain at the World Championship.
 
 ## 2024–25
 

@@ -32,8 +32,8 @@ media:
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
 ---
 
-I lead the localization subteam for CMU's driverless FSAE car, where I've onboarded 10+ new members and manage the projects around our localization stack.
+I lead the localization subteam for CMU's driverless FSAE car. I've onboarded 10+ new members and plan our projects.
 
 In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
 
-Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. This tool enabled me to reduce position RMSE by 40% (0.64m -> 0.37m), and reduce heading RMSE by 80% (6.8 deg -> 1.2 deg) by tracing the error to a negated IMU point-of-interest. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
+Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. It helped me trace an error to a negated IMU point-of-interest. Fixing that cut position RMSE from 0.64 m to 0.37 m, and heading RMSE from 6.8° to 1.2°. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
