@@ -43,14 +43,23 @@ export interface NamePlace {
 /** How far from the top the small name starts to turn into the large one: where that one would be level with the header by itself. */
 export const nameTravel = (large: NamePlace, small: NamePlace) => Math.max(1, large.middle - small.middle);
 
-/**
- * The name with the page scrolled down by `y`, while it grows (see `followName`). It moves with the page like everything round it, so it
- * never runs into what is under it, and on the way it grows and moves over from the small name's place to the large one's.
- */
-export function nameAt(y: number, large: NamePlace, small: NamePlace): NamePlace {
-  const k = Math.min(1, Math.max(0, y / nameTravel(large, small)));
+/** The name on its way from the large one's place (`k` = 0) to the small one's (1). */
+export function nameAt(k: number, large: NamePlace, small: NamePlace): NamePlace {
   const mix = (a: number, b: number) => a + (b - a) * k;
   return { x: mix(large.x, small.x), middle: mix(large.middle, small.middle), size: mix(large.size, small.size) };
+}
+
+const QUICKNESS = 22; // how fast the name follows the page (1/s): it is as good as there in 6 / QUICKNESS seconds
+
+/**
+ * Moves `at` toward `to` for `dt` seconds, starting and stopping gently, however suddenly `to` changes. `speed` is how fast it is
+ * already going. Returns where it is then, and how fast it goes. (A spring that never swings past its end.)
+ */
+export function follow(at: number, speed: number, to: number, dt: number): { at: number; speed: number } {
+  const off = at - to;
+  const push = (speed + QUICKNESS * off) * dt;
+  const fade = Math.exp(-QUICKNESS * dt);
+  return { at: to + (off + push) * fade, speed: (speed - QUICKNESS * push) * fade };
 }
 
 /**
