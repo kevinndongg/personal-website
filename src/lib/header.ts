@@ -55,15 +55,16 @@ export function nameAt(y: number, large: NamePlace, small: NamePlace): NamePlace
 
 /**
  * Whether the header's name is to grow into the large one. Going down, the large name just leaves with the page. Only when the header comes
- * back once that one is out of sight (`gone`: how far down that is) does the small one take its place, until the page is at its top. (If
- * the page turns round before, the large name is still there, and comes back by itself.)
+ * back from the projects (`from`: how far down they fill most of the window) does the small one take its place, until the page is at its
+ * top. If the page turns round before that, the large name comes back by itself, as it left. It is only ever swapped while it is out of
+ * sight (further down than `gone`).
  */
 export function followName() {
   const name = {
     growing: false,
-    move(y: number, gone: number, cameBack: boolean): boolean {
+    move(y: number, gone: number, from: number, cameBack: boolean): boolean {
       if (y <= 0) name.growing = false;
-      else if (cameBack && y >= gone) name.growing = true;
+      else if (cameBack && y >= gone) name.growing = y >= from;
       return name.growing;
     },
   };

@@ -3,7 +3,7 @@ import { withBase } from "../lib/url";
 
 // The header. At the top of a page it is only words on it; it goes away as the page scrolls down, and comes back, with a background, as
 // it scrolls up (lib/header.ts). At the top of the home page the name is left out: it is there already, large, and leaves with the
-// page. When the header has come back, its name grows into the large one on the way to the top (`moving`: a copy that does so). Not on a phone, where the large one
+// page. When the header has come back from the projects, its name grows into the large one on the way to the top (`moving`: a copy that does so). Not on a phone, where the large one
 // is under the photo, nor for somebody who asked for less motion: there the small one is just left out at the top.
 
 const home = withBase("");
@@ -157,7 +157,7 @@ const isHome = here === home.replace(/\/$/, "");
   let grow = followName();
 
   // the home page's name, where it is small and where it is large, when the one grows into the other
-  let names: { h1: HTMLElement; moving: HTMLElement; large: NamePlace; small: NamePlace; travel: number; gone: number } | undefined;
+  let names: { h1: HTMLElement; moving: HTMLElement; large: NamePlace; small: NamePlace; travel: number; gone: number; from: number } | undefined;
   // (the first two are the page's own layout for a phone: see .welcome in pages/index.astro)
   const plain = matchMedia("(max-width: 599px), (max-aspect-ratio: 1/1), (prefers-reduced-motion: reduce)");
 
@@ -179,8 +179,10 @@ const isHome = here === home.replace(/\/$/, "");
     const box = h1.getBoundingClientRect();
     const large = { x: box.left, middle: box.top + scrollY + box.height / 2, size: size(h1) };
     const small = { x: name.offsetLeft, middle: name.offsetTop + name.offsetHeight / 2, size: size(name) };
-    names = { h1, moving, large, small, travel: nameTravel(large, small), gone: box.bottom + scrollY };
-    grow.move(scrollY, names.gone, follow.state === "back");
+    const gone = box.bottom + scrollY;
+    const welcome = h1.closest("[data-scene]")!.getBoundingClientRect();
+    const from = Math.max(gone, welcome.bottom + scrollY - innerHeight / 2); // (less than half of the window is the welcome)
+    names = { h1, moving, large, small, travel: nameTravel(large, small), gone, from };
     moving.style.fontSize = `${large.size}px`; // (and it is only ever scaled down from that, which keeps it sharp)
     placeName();
   }
@@ -225,7 +227,7 @@ const isHome = here === home.replace(/\/$/, "");
       const state = follow.move(scrollY, document.documentElement.scrollHeight - innerHeight);
       const turned = nav.dataset.state !== state;
       if (names) {
-        grow.move(scrollY, names.gone, turned && state === "back");
+        grow.move(scrollY, names.gone, names.from, turned && state === "back");
         placeName();
       }
       if (!turned) return;
