@@ -5,13 +5,13 @@ alt: "Blu Cru logo"
 summary: "Full stack software development for autonomous & teleoperated robot. "
 role: "Team Captain, Software Lead"
 dateRange: "High School"
-organization: "FIRST Tech Challenge, team 6417 (Int'l Robotics Competition)"
+organization: "Team 6417, Blu Cru"
 period: "Sept. 2022 – Aug. 2025"
 techStack: ["Java", "OpenCV", "Python"]
 order: 4
 cover: "./covers/ftc.jpg"
-headline: "Three seasons, all the way to Worlds."
-hook: "I captained our robotics team and wrote the robot's full software: vision, arm kinematics, localization and autonomous routines."
+headline: "Three seasons of high school robotics."
+hook: "I was team captain and wrote the robot's software. It was my introduction to vision, arm kinematics, localization and autonomous routines."
 stat:
   value: "7th of 7,000+"
   label: "teams worldwide, at our highest"
@@ -59,7 +59,7 @@ media:
     caption: "A full practice match"
 ---
 
-I designed and shipped the full software stack for a robot that ranked as high as 7th of 7,000+ teams worldwide, and led our team to become a playoff captain at the World Championship.
+I wrote all of the software for our robot and captained the team. We ranked as high as 7th of 7,000+ teams worldwide, and were a playoff captain at the World Championship.
 
 ## 2024–25
 

@@ -1,6 +1,6 @@
 ---
 title: "UAV Safe Landing Research"
-summary: "Transformer vs. CNN object detection for drone delivery landings, published at the AIAA Aviation Forum."
+summary: "Comparing transformer and CNN object detectors for drone delivery landings."
 role: "Research Intern"
 dateRange: "Research Project"
 organization: "George Washington University"
@@ -11,11 +11,11 @@ links:
   paper: "https://arc.aiaa.org/doi/abs/10.2514/6.2025-3521"
 order: 5
 cover: "./covers/uav-obstacle-detection.jpg"
-headline: "Safer landings for delivery drones."
-hook: "I compared two kinds of AI detector at spotting people, cars and bikes around a landing site, and co-authored the paper."
+headline: "Object detection for drone landings."
+hook: "I fine-tuned RT-DETR, a transformer-based detector, and compared it with YOLOv8, a CNN, on spotting people, cars and bikes in aerial images."
 stat:
-  value: "0.53 vs. 0.49"
-  label: "mAP@0.5, RT-DETR against YOLOv8"
+  value: "Published"
+  label: "at the AIAA Aviation Forum"
 ---
 
 I co-authored an AIAA Aviation Forum paper on helping delivery drones land safely by detecting people, cars and bikes around the landing site.
