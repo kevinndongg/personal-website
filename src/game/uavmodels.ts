@@ -48,8 +48,9 @@ const DRONE_SCALE = 1.1;
 /**
  * A quadcopter with a camera under it, and the cone of what the camera sees, down to the ring on the ground: pale while the way is
  * clear, red while something is in it. `userData.setFlight` flies it.
+ * Its blades are orange-tipped and fast; with `calmProps` they fade into a soft blur instead, for where it hovers large beside text.
  */
-export function droneModel(): Group {
+export function droneModel({ calmProps = false } = {}): Group {
   const BODY = "#f1f3f7";
   const ORANGE = "#ff7a1a";
   const g = new Group();
@@ -77,18 +78,23 @@ export function droneModel(): Group {
   }
   const pivots: Group[] = [];
   const discs: MeshBasicMaterial[] = [];
-  // plain dark blades that fade into the blur as they get going: at speed only a faint one is left, turning slowly, so it doesn't flicker
+  // the calm props: plain dark blades that fade into the blur as they get going. At speed only a faint one is left, turning slowly, so it doesn't flicker
   const bladeMat = new MeshBasicMaterial({ color: "#1b1b22", transparent: true, depthWrite: false });
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       rig.add(box(1.8, 1.6, 1.8, "#1b1b22", sx * 6, 3.8, sz * 6));
       const pivot = new Group();
       pivot.position.set(sx * 6, 5.6, sz * 6);
-      const blade = box(8, 0.2, 0.9, bladeMat, 0, 0, 0);
-      blade.castShadow = false; // (a shadow doesn't fade with it)
-      pivot.add(blade);
+      if (calmProps) {
+        const blade = box(8, 0.2, 0.9, bladeMat, 0, 0, 0);
+        blade.castShadow = false; // (a shadow doesn't fade with it)
+        pivot.add(blade);
+      } else {
+        pivot.add(box(8, 0.2, 0.9, "#1b1b22", 0, 0, 0));
+        for (const end of [-1, 1]) pivot.add(box(1.8, 0.25, 1.3, ORANGE, end * 3.1, 0, 0));
+      }
       const mat = new MeshBasicMaterial({ color: "#16161d", transparent: true, opacity: 0.1, depthWrite: false });
-      pivot.add(new Mesh(new CylinderGeometry(4, 4, 0.1, 32), mat));
+      pivot.add(new Mesh(new CylinderGeometry(4, 4, 0.1, calmProps ? 32 : 14), mat));
       rig.add(pivot);
       pivots.push(pivot);
       discs.push(mat);
@@ -107,9 +113,9 @@ export function droneModel(): Group {
   g.userData.setFlight = ({ alt, power, alert, dt, t }: DronePose) => {
     const y = alt + (alt > 1 ? 0.5 * Math.sin(t * 2.4) : 0);
     rig.position.y = y;
-    spin += dt * power * 5;
+    spin += dt * power * (calmProps ? 5 : 70);
     pivots.forEach((p, i) => (p.rotation.y = spin * (i % 3 === 0 ? 1 : -1) + i));
-    for (const m of discs) m.opacity = 0.08 + 0.14 * power;
+    for (const m of discs) m.opacity = 0.08 + (calmProps ? 0.14 : 0.22) * power;
     bladeMat.opacity = 1 - 0.86 * power;
     lensMat.color.copy(lensClear).lerp(red, alert);
     const up = Math.min(1, Math.max(0, (alt - 2) / 8));
