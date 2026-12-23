@@ -9,21 +9,37 @@
 <noscript><style is:inline>.stage > .view { display: none; } .frame > img { display: block !important; }</style></noscript>
 
 <script>
+  let stage: typeof import("../game/stage") | undefined;
   let stop: (() => void) | undefined;
   let visit = 0; // goes up with every page, so that code that arrives late can tell the page has changed
 
-  document.addEventListener("astro:page-load", async () => {
-    const root = document.querySelector<HTMLElement>("[data-stage]");
-    if (!root) return;
-    const mine = ++visit;
+  function start(root: HTMLElement) {
     try {
-      const { startStage } = await import("../game/stage");
-      if (mine === visit) stop = startStage(root);
+      stop = stage!.startStage(root);
     } catch (error) {
       // no WebGL, say: a still of each scene takes its place
       console.error(error);
       root.classList.add("no-webgl");
     }
+  }
+
+  const find = () => document.querySelector<HTMLElement>("[data-stage]");
+
+  // Between pages the 3D view is moved into the new one before it is shown, so the scene never goes away.
+  document.addEventListener("astro:after-swap", () => {
+    const root = find();
+    if (!root) stage?.closeStage();
+    else if (stage) start(root);
+  });
+
+  document.addEventListener("astro:page-load", async () => {
+    const root = find();
+    if (!root || stop) return;
+    const mine = ++visit;
+    stage ??= await import("../game/stage").catch(() => undefined);
+    if (mine !== visit || stop) return;
+    if (stage) start(root);
+    else root.classList.add("no-webgl");
   });
 
   document.addEventListener("astro:before-swap", () => {

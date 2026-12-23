@@ -48,16 +48,27 @@ const MAX_PIXELS = 4.2e6; // the canvas never has more than this, however big or
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const ENTER_SECONDS = 0.8;
 
+/** A scene that has been built. */
+interface Built {
+  /** (the welcome is one of its own kind) */
+  tile?: Tile;
+  welcome?: Welcome;
+  group: Group;
+  /** Its own clock: it only runs while the scene is on screen, so nothing jumps while nobody is looking. */
+  time: number;
+  /** Done when it can be drawn without a hitch. */
+  ready: Promise<void>;
+  isReady: boolean;
+}
+
 interface Panel {
   id: string;
   el: HTMLElement;
   /** The buttons over parts of its scene. */
   parts: HTMLElement[];
   frame: HTMLElement;
-  tile?: Tile;
-  /** Its own clock: it only runs while the scene is on screen, so nothing jumps while nobody is looking. */
-  time: number;
-  /** 0..1: a scene that was still being built when its section came into view slides in when it is done. */
+  built?: Built;
+  /** 0..1: a scene that was still being built when its section came into view slides in from the left when it is done. */
   enter: number;
 }
 
@@ -78,14 +89,11 @@ const idle = () =>
     else setTimeout(resolve, 60);
   });
 
-/** Starts the stage in `root`. Returns a teardown function. Throws when there is no WebGL. */
-export function startStage(root: HTMLElement): () => void {
-  const canvas = root.querySelector<HTMLCanvasElement>("[data-canvas]")!;
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stacked = matchMedia("(max-width: 860px)"); // (the page puts each scene above its text: see global.css)
-  const abort = new AbortController();
-  const { signal } = abort;
-
+/**
+ * What draws, and everything built so far. It outlives the page: going from the home page to a project's, the same canvas is put in
+ * the new page and the scene carries on where it was, instead of being built again.
+ */
+function createView(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputColorSpace = LinearSRGBColorSpace;
   renderer.localClippingEnabled = true; // (what rides through a scene is cut off at the edges of its tile)
@@ -105,16 +113,76 @@ export function startStage(root: HTMLElement): () => void {
   sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
 
+  const scenes = new Map<string, Built>();
+  /** The scene for a section, built the first time it is asked for. */
+  function build(id: string): Built {
+    const old = scenes.get(id);
+    if (old) return old;
+    const welcome = id === "welcome" ? buildWelcome() : undefined;
+    const tile = welcome ? undefined : id === "camera" ? buildCameraTile() : buildTile(id);
+    const group = (welcome ?? tile)!.group;
+    group.visible = false;
+    scene.add(group);
+    // (what it needs is compiled before it is first drawn, off the main thread where the browser can; if that fails, as it is drawn)
+    const compiled = renderer.compileAsync(group, camera, scene).then(
+      () => {},
+      () => {}
+    );
+    const built: Built = { tile, welcome, group, time: 0, ready: compiled, isReady: false };
+    built.ready = compiled.then(() => void (built.isReady = true));
+    scenes.set(id, built);
+    return built;
+  }
+
+  function dispose() {
+    // (some geometries and materials are shared between scenes through the models' caches, which is fine: what the GPU holds is
+    // per renderer, and the next one uploads them again)
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const material of Array.isArray(m.material) ? m.material : [m.material]) {
+        for (const value of Object.values(material)) if (value instanceof Texture) value.dispose();
+        material.dispose();
+      }
+    });
+    sun.shadow.map?.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+
+  return { canvas, renderer, scene, camera, sun, scenes, build, dispose };
+}
+
+let view: ReturnType<typeof createView> | undefined;
+
+/** Lets go of everything: for a page that has no stage. */
+export function closeStage(): void {
+  view?.dispose();
+  view = undefined;
+}
+
+/**
+ * Starts the stage in `root`, and draws what is already built at once. Returns a function that stops it (what is built is kept for
+ * the next page: see `closeStage`). Throws when there is no WebGL.
+ */
+export function startStage(root: HTMLElement): () => void {
+  const place = root.querySelector<HTMLCanvasElement>("[data-canvas]")!;
+  const { canvas, renderer, scene, camera, sun, scenes, build } = (view ??= createView(place));
+  if (canvas !== place) place.replaceWith(canvas);
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stacked = matchMedia("(max-width: 860px)"); // (the page puts each scene above its text: see global.css)
+  const abort = new AbortController();
+  const { signal } = abort;
+
   const panels: Panel[] = [...root.querySelectorAll<HTMLElement>("[data-scene]")].map((el) => ({
     id: el.dataset.scene!,
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
-    time: 0,
     enter: 1,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
-  let welcome: Welcome | undefined;
 
   let width = 1; // css px
   let height = 1;
@@ -175,14 +243,13 @@ export function startStage(root: HTMLElement): () => void {
 
   const center = new Vector3();
 
-  function show(group: Group | undefined) {
-    if (welcome) welcome.group.visible = welcome.group === group;
-    for (const p of panels) if (p.tile) p.tile.group.visible = p.tile.group === group;
+  function show(group: Group) {
+    for (const b of scenes.values()) b.group.visible = b.group === group;
   }
 
-  function drawWelcome(d: Drawn, dt: number) {
-    if (!welcome) return;
-    welcome.update(d.panel.time, dt, reduceMotion);
+  function drawWelcome(d: Drawn, welcome: Welcome, time: number, dt: number) {
+    welcome.update(time, dt, reduceMotion);
+    if (reduceMotion || time >= welcome.arrived) d.panel.el.dataset.arrived = ""; // (the page then shows its arrow)
     show(welcome.group);
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);
@@ -192,18 +259,17 @@ export function startStage(root: HTMLElement): () => void {
     renderer.render(scene, camera);
   }
 
-  function drawTile(d: Drawn) {
+  function drawTile(d: Drawn, tile: Tile, time: number) {
     const { panel } = d;
-    const tile = panel.tile!;
-    const t = reduceMotion ? 0 : panel.time;
+    const t = reduceMotion ? 0 : time;
     const tilt = tile.tilt ?? TILT;
     // (the framing is worked out at the angle it rests at, so the scene does not breathe in size as it turns)
     const box = extent(tile, YAW, tilt);
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
     const yaw = reduceMotion ? YAW : YAW + YAW_SWEEP * Math.max(-1, Math.min(1, d.off));
     center.set(tile.w / 2, 0, tile.d / 2);
-    const late = Math.pow(1 - panel.enter, 3) * height; // (still sliding in: see `enter`)
-    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp + late);
+    const late = Math.pow(1 - panel.enter, 3) * (d.x + d.w * 0.75); // (still sliding in: see `enter`)
+    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp - late, d.y + (box.y0 + box.y1) / 2 / upp);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
     if (tile.spots) placeParts(panel, tile.spots, upp);
     show(tile.group);
@@ -261,20 +327,18 @@ export function startStage(root: HTMLElement): () => void {
     const drawn = onScreen();
     if (!drawn.length) return;
 
-    const nearest = drawn.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
-    if (nearest !== front) {
-      front = nearest;
-      canvas.style.cursor = front.tile?.drive && !reduceMotion ? "pointer" : "";
-    }
+    front = drawn.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
+    const cursor = front.built?.tile?.drive && !reduceMotion ? "pointer" : "";
+    if (root.style.cursor !== cursor) root.style.cursor = cursor;
 
     renderer.clear();
     for (const d of drawn) {
-      if (d.panel.id === "welcome") drawWelcome(d, dt);
-      else if (d.panel.tile) {
-        d.panel.enter = Math.min(1, d.panel.enter + dt / ENTER_SECONDS);
-        drawTile(d);
-      } else continue;
-      d.panel.time += dt;
+      const { built } = d.panel;
+      if (!built) continue;
+      d.panel.enter = Math.min(1, d.panel.enter + dt / ENTER_SECONDS);
+      if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
+      else drawTile(d, built.tile!, built.time);
+      built.time += dt;
     }
   }
 
@@ -292,7 +356,8 @@ export function startStage(root: HTMLElement): () => void {
   /** Lays the welcome out for this window, and puts the page's links over the vehicles. */
   function placeVehicles() {
     const panel = panels.find((p) => p.id === "welcome");
-    if (!welcome || !panel) return;
+    const welcome = panel?.built?.welcome;
+    if (!welcome) return;
     const w = panel.frame.clientWidth;
     const h = panel.frame.clientHeight;
     const ppu = h / VIEW_H; // css px a view unit
@@ -314,49 +379,50 @@ export function startStage(root: HTMLElement): () => void {
 
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  canvas.addEventListener("click", () => void (reduceMotion || front?.tile?.drive?.()), { signal });
+  // (the canvas lets clicks through, since it can lie over the page's text: what is clicked is the stage itself, wherever there is
+  // nothing of the page's own)
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (reduceMotion || (e.target as Element).closest("a, button, .copy")) return;
+      front?.built?.tile?.drive?.();
+    },
+    { signal }
+  );
 
-  /** Compiles what a new part of the scene needs before it is first drawn, off the main thread where the browser can. */
-  async function ready(group: Group) {
-    try {
-      await renderer.compileAsync(group, camera, scene);
-    } catch {
-      // (it is compiled as it is drawn instead)
+  /** Puts a scene that can be drawn in its section. */
+  function settle(panel: Panel, built: Built) {
+    panel.built = built;
+    if (built.welcome) placeVehicles();
+    const { tile } = built;
+    if (!tile) return;
+    panel.el.addEventListener("wind", (e) => tile.wind?.((e as CustomEvent<number>).detail), { signal });
+    for (const el of panel.parts) {
+      el.addEventListener("pointerenter", () => tile.hover?.(el.dataset.part), { signal });
+      el.addEventListener("pointerleave", () => tile.hover?.(undefined), { signal });
     }
   }
 
-  // The scenes are built one at a time, with a rest between them, so that the page stays quick: the one on screen first.
+  for (const panel of panels) {
+    const built = scenes.get(panel.id);
+    if (built?.isReady) settle(panel, built);
+  }
+
+  // The rest are built one at a time, with a rest between them, so that the page stays quick: the one on screen first.
   void (async () => {
     const distance = (p: Panel) => {
       const r = p.frame.getBoundingClientRect();
       return Math.abs(r.top + r.height / 2 - innerHeight / 2);
     };
-    const waiting = [...panels];
+    const waiting = panels.filter((p) => !p.built);
     while (waiting.length) {
       waiting.sort((a, b) => distance(a) - distance(b));
       const panel = waiting.shift()!;
-      if (panel.id === "welcome") {
-        const built = buildWelcome();
-        built.group.visible = false;
-        scene.add(built.group);
-        await ready(built.group);
-        welcome = built;
-        placeVehicles();
-      } else {
-        const tile = panel.id === "camera" ? buildCameraTile() : buildTile(panel.id);
-        tile.group.visible = false;
-        scene.add(tile.group);
-        await ready(tile.group);
-        panel.enter = distance(panel) < innerHeight && !reduceMotion ? 0 : 1;
-        panel.tile = tile;
-        panel.el.addEventListener("wind", (e) => tile.wind?.((e as CustomEvent<number>).detail), { signal });
-        for (const el of panel.parts) {
-          el.addEventListener("pointerenter", () => tile.hover?.(el.dataset.part), { signal });
-          el.addEventListener("pointerleave", () => tile.hover?.(undefined), { signal });
-        }
-        if (front === panel) front = undefined; // (so that the pointer is looked at again)
-      }
+      const built = build(panel.id);
+      await built.ready;
       if (signal.aborted) return;
+      if (built.tile) panel.enter = distance(panel) < innerHeight && !reduceMotion ? 0 : 1;
+      settle(panel, built);
       await idle();
       if (signal.aborted) return;
     }
@@ -365,25 +431,11 @@ export function startStage(root: HTMLElement): () => void {
   });
 
   resize();
-  raf = requestAnimationFrame(frame);
+  frame(performance.now()); // (now, not in the next frame: the page may be about to be shown)
 
   return () => {
     abort.abort();
     cancelAnimationFrame(raf);
     observer.disconnect();
-    // (some geometries and materials are shared between scenes through the models' caches, which is fine: what the GPU holds is
-    // per renderer, and the next one uploads them again)
-    scene.traverse((o) => {
-      const m = o as Mesh;
-      if (!m.isMesh) return;
-      m.geometry.dispose();
-      for (const material of Array.isArray(m.material) ? m.material : [m.material]) {
-        for (const value of Object.values(material)) if (value instanceof Texture) value.dispose();
-        material.dispose();
-      }
-    });
-    sun.shadow.map?.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
   };
 }

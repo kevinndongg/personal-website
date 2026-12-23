@@ -1,6 +1,11 @@
 ---
 import { withBase } from "../lib/url";
 
+// The header. At the top of a page it is only words on it; it goes away as the page scrolls down, and comes back, with a background, as
+// it scrolls up (lib/header.ts). At the top of the home page the name is left out: it is there already, large, and leaves with the
+// page. When the header has come back from the projects, its name grows into the large one on the way to the top (`moving`: a copy that does so). Not on a phone, where the large one
+// is under the photo, nor for somebody who asked for less motion: there the small one is just left out at the top.
+
 const home = withBase("");
 const links = [
   { label: "Projects", href: `${home}#projects` },
@@ -8,9 +13,10 @@ const links = [
   { label: "About", href: `${home}#about` },
 ];
 const here = Astro.url.pathname.replace(/\/$/, "");
+const isHome = here === home.replace(/\/$/, "");
 ---
 
-<nav class="site-nav" aria-label="Site navigation">
+<nav class:list={["site-nav", { home: isHome }]} data-state="top" aria-label="Site navigation">
   <a class="name" href={home}>Kevin Dong</a>
   <ul>
     {
@@ -24,6 +30,8 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     }
   </ul>
 </nav>
+{isHome && <span class="moving" data-moving-name aria-hidden="true" hidden>Kevin Dong</span>}
+<noscript><style is:inline>.site-nav { position: absolute !important; }</style></noscript>
 
 <style>
   .site-nav {
@@ -35,14 +43,87 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     justify-content: space-between;
     height: var(--nav-height);
     padding: 0 clamp(16px, 3vw, 48px);
-    background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+    transition: transform 280ms cubic-bezier(0.3, 0, 0.1, 1);
+  }
+
+  /*
+    Its background, on a layer of its own so that it can fade. It and the small name belong to the header that comes back (`data-bar`):
+    they are put on while it is out of sight, all at once, and fade only where it comes to rest at the top. A header leaving the top goes as
+    it is, with neither.
+  */
+  .site-nav::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
     backdrop-filter: blur(14px);
+  }
+
+  .site-nav:not([data-bar])::before {
+    opacity: 0;
+  }
+
+  .site-nav[data-state="top"]::before {
+    transition: opacity 200ms ease;
+  }
+
+  .site-nav[data-state="away"] {
+    transform: translateY(-100%);
+  }
+
+  /* (it is always there for somebody going through the page with the keyboard) */
+  .site-nav:has(:focus-visible) {
+    transform: none;
+  }
+
+  .site-nav[data-state="away"]:has(:focus-visible)::before {
+    opacity: 1;
+  }
+
+  .home:not([data-bar], [data-name]) .name,
+  .home[data-name="away"] .name {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .home[data-state="top"]:not([data-name]) .name {
+    transition: opacity 200ms ease, visibility 200ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-nav,
+    .site-nav::before,
+    .name {
+      transition: none !important;
+    }
   }
 
   .name {
     font-family: var(--font-name);
     font-size: 1.25rem;
+    letter-spacing: -0.02em; /* (as the large one's: see h1 in global.css) */
     white-space: nowrap;
+  }
+
+  /* (placed and sized by the script) */
+  .moving {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 11;
+    font-family: var(--font-name);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--color-text);
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+
+  .moving[hidden] {
+    display: none;
   }
 
   ul {
@@ -65,3 +146,100 @@ const here = Astro.url.pathname.replace(/\/$/, "");
     text-decoration: none;
   }
 </style>
+
+<script>
+  import { glideTo } from "../lib/glide";
+  import { followName, followScroll, nameAt, nameTravel } from "../lib/header";
+  import type { NamePlace } from "../lib/header";
+
+  let nav: HTMLElement | null = null;
+  let follow = followScroll(0);
+
+  let grow = followName();
+
+  // the home page's name, where it is small and where it is large, when the one grows into the other
+  let names: { h1: HTMLElement; moving: HTMLElement; large: NamePlace; small: NamePlace; travel: number; gone: number; from: number } | undefined;
+  // (the first two are the page's own layout for a phone: see .welcome in pages/index.astro)
+  const plain = matchMedia("(max-width: 599px), (max-aspect-ratio: 1/1), (prefers-reduced-motion: reduce)");
+
+  /** Finds where the two names are. To be called again whenever that may have changed. */
+  function measure() {
+    const h1 = document.querySelector<HTMLElement>("[data-large-name]");
+    const moving = document.querySelector<HTMLElement>("[data-moving-name]");
+    const name = nav?.querySelector<HTMLElement>(".name");
+    names = undefined;
+    if (!nav || !h1 || !moving || !name) return;
+    if (plain.matches) {
+      h1.style.opacity = "";
+      moving.hidden = true;
+      delete nav.dataset.name;
+      follow.top = followScroll(0).top;
+      return;
+    }
+    const size = (el: HTMLElement) => parseFloat(getComputedStyle(el).fontSize);
+    const box = h1.getBoundingClientRect();
+    const large = { x: box.left, middle: box.top + scrollY + box.height / 2, size: size(h1) };
+    const small = { x: name.offsetLeft, middle: name.offsetTop + name.offsetHeight / 2, size: size(name) };
+    const gone = box.bottom + scrollY;
+    const welcome = h1.closest("[data-scene]")!.getBoundingClientRect();
+    const from = Math.max(gone, welcome.bottom + scrollY - innerHeight / 2); // (less than half of the window is the welcome)
+    names = { h1, moving, large, small, travel: nameTravel(large, small), gone, from };
+    moving.style.fontSize = `${large.size}px`; // (and it is only ever scaled down from that, which keeps it sharp)
+    placeName();
+  }
+
+  function placeName() {
+    if (!names || !nav) return;
+    const { h1, moving, large, small, travel } = names;
+    const y = scrollY;
+    const between = grow.growing && y < travel;
+    follow.top = grow.growing ? travel : followScroll(0).top; // (should the page turn round, the header stays until the name is back in it)
+    h1.style.opacity = grow.growing ? "0" : "";
+    nav.dataset.name = grow.growing && !between ? "here" : "away";
+    moving.hidden = !between;
+    if (!between) return;
+    const at = nameAt(y, large, small);
+    moving.style.transform = `translate(${at.x}px, ${at.middle - at.size / 2}px) scale(${at.size / large.size})`;
+  }
+
+  /** Takes over the header of the page that has just come in, already in its place for where that page is scrolled to. */
+  function start() {
+    const found = document.querySelector<HTMLElement>(".site-nav");
+    if (found === nav) return;
+    nav = found;
+    if (!nav) return;
+    follow = followScroll(scrollY);
+    grow = followName();
+    measure();
+    nav.dataset.state = follow.state;
+    // on the home page the name goes back to the top of it, without the page being fetched again
+    nav.querySelector<HTMLAnchorElement>(".name")!.addEventListener("click", (e) => {
+      if (!nav?.classList.contains("home") || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      history.replaceState(history.state, "", location.pathname + location.search);
+      glideTo(0);
+    });
+  }
+
+  addEventListener(
+    "scroll",
+    () => {
+      if (!nav?.isConnected) return;
+      const state = follow.move(scrollY, document.documentElement.scrollHeight - innerHeight);
+      const turned = nav.dataset.state !== state;
+      if (names) {
+        grow.move(scrollY, names.gone, names.from, turned && state === "back");
+        placeName();
+      }
+      if (!turned) return;
+      nav.dataset.state = state;
+      // (going away, it keeps the look it has; and over the large name it is only words, as at the top)
+      if (state !== "away") nav.toggleAttribute("data-bar", state === "back" && (!names || grow.growing));
+    },
+    { passive: true }
+  );
+  addEventListener("resize", measure);
+  void document.fonts.ready.then(measure);
+  document.addEventListener("astro:after-swap", start); // (before the new page is seen)
+  document.addEventListener("astro:page-load", start);
+</script>

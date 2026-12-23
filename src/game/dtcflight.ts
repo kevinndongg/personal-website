@@ -227,6 +227,13 @@ const mix = (a: number, b: number, k: number) => a + wrap(b - a) * k;
 const walkers = new Map<number, { x: number; y: number; still: boolean; t: number }>();
 let walkerCount = 0;
 
+/** Forgets everybody and everything of an earlier build of the scene: its walkers would otherwise still be walked round. */
+export function resetDtc(): void {
+  walkers.clear();
+  dtcScan.casualties.clear();
+  dtcScan.drone.on = dtcScan.spot.on = false;
+}
+
 const navCache = new WeakMap<object, Nav>();
 /** The casualty's body as the walkers see it: where they lie, head to +x, a little longer than wide. */
 const bodyOf = (c: MedicPlan["calls"][number]): NavShape => ({

@@ -40,7 +40,7 @@ const skills = [
         }
         <div class="intro">
           <div class="words">
-            <h1>Kevin Dong</h1>
+            <h1 data-large-name>Kevin Dong</h1>
             <p>I'm a computer science student at Carnegie Mellon, building autonomous systems.</p>
             <ul>
               {
@@ -61,6 +61,12 @@ const skills = [
             <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
           </div>
         </div>
+        <a class="more" href="#projects" aria-label="Scroll to projects">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m5 9 7 7 7-7" />
+          </svg>
+        </a>
+        <noscript><style is:inline>.welcome .more { visibility: visible !important; opacity: 1 !important; transform: none !important; }</style></noscript>
       </header>
 
       <div id="projects">
@@ -123,6 +129,22 @@ const skills = [
     </section>
   </main>
 </BaseLayout>
+
+<script>
+  // The welcome is passed when it no longer reaches into the lower half of the window: half way to the first project.
+  const passing = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) (e.target as HTMLElement).toggleAttribute("data-passed", !e.isIntersecting);
+    },
+    { rootMargin: "-50% 0px 0px 0px" }
+  );
+
+  document.addEventListener("astro:page-load", () => {
+    passing.disconnect();
+    const welcome = document.querySelector(".welcome");
+    if (welcome) passing.observe(welcome);
+  });
+</script>
 
 <style>
   /*
@@ -231,6 +253,68 @@ const skills = [
 
   .vehicle:hover {
     text-decoration: none;
+  }
+
+  /* the hint that there is more below: it comes up once the vehicles are in their places (game/stage.ts), or at once if there are none */
+  .more {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    color: var(--color-text-muted);
+    border-radius: 999px;
+    pointer-events: auto;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 500ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.3, 1), color var(--transition-fast);
+  }
+
+  .welcome[data-arrived] .more,
+  :global(.no-webgl) .more {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+
+  /* (half way to the first project it has done its work: see the script) */
+  .welcome[data-passed] .more {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 180ms ease, visibility 180ms;
+  }
+
+  .more:hover {
+    color: var(--color-text);
+  }
+
+  .more svg {
+    animation: nudge 2.4s ease-in-out infinite;
+  }
+
+  @keyframes nudge {
+    0%,
+    50%,
+    100% {
+      transform: translateY(-3px);
+    }
+    25% {
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .more {
+      transition: none;
+    }
+
+    .more svg {
+      animation: none;
+    }
   }
 
   .project {

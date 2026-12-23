@@ -39,6 +39,10 @@ const {
 </html>
 
 <script>
+  import { glideLinks } from "../lib/glide";
+
+  glideLinks();
+
   // Cloudflare, which the site is served through, hides e-mail addresses from robots: a mailto: link arrives as
   // /cdn-cgi/l/email-protection#(the address, each byte XORed with the first). Its own script puts them right, but only when a page
   // is loaded whole, not when the router swaps one in, so the links are put right here too.

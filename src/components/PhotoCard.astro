@@ -42,13 +42,6 @@ const { slug, title, image, alt } = Astro.props;
     display: block;
     width: 100%;
     height: auto;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
     background: var(--color-surface);
-    transition: border-color var(--transition-fast);
-  }
-
-  .card:hover :global(img) {
-    border-color: var(--color-accent);
   }
 </style>
