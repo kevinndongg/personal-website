@@ -5,7 +5,6 @@ alt: "Temple Allen Industries logo"
 summary: "Robotics Software development and tooling."
 role: "Robotics Software Intern"
 dateRange: "Internship"
-organization: "Temple Allen Industries"
 location: "Rockville, MD"
 period: "May 2025 – Aug. 2025"
 techStack: ["C++", "Python", "OpenCV", "ROS 2", "rqt"]

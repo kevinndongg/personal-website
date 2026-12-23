@@ -2,7 +2,7 @@
 title: "DARPA Triage Challenge"
 image: "./auton-lab-vision.png"
 alt: "Auton Lab Logo"
-summary: "3rd place in medical triage AI, using self-supervised vision transformers."
+summary: "Triaging casualties from drone images with self-supervised vision transformers."
 role: "Research Intern"
 dateRange: "CMU Auton Lab"
 organization: "Auton Lab, Carnegie Mellon University"
