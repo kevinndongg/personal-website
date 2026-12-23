@@ -40,15 +40,32 @@ export interface NamePlace {
   size: number;
 }
 
-/** How far the page scrolls while the large name turns into the small one: until it would have scrolled into the header by itself. */
+/** How far from the top the small name starts to turn into the large one: where that one would be level with the header by itself. */
 export const nameTravel = (large: NamePlace, small: NamePlace) => Math.max(1, large.middle - small.middle);
 
 /**
- * The name with the page scrolled down by `y`. It goes up with the page like everything round it, so it never runs into what is under it,
- * and on the way it shrinks and moves over to the small name's place.
+ * The name with the page scrolled down by `y`, while it grows (see `followName`). It moves with the page like everything round it, so it
+ * never runs into what is under it, and on the way it grows and moves over from the small name's place to the large one's.
  */
 export function nameAt(y: number, large: NamePlace, small: NamePlace): NamePlace {
   const k = Math.min(1, Math.max(0, y / nameTravel(large, small)));
   const mix = (a: number, b: number) => a + (b - a) * k;
   return { x: mix(large.x, small.x), middle: mix(large.middle, small.middle), size: mix(large.size, small.size) };
+}
+
+/**
+ * Whether the header's name is to grow into the large one. Going down, the large name just leaves with the page. Only when the header comes
+ * back once that one is out of sight (`gone`: how far down that is) does the small one take its place, until the page is at its top. (If
+ * the page turns round before, the large name is still there, and comes back by itself.)
+ */
+export function followName() {
+  const name = {
+    growing: false,
+    move(y: number, gone: number, cameBack: boolean): boolean {
+      if (y <= 0) name.growing = false;
+      else if (cameBack && y >= gone) name.growing = true;
+      return name.growing;
+    },
+  };
+  return name;
 }

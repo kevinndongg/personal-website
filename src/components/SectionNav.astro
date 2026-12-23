@@ -2,8 +2,8 @@
 import { withBase } from "../lib/url";
 
 // The header. At the top of a page it is only words on it; it goes away as the page scrolls down, and comes back, with a background, as
-// it scrolls up (lib/header.ts). At the top of the home page the name is left out: it is there already, large, and as the page scrolls
-// the large one turns into the small one, and back (`moving`: a copy that goes from one to the other). Not on a phone, where the large one
+// it scrolls up (lib/header.ts). At the top of the home page the name is left out: it is there already, large, and leaves with the
+// page. When the header has come back, its name grows into the large one on the way to the top (`moving`: a copy that does so). Not on a phone, where the large one
 // is under the photo, nor for somebody who asked for less motion: there the small one is just left out at the top.
 
 const home = withBase("");
@@ -148,14 +148,16 @@ const isHome = here === home.replace(/\/$/, "");
 </style>
 
 <script>
-  import { followScroll, nameAt, nameTravel } from "../lib/header";
+  import { followName, followScroll, nameAt, nameTravel } from "../lib/header";
   import type { NamePlace } from "../lib/header";
 
   let nav: HTMLElement | null = null;
   let follow = followScroll(0);
 
-  // the home page's name, where it is large and where it is small, when the one turns into the other
-  let names: { h1: HTMLElement; moving: HTMLElement; large: NamePlace; small: NamePlace; travel: number } | undefined;
+  let grow = followName();
+
+  // the home page's name, where it is small and where it is large, when the one grows into the other
+  let names: { h1: HTMLElement; moving: HTMLElement; large: NamePlace; small: NamePlace; travel: number; gone: number } | undefined;
   // (the first two are the page's own layout for a phone: see .welcome in pages/index.astro)
   const plain = matchMedia("(max-width: 599px), (max-aspect-ratio: 1/1), (prefers-reduced-motion: reduce)");
 
@@ -177,8 +179,8 @@ const isHome = here === home.replace(/\/$/, "");
     const box = h1.getBoundingClientRect();
     const large = { x: box.left, middle: box.top + scrollY + box.height / 2, size: size(h1) };
     const small = { x: name.offsetLeft, middle: name.offsetTop + name.offsetHeight / 2, size: size(name) };
-    names = { h1, moving, large, small, travel: nameTravel(large, small) };
-    follow.top = names.travel; // (the header stays until the name is in it)
+    names = { h1, moving, large, small, travel: nameTravel(large, small), gone: box.bottom + scrollY };
+    grow.move(scrollY, names.gone, follow.state === "back");
     moving.style.fontSize = `${large.size}px`; // (and it is only ever scaled down from that, which keeps it sharp)
     placeName();
   }
@@ -187,9 +189,10 @@ const isHome = here === home.replace(/\/$/, "");
     if (!names || !nav) return;
     const { h1, moving, large, small, travel } = names;
     const y = scrollY;
-    const between = y > 0 && y < travel;
-    h1.style.opacity = y > 0 ? "0" : "";
-    nav.dataset.name = y < travel ? "away" : "here";
+    const between = grow.growing && y < travel;
+    follow.top = grow.growing ? travel : followScroll(0).top; // (should the page turn round, the header stays until the name is back in it)
+    h1.style.opacity = grow.growing ? "0" : "";
+    nav.dataset.name = grow.growing && !between ? "here" : "away";
     moving.hidden = !between;
     if (!between) return;
     const at = nameAt(y, large, small);
@@ -203,8 +206,8 @@ const isHome = here === home.replace(/\/$/, "");
     nav = found;
     if (!nav) return;
     follow = followScroll(scrollY);
+    grow = followName();
     measure();
-    follow = followScroll(scrollY, follow.top);
     nav.dataset.state = follow.state;
     // on the home page the name goes back to the top of it, without the page being fetched again
     nav.querySelector<HTMLAnchorElement>(".name")!.addEventListener("click", (e) => {
@@ -219,11 +222,16 @@ const isHome = here === home.replace(/\/$/, "");
     "scroll",
     () => {
       if (!nav?.isConnected) return;
-      placeName();
       const state = follow.move(scrollY, document.documentElement.scrollHeight - innerHeight);
-      if (nav.dataset.state === state) return;
+      const turned = nav.dataset.state !== state;
+      if (names) {
+        grow.move(scrollY, names.gone, turned && state === "back");
+        placeName();
+      }
+      if (!turned) return;
       nav.dataset.state = state;
-      if (state !== "away") nav.toggleAttribute("data-bar", state === "back"); // (going away, it keeps the look it has)
+      // (going away, it keeps the look it has; and over the large name it is only words, as at the top)
+      if (state !== "away") nav.toggleAttribute("data-bar", state === "back" && (!names || grow.growing));
     },
     { passive: true }
   );
