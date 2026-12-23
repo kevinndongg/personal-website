@@ -12,7 +12,7 @@ links:
 order: 5
 cover: "./covers/uav-obstacle-detection.jpg"
 headline: "Object detection for drone landings."
-hook: "I fine-tuned RT-DETR, a transformer-based detector, and compared it with YOLOv8, a CNN, on spotting people, cars and bikes in aerial images. It was slightly more accurate, but over 6× slower."
+hook: "I fine-tuned RT-DETR, a transformer-based detector, and compared it with YOLOv8, a CNN, on spotting people, cars and bikes in aerial images. RT-DETR was slightly more accurate, but over 6× slower."
 stat:
   value: "Published"
   label: "at the AIAA Aviation Forum"
