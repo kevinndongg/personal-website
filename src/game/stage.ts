@@ -82,6 +82,8 @@ interface Built {
 
 interface Panel {
   id: string;
+  /** Whether its scene stays as it is while the page scrolls, instead of turning and settling: the camera, which is there to be used. */
+  fixed: boolean;
   el: HTMLElement;
   /** The buttons over parts of its scene. */
   parts: HTMLElement[];
@@ -253,6 +255,7 @@ export function startStage(root: HTMLElement): () => void {
 
   const panels: Panel[] = [...root.querySelectorAll<HTMLElement>("[data-scene]")].map((el) => ({
     id: el.dataset.scene!,
+    fixed: el.dataset.scene === "camera",
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
@@ -340,7 +343,7 @@ export function startStage(root: HTMLElement): () => void {
     // (the framing is worked out at the angle it rests at, so the scene does not breathe in size as it turns)
     const box = extent(tile, YAW, tilt);
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
-    const yaw = reduceMotion ? YAW : YAW + YAW_SWEEP * Math.max(-1, Math.min(1, d.off));
+    const yaw = reduceMotion || d.panel.fixed ? YAW : YAW + YAW_SWEEP * Math.max(-1, Math.min(1, d.off));
     center.set(tile.w / 2, 0, tile.d / 2);
     aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp, d.pw / ratio, d.ph / ratio);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
@@ -494,13 +497,13 @@ export function startStage(root: HTMLElement): () => void {
     if (reduceMotion || stacked.matches || !("ViewTimeline" in window)) return;
     const tall = document.documentElement.clientHeight;
     for (const { panel, y, w, h } of measure()) {
-      if (panel.id === "welcome" || w === 0) continue;
+      if (panel.id === "welcome" || panel.fixed || w === 0) continue;
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
       // (the last one goes with its section, or it would lie over what comes after the stage)
       const path = holdPath(h, tall, snap(rest) - rest, panel !== panels[panels.length - 1]);
       const frames = path.map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
-      for (const el of [panel.picture.canvas, ...panel.parts]) holds.push(el.animate(frames, { timeline, fill: "both" }));
+      holds.push(panel.picture.canvas.animate(frames, { timeline, fill: "both" }));
     }
   }
 
