@@ -1,10 +1,16 @@
-// The live 3D view behind the page. One canvas, as big as the window, stays put (it is `position: sticky`) while the page's sections
-// scroll over it; every section that has a scene says where it goes with a `data-frame` element, and the scene is drawn there. Two
-// can be on screen at once, one leaving as the next comes in: they are drawn one after the other into the same picture.
+// The live 3D view behind the page. Every section that has a scene says where it goes with a `data-frame` element, and gets a canvas
+// of its own there, which is part of the page and scrolls with it like any picture. All the scenes are drawn by one renderer, on a
+// canvas nobody sees, and copied from there.
+//
+// (The browser scrolls without waiting for us. With one canvas for the whole window, a scene is late or cut off whenever a frame
+// takes too long; this way it is always whole and in its place, and all that can be late is how it moves.)
+//
+// The browser needs the GPU too, to scroll. On a dense, fast screen drawing the scenes can take all of it, so they are drawn no
+// bigger and no more often than it takes to look right: see `frame`, and `watch`, which gives up some sharpness if that is not enough.
 //
 // In the page:
 //   <div data-stage>
-//     <div class="view"><canvas data-canvas></div>
+//     <div class="view"></div> (where the canvases go)
 //     <section data-scene="welcome"> ...links to the vehicles: <a data-vehicle="car">... </section>
 //     <section data-scene="(a project's id)"> <div data-frame></div> ...text... </section>
 //     <section data-scene="camera"> <div data-frame> ...buttons over its controls: <button data-part="lever">... </div> ... </section>
@@ -21,9 +27,10 @@ import {
   Scene,
   Texture,
   Vector3,
+  WebGLRenderTarget,
   WebGLRenderer,
 } from "three";
-import type { Group } from "three";
+import type { Group, Object3D } from "three";
 import { buildCameraTile } from "./omcamera";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
@@ -39,14 +46,22 @@ const WELCOME_TILT = deg(40);
 /** A scene is seen a little from the right, and turns as its section scrolls through the window. */
 const YAW = deg(17);
 const YAW_SWEEP = deg(20);
-/** How far a section can scroll (in windows) before its scene starts to move with it. */
-const DWELL = 0.12;
+/** How far outside the window (in windows) a scene's frame can be and still be kept moving. */
+const REACH = 0.1;
+/** How far its canvas goes past its frame, for what reaches out of it: the tallest things above, the tile's near corner and its shadow
+ *  below as it turns (in windows), and its other corners at the sides (in widths of the frame). */
+const ABOVE = 0.15;
+const BELOW = 0.3;
+const ASIDE = 0.35;
 const CAMERA_FAR = 1500;
 /** The light: from up, left and in front (as a direction). */
 const SUN = new Vector3(-300, 330, 250).normalize();
-const MAX_PIXELS = 4.2e6; // the canvas never has more than this, however big or dense the screen
+const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window of its height, however big or dense the screen
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const ENTER_SECONDS = 0.8;
+const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
+const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
+const LEAST_DETAIL = 0.6; // how much of their sharpness the scenes can lose on a slow computer
 
 /** A scene that has been built. */
 interface Built {
@@ -67,20 +82,34 @@ interface Panel {
   /** The buttons over parts of its scene. */
   parts: HTMLElement[];
   frame: HTMLElement;
+  /** What the page shows of it: the picture last drawn, which stays there while it is off screen. */
+  picture: CanvasRenderingContext2D;
+  /** How far down the stage that is (css px). */
+  top: number;
+  left: number;
+  drawnAt: number;
   built?: Built;
   /** 0..1: a scene that was still being built when its section came into view slides in from the left when it is done. */
   enter: number;
 }
 
-interface Drawn {
+/** Where a panel is, in css px. */
+interface Placed {
   panel: Panel;
-  /** Where the middle of the scene goes, and how big a box it has, in css px on the canvas. */
+  /** Its canvas: where on the stage it starts, and its size in pixels of its own. */
+  top: number;
+  left: number;
+  pw: number;
+  ph: number;
+  /** Where on its canvas the middle of the scene goes, and how big a box it has. */
   x: number;
   y: number;
   w: number;
   h: number;
   /** How far its section is from the middle of the window, in windows (0: right there). */
   off: number;
+  /** Whether it is on screen, or about to be. */
+  seen: boolean;
 }
 
 const idle = () =>
@@ -90,30 +119,69 @@ const idle = () =>
   });
 
 /**
- * What draws, and everything built so far. It outlives the page: going from the home page to a project's, the same canvas is put in
- * the new page and the scene carries on where it was, instead of being built again.
+ * What draws, and everything built so far. It outlives the page: going from the home page to a project's, the scene
+ * carries on where it was, instead of being built again.
  */
-function createView(canvas: HTMLCanvasElement) {
+function createView() {
+  const canvas = document.createElement("canvas");
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputColorSpace = LinearSRGBColorSpace;
   renderer.localClippingEnabled = true; // (what rides through a scene is cut off at the edges of its tile)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.setClearColor(0x000000, 0);
-  renderer.autoClear = false;
 
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_FAR * 2);
   scene.add(new HemisphereLight("#e6edff", "#a89c88", 1.15), new AmbientLight("#ffffff", 0.3));
   const sun = new DirectionalLight("#ffe7c6", 2.5);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2560, 2560);
-  sun.shadow.radius = 4;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3.2;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
+  // (three would work out where everything is in every scene, hidden ones too, each time one is drawn: see `render`)
+  scene.updateMatrixWorld(true);
+  scene.matrixWorldAutoUpdate = false;
 
   const scenes = new Map<string, Built>();
+
+  /** Makes the canvas big enough for a picture `pw` by `ph`, and has it drawn in the top left corner. */
+  function fit(pw: number, ph: number) {
+    if (canvas.width < pw || canvas.height < ph) renderer.setSize(Math.max(pw, canvas.width), Math.max(ph, canvas.height), false);
+    renderer.setViewport(0, canvas.height - ph, pw, ph);
+  }
+
+  /** Makes it smaller again when it is much bigger than `pw` by `ph`: every picture costs as much as all of it. */
+  function trim(pw: number, ph: number) {
+    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(pw, ph, false);
+  }
+
+  /** Draws one of the scenes, and nothing of the others. */
+  function render(group: Group) {
+    for (const b of scenes.values()) b.group.visible = b.group === group;
+    group.updateMatrixWorld();
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    renderer.render(scene, camera);
+  }
+
+  /** Draws all of a scene once where nobody sees it, so that its textures and shapes are on the GPU before it scrolls into view. */
+  function warm(group: Group) {
+    const culled: Object3D[] = [];
+    group.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+    });
+    const target = new WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(target);
+    render(group);
+    renderer.setRenderTarget(null);
+    target.dispose();
+    for (const o of culled) o.frustumCulled = true;
+  }
+
   /** The scene for a section, built the first time it is asked for. */
   function build(id: string): Built {
     const old = scenes.get(id);
@@ -129,7 +197,11 @@ function createView(canvas: HTMLCanvasElement) {
       () => {}
     );
     const built: Built = { tile, welcome, group, time: 0, ready: compiled, isReady: false };
-    built.ready = compiled.then(() => void (built.isReady = true));
+    built.ready = compiled.then(() => {
+      if (renderer.getContext().isContextLost()) return; // (the stage was closed meanwhile)
+      warm(group);
+      built.isReady = true;
+    });
     scenes.set(id, built);
     return built;
   }
@@ -151,7 +223,7 @@ function createView(canvas: HTMLCanvasElement) {
     renderer.forceContextLoss();
   }
 
-  return { canvas, renderer, scene, camera, sun, scenes, build, dispose };
+  return { canvas, camera, sun, scenes, build, fit, trim, render, dispose, detail: 1 };
 }
 
 let view: ReturnType<typeof createView> | undefined;
@@ -167,11 +239,10 @@ export function closeStage(): void {
  * the next page: see `closeStage`). Throws when there is no WebGL.
  */
 export function startStage(root: HTMLElement): () => void {
-  const place = root.querySelector<HTMLCanvasElement>("[data-canvas]")!;
-  const { canvas, renderer, scene, camera, sun, scenes, build } = (view ??= createView(place));
-  if (canvas !== place) place.replaceWith(canvas);
+  const mine = (view ??= createView());
+  const { canvas, camera, sun, scenes, build, fit, trim, render } = mine;
+  const holder = root.querySelector<HTMLElement>(".view")!;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stacked = matchMedia("(max-width: 860px)"); // (the page puts each scene above its text: see global.css)
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -180,12 +251,17 @@ export function startStage(root: HTMLElement): () => void {
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
+    picture: holder.appendChild(document.createElement("canvas")).getContext("2d")!,
+    top: -1,
+    left: -1,
+    drawnAt: 0,
     enter: 1,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
 
-  let width = 1; // css px
-  let height = 1;
+  let width = 1; // the stage, in css px
+  let screen = 1; // how tall the window is
+  let ratio = 1; // pixels of a canvas to a css px
 
   // ---- the camera and the light
 
@@ -194,8 +270,8 @@ export function startStage(root: HTMLElement): () => void {
   const toCamera = new Vector3();
   const corner = new Vector3();
 
-  /** Points the camera at `center` from `yaw` and `tilt`, showing it at (x, y) css px on the canvas, at `upp` map units a px. */
-  function aim(center: Vector3, yaw: number, tilt: number, upp: number, x: number, y: number) {
+  /** Points the camera at `center` from `yaw` and `tilt`, showing it at (x, y) css px on a canvas `width` by `height`, at `upp` map units a px. */
+  function aim(center: Vector3, yaw: number, tilt: number, upp: number, x: number, y: number, width: number, height: number) {
     toCamera.set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
     camera.position.copy(center).addScaledVector(toCamera, CAMERA_FAR);
     camera.lookAt(center);
@@ -243,24 +319,17 @@ export function startStage(root: HTMLElement): () => void {
 
   const center = new Vector3();
 
-  function show(group: Group) {
-    for (const b of scenes.values()) b.group.visible = b.group === group;
-  }
-
-  function drawWelcome(d: Drawn, welcome: Welcome, time: number, dt: number) {
+  function drawWelcome(d: Placed, welcome: Welcome, time: number, dt: number) {
     welcome.update(time, dt, reduceMotion);
     if (reduceMotion || time >= welcome.arrived) d.panel.el.dataset.arrived = ""; // (the page then shows its arrow)
-    show(welcome.group);
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);
-    aim(center, 0, WELCOME_TILT, upp, d.x, d.y);
+    aim(center, 0, WELCOME_TILT, upp, d.x, d.y, d.pw / ratio, d.ph / ratio);
     light(center, Math.hypot(d.w * upp, VIEW_H / Math.sin(WELCOME_TILT)) / 2 + 40);
-    renderer.clearDepth();
-    renderer.render(scene, camera);
+    render(welcome.group);
   }
 
-  function drawTile(d: Drawn, tile: Tile, time: number) {
-    const { panel } = d;
+  function drawTile(d: Placed, tile: Tile, time: number) {
     const t = reduceMotion ? 0 : time;
     const tilt = tile.tilt ?? TILT;
     // (the framing is worked out at the angle it rests at, so the scene does not breathe in size as it turns)
@@ -268,26 +337,21 @@ export function startStage(root: HTMLElement): () => void {
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
     const yaw = reduceMotion ? YAW : YAW + YAW_SWEEP * Math.max(-1, Math.min(1, d.off));
     center.set(tile.w / 2, 0, tile.d / 2);
-    const late = Math.pow(1 - panel.enter, 3) * (d.x + d.w * 0.75); // (still sliding in: see `enter`)
-    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp - late, d.y + (box.y0 + box.y1) / 2 / upp);
+    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp, d.pw / ratio, d.ph / ratio);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
-    if (tile.spots) placeParts(panel, tile.spots, upp);
-    show(tile.group);
+    if (tile.spots) placeParts(d, tile.spots, upp);
     light(center, Math.hypot(tile.w, tile.d) / 2 + tile.height * 0.5);
-    renderer.clearDepth();
-    renderer.render(scene, camera);
+    render(tile.group);
   }
 
   /** Keeps the page's buttons over the parts of the scene they stand for. */
-  function placeParts(panel: Panel, spots: NonNullable<Tile["spots"]>, upp: number) {
-    const from = canvas.getBoundingClientRect();
-    const to = panel.frame.getBoundingClientRect();
-    for (const el of panel.parts) {
+  function placeParts(d: Placed, spots: NonNullable<Tile["spots"]>, upp: number) {
+    for (const el of d.panel.parts) {
       const spot = spots[el.dataset.part!];
       if (!spot) continue;
       corner.copy(spot.at).project(camera);
-      const x = ((corner.x + 1) / 2) * width + from.left - to.left;
-      const y = ((1 - corner.y) / 2) * height + from.top - to.top;
+      const x = ((corner.x + 1) / 2) * (d.pw / ratio) - (d.x - d.w / 2);
+      const y = ((1 - corner.y) / 2) * (d.ph / ratio) - (d.y - d.h / 2);
       const size = Math.max(44, (2 * spot.r) / upp);
       el.hidden = false;
       el.style.width = el.style.height = `${size.toFixed(1)}px`;
@@ -295,61 +359,130 @@ export function startStage(root: HTMLElement): () => void {
     }
   }
 
-  /** Which sections are on screen, and where their scenes go. */
-  function onScreen(): Drawn[] {
-    const c = canvas.getBoundingClientRect();
-    if (c.bottom <= 0 || c.top >= innerHeight) return [];
-    // side by side, a scene holds still for a moment as its section passes the middle; stacked, it moves with its text
-    const dwell = stacked.matches ? 0 : DWELL;
-    const drawn: Drawn[] = [];
-    for (const panel of panels) {
+  /** Where every section is now. */
+  function measure(): Placed[] {
+    const stage = root.getBoundingClientRect();
+    const snap = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio; // (on a whole pixel, to stay sharp)
+    return panels.map((panel) => {
       const r = panel.frame.getBoundingClientRect();
-      if (r.bottom < -height * 0.35 || r.top > height * 1.35 || r.width === 0) continue;
-      const off = (r.top + r.height / 2 - height / 2) / height;
-      const hold = panel.id === "welcome" ? 0 : dwell;
-      const eased = (Math.sign(off) * Math.max(0, Math.abs(off) - hold)) / (1 - hold);
-      let y = height / 2 + eased * height - c.top;
-      // (at the end of the page's 3D part the canvas scrolls away with the last section: the scene goes with it, no lower)
-      if (c.top < 0 && hold) y = Math.min(y, height / 2);
-      drawn.push({ panel, x: r.left + r.width / 2 - c.left, y, w: r.width, h: r.height, off });
+      // (rounded so that it comes out the same wherever the page is scrolled to)
+      const x = Math.round((r.left - stage.left) * 64) / 64;
+      const y = Math.round((r.top - stage.top) * 64) / 64;
+      const top = snap(Math.max(0, y - ABOVE * screen));
+      const left = snap(Math.max(0, x - ASIDE * r.width));
+      const bottom = y + r.height + (panel.id === "welcome" ? ABOVE : BELOW) * screen;
+      const right = Math.min(width, x + (1 + ASIDE) * r.width);
+      return {
+        panel,
+        top,
+        left,
+        pw: Math.max(1, Math.round((right - left) * ratio)),
+        ph: Math.max(1, Math.round((bottom - top) * ratio)),
+        x: x + r.width / 2 - left,
+        y: y + r.height / 2 - top,
+        w: r.width,
+        h: r.height,
+        off: (r.top + r.height / 2 - screen / 2) / screen,
+        seen: r.width > 0 && r.bottom > -REACH * screen && r.top < (1 + REACH) * screen,
+      };
+    });
+  }
+
+  /** Whether a section has no picture yet, or one that no longer fits. */
+  function stale({ panel, pw, ph, top, left }: Placed): boolean {
+    const { width, height } = panel.picture.canvas;
+    return width !== pw || height !== ph || panel.top !== top || panel.left !== left;
+  }
+
+  /** Draws a section's scene `dt` seconds on, and puts it in the page. */
+  function draw(d: Placed, dt: number) {
+    const { panel, pw, ph } = d;
+    const built = panel.built!;
+    fit(pw, ph);
+    if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
+    else drawTile(d, built.tile!, built.time);
+    built.time += dt;
+
+    const to = panel.picture.canvas;
+    if (to.width !== pw || to.height !== ph) {
+      to.width = pw;
+      to.height = ph;
+      to.style.width = `${pw / ratio}px`;
+      to.style.height = `${ph / ratio}px`;
     }
-    return drawn;
+    if (panel.top !== d.top) to.style.top = `${(panel.top = d.top)}px`;
+    if (panel.left !== d.left) to.style.left = `${(panel.left = d.left)}px`;
+    // (still sliding in: see `enter`)
+    const late = Math.pow(1 - panel.enter, 3) * (d.left + d.x + d.w * 0.75);
+    to.style.transform = late ? `translateX(${-late}px)` : "";
+    panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
+    panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
   }
 
   let last = performance.now();
   let raf = 0;
   let front: Panel | undefined; // the section nearest the middle of the window
+  let allBuilt = false;
+  let gaps: number[] = []; // between the latest frames (ms)
+
+  /** Makes the scenes a bit less sharp when many frames come late. */
+  function watch(gap: number) {
+    if (!allBuilt || gap <= 0 || gap > 100 || mine.detail <= LEAST_DETAIL) return;
+    if (gaps.push(gap) < 90) return;
+    gaps.sort((a, b) => a - b);
+    const late = gaps[45] > 1.4 * gaps[9]; // (against the quickest of them: that is how fast the screen is)
+    gaps = [];
+    if (!late) return;
+    mine.detail = Math.max(LEAST_DETAIL, mine.detail * 0.8);
+    resize();
+  }
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(MAX_STEP, Math.max(0, (now - last) / 1000));
+    const gap = now - last;
     last = now;
-    const drawn = onScreen();
-    if (!drawn.length) return;
+    const placed = measure().filter((d) => d.panel.built && d.w > 0);
+    const seen = placed.filter((d) => d.seen);
 
-    front = drawn.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
-    const cursor = front.built?.tile?.drive && !reduceMotion ? "pointer" : "";
-    if (root.style.cursor !== cursor) root.style.cursor = cursor;
+    if (seen.length) {
+      watch(gap);
+      front = seen.reduce((a, b) => (Math.abs(b.off) < Math.abs(a.off) ? b : a)).panel;
+      const cursor = front.built?.tile?.drive && !reduceMotion ? "pointer" : "";
+      if (root.style.cursor !== cursor) root.style.cursor = cursor;
+      trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
+    }
 
-    renderer.clear();
-    for (const d of drawn) {
-      const { built } = d.panel;
-      if (!built) continue;
-      d.panel.enter = Math.min(1, d.panel.enter + dt / ENTER_SECONDS);
-      if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
-      else drawTile(d, built.tile!, built.time);
-      built.time += dt;
+    // What is on screen without a picture that fits comes first. The scenes off screen have one ready too, for when the page gets
+    // there before we do: they are made one a frame. Then whichever scene on screen has waited longest, or all if there is time.
+    const fast = gap < FAST;
+    const todo = seen.filter(stale);
+    const missing = placed.find((d) => !d.seen && (stale(d) || d.panel.enter < 1));
+    const due = seen
+      .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
+      .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
+    if (!fast) todo.push(...due);
+    else if (!todo.length && !missing) todo.push(...due.slice(0, 1));
+
+    for (const d of todo) {
+      const { panel } = d;
+      const dt = Math.min(MAX_STEP, Math.max(0, (now - panel.drawnAt) / 1000));
+      panel.drawnAt = now;
+      panel.enter = Math.min(1, panel.enter + dt / ENTER_SECONDS);
+      draw(d, dt);
+    }
+    if (missing && !(fast && todo.length)) {
+      missing.panel.enter = 1;
+      draw(missing, 0);
     }
   }
 
   // ---- the page
 
   function resize() {
-    width = canvas.clientWidth || 1;
-    height = canvas.clientHeight || 1;
-    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)));
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    width = holder.clientWidth || 1;
+    screen = parseFloat(getComputedStyle(holder).minHeight) || innerHeight; // (100vh: see global.css)
+    const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * screen)));
+    ratio = Math.max(Math.min(1, full), full * mine.detail);
     placeVehicles();
   }
 
@@ -378,8 +511,8 @@ export function startStage(root: HTMLElement): () => void {
   }
 
   const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  // (the canvas lets clicks through, since it can lie over the page's text: what is clicked is the stage itself, wherever there is
+  observer.observe(holder);
+  // (the canvases let clicks through, since they can lie over the page's text: what is clicked is the stage itself, wherever there is
   // nothing of the page's own)
   root.addEventListener(
     "click",
@@ -421,11 +554,13 @@ export function startStage(root: HTMLElement): () => void {
       const built = build(panel.id);
       await built.ready;
       if (signal.aborted) return;
-      if (built.tile) panel.enter = distance(panel) < innerHeight && !reduceMotion ? 0 : 1;
+      const r = panel.frame.getBoundingClientRect();
+      if (built.tile) panel.enter = r.bottom > 0 && r.top < innerHeight && !reduceMotion ? 0 : 1;
       settle(panel, built);
       await idle();
       if (signal.aborted) return;
     }
+    allBuilt = true;
   })().catch((error) => {
     if (!signal.aborted) console.error(error);
   });
@@ -437,5 +572,6 @@ export function startStage(root: HTMLElement): () => void {
     abort.abort();
     cancelAnimationFrame(raf);
     observer.disconnect();
+    for (const { picture } of panels) picture.canvas.width = 0; // (lets go of its memory now, not whenever the page is collected)
   };
 }

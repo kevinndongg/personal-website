@@ -145,28 +145,26 @@ button:focus-visible {
 }
 
 /*
-  The live 3D view (components/Stage.astro, game/stage.ts): one canvas that stays put behind the sections as they scroll. The
-  sections let clicks through to it, except where they have something of their own.
+  The live 3D view (components/Stage.astro, game/stage.ts): a canvas behind each section, put there by game/stage.ts. The
+  sections let clicks through to them, except where they have something of their own.
 */
 .stage {
   position: relative;
 }
 
-/* (as long as the sections, so that the canvas stops where they end. Where they are shorter than the window it lies over what comes
-   next too, see-through: so it is never what is clicked, see game/stage.ts) */
+/* (a scene can lie over what is next to its section, see-through: so it is never what is clicked, see game/stage.ts, which also
+   reads the window's height from the min-height here) */
 .stage > .view {
   position: absolute;
   inset: 0;
   z-index: 0;
+  min-height: 100vh;
   pointer-events: none;
 }
 
 .stage canvas {
-  position: sticky;
-  top: 0;
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100vh;
 }
 
 .split {
@@ -208,7 +206,6 @@ button:focus-visible {
   display: block;
 }
 
-/* (kept in step with `stacked` in game/stage.ts) */
 @media (max-width: 860px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
