@@ -1,0 +1,61 @@
+---
+import { render, type CollectionEntry } from "astro:content";
+
+interface Props {
+  entry: CollectionEntry<"projects">;
+  headline: string;
+  stat: string;
+  statLabel: string;
+  problem: string;
+  did: string;
+  result: string;
+  flip?: boolean;
+}
+
+const { entry, headline, stat, statLabel, problem, did, result, flip = false } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const block = [
+  ["Role", data.role],
+  ["Organization", data.organization],
+  ["Dates", data.period ?? data.dateRange],
+  ["Built with", data.techStack?.join(", ")],
+].filter((row) => row[1]);
+---
+
+<article class:list={["paper", "case", flip && "flip"]} id={entry.id}>
+  <header>
+    <p class="project">{data.title}</p>
+    <h3>{headline}</h3>
+  </header>
+  <div class="columns">
+    <div class="story">
+      <p class="stat">
+        <strong>{stat}</strong>
+        <svg viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true"><path d="M3 7C60 2 130 10 190 5S270 4 297 8" /></svg>
+        <span>{statLabel}</span>
+      </p>
+      <dl class="steps">
+        <dt>Problem</dt>
+        <dd>{problem}</dd>
+        <dt>What I did</dt>
+        <dd>{did}</dd>
+        <dt>Result</dt>
+        <dd>{result}</dd>
+      </dl>
+    </div>
+    <div class="drawing"><slot /></div>
+  </div>
+  <slot name="wide" />
+  <details>
+    <summary>Technical details<span class="sr">: {data.title}</span></summary>
+    <div class="attached">
+      <div class="prose"><Content /></div>
+      <slot name="more" />
+    </div>
+  </details>
+  <dl class="title-block">
+    {block.map(([name, value]) => (<div><dt>{name}</dt><dd>{value}</dd></div>))}
+  </dl>
+  {data.links?.paper && <a class="button" href={data.links.paper} target="_blank" rel="noopener">Read the paper</a>}
+</article>

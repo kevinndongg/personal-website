@@ -1,0 +1,304 @@
+---
+import { getCollection, render } from "astro:content";
+import { Image } from "astro:assets";
+import ConceptLayout from "../../layouts/ConceptLayout.astro";
+import { withBase } from "../../lib/url";
+import { contactLinks } from "../../lib/contact";
+import { sortPhotos } from "../../lib/photos";
+import { posters } from "../../concepts/friend/posters";
+import portrait from "../../assets/about-me.jpg";
+import workshop from "../../assets/stills/workshop.jpg";
+import triageStill from "../../assets/stills/auton-lab-vision.jpg";
+import templeStill from "../../assets/stills/temple-allen-internship.jpg";
+import uavStill from "../../assets/stills/uav-obstacle-detection.jpg";
+import "@fontsource/dela-gothic-one/latin-400.css";
+import "@fontsource/figtree/latin-500.css";
+import "@fontsource/figtree/latin-600.css";
+import "@fontsource/caveat-brush/latin-400.css";
+import "../../concepts/friend/friend.css";
+
+const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+const wall = await Promise.all(
+  posters.map(async (poster) => {
+    const project = projects.find((p) => p.id === poster.id);
+    if (!project) throw new Error(`no project called ${poster.id}`);
+    const { Content } = await render(project);
+    return { ...poster, data: project.data, Content };
+  })
+);
+const summary = projects.map((p) => ({ data: p.data, short: posters.find((x) => x.id === p.id)!.short }));
+const skills = [...new Set(projects.flatMap((p) => p.data.techStack ?? []))];
+
+const stills = { "auton-lab-vision": triageStill, "temple-allen-internship": templeStill, "uav-obstacle-detection": uavStill } as Record<string, typeof workshop>;
+
+const photos = sortPhotos(await getCollection("photos"));
+const dog = photos.find((p) => p.id === "japan-dog")!;
+const rest = photos.filter((p) => p !== dog);
+const external = (href: string) => (href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noopener" });
+---
+
+<ConceptLayout
+  title="Kevin Dong | Nobody's Driving"
+  description="Kevin Dong studies computer science at Carnegie Mellon and writes software for robots, including a racecar with nobody in it."
+>
+  <a class="skip" href="#hiring">Skip to the short version</a>
+
+  <header class="bar">
+    <a class="bar-name" href="#top">Kevin Dong</a>
+    <nav aria-label="Contact and summary">
+      <a class="bar-short" href="#hiring">The short version</a>
+      {contactLinks.map((l) => <a href={l.href} {...external(l.href)}>{l.label}</a>)}
+    </nav>
+  </header>
+
+  <fieldset class="switch">
+    <legend class="sr">How the projects are explained</legend>
+    <input type="radio" name="words" id="w-normal" value="normal" checked autocomplete="off" />
+    <label for="w-normal">Normal words</label>
+    <input type="radio" name="words" id="w-engineer" value="engineer" autocomplete="off" />
+    <label for="w-engineer">Engineer words</label>
+  </fieldset>
+
+  <main>
+    <section class="hero" id="top">
+      <video
+        class="hero-video"
+        data-hero-video
+        src={withBase("/media/cmr/skidpad-run.mp4")}
+        poster={withBase("/media/cmr/skidpad-run.jpg")}
+        width="1280"
+        height="720"
+        muted
+        loop
+        playsinline
+        controls
+        preload="none"
+        aria-label="The autonomous racecar driving a figure-eight course marked with cones, with nobody in the seat"></video>
+      <p class="nobody" data-nobody aria-hidden="true">
+        <svg viewBox="0 0 90 50" width="90" height="50"><path d="M86 8C60 2 34 12 9 38M8 20L7 40L27 37" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span>nobody</span>
+      </p>
+      <h1><span class="tape">Nobody's driving this car.</span></h1>
+      <div class="pitch">
+        <p class="pitch-name">Kevin Dong</p>
+        <p class="n">
+          leads the student team whose software tells it where it is. He studies computer science at Carnegie Mellon, and he's looking for robotics software internships.
+        </p>
+        <p class="e">
+          leads localization for CMU's driverless Formula SAE car, in C++ and ROS 2. Carnegie Mellon computer science, May 2028. Looking for robotics software internships.
+        </p>
+        <div class="buttons">
+          <a class="button hot" href="#game">Think you can drive better?</a>
+          <a class="button" href="#hiring">I'm hiring, be quick</a>
+        </div>
+        <button class="hero-toggle" type="button" data-hero-toggle hidden>Pause the video</button>
+      </div>
+    </section>
+
+    <section class="game" id="game" data-game aria-labelledby="game-title">
+      <div class="game-words">
+        <h2 id="game-title">You vs. Nobody</h2>
+        <p>One lap of a figure eight: right circle, then left circle. The car goes by itself, you just steer. Then the empty car has a turn.</p>
+      </div>
+      <div class="play" data-play>
+        <div class="stage" data-stage tabindex="-1" role="group" aria-label="Driving game. Steer with the left and right arrow keys.">
+          <canvas data-canvas aria-hidden="true"></canvas>
+          <div class="hud" data-hud hidden>
+            <span data-who>You</span>
+            <span data-tally>Cones: <b data-cones>0</b></span>
+          </div>
+          <p class="shout" data-shout aria-hidden="true"></p>
+          <button class="button skip-lap" type="button" data-skip hidden>Skip to the score</button>
+          <div class="card" data-intro>
+            <noscript><p>The game needs JavaScript. Everything else on this page works without it.</p></noscript>
+            <button class="button hot big" type="button" data-start hidden>Start driving</button>
+            <p>Left and right arrow keys, or the two big buttons.</p>
+          </div>
+          <div class="card result" data-result tabindex="-1" role="group" aria-label="The score" hidden>
+            <dl>
+              <div><dt>You</dt><dd><b data-you>0</b> <span data-unit>cones</span></dd></div>
+              <div><dt>Nobody</dt><dd><b>0</b> cones</dd></div>
+            </dl>
+            <p class="verdict" data-verdict></p>
+            <p class="fine">Pretend score. This is a toy: Nobody follows a script here, so Nobody can't miss. It isn't the real car or Kevin's software.</p>
+            <div class="buttons">
+              <button class="button hot" type="button" data-start>Rematch</button>
+              <button class="button" type="button" data-share aria-live="polite">Copy my score</button>
+            </div>
+          </div>
+        </div>
+        <div class="steer" aria-hidden="true">
+          <button type="button" tabindex="-1" data-steer="left" disabled>
+            <svg viewBox="0 0 40 40" width="40" height="40"><path d="M26 6L10 20L26 34" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+          <button type="button" tabindex="-1" data-steer="right" disabled>
+            <svg viewBox="0 0 40 40" width="40" height="40"><path d="M14 6L30 20L14 34" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    {
+      wall.map(({ id, colour, ink, normal, engineer, data, Content }) => (
+        <section class="poster" id={id} style={`--poster:${colour};--ink:${ink}`} aria-label={data.title}>
+          <div class="poster-words">
+            <p class="what">
+              <strong>{data.title}</strong>
+              <span>{data.role}, {data.organization}</span>
+              <span>{data.period}</span>
+            </p>
+
+            <div class="n">
+              <h2>{normal.headline}</h2>
+              <p class="number">
+                <b style={`--em:${normal.number[1]}`}>{normal.number[0]}</b> <span>{normal.label}</span>
+              </p>
+              {normal.text.map((t) => <p>{t}</p>)}
+            </div>
+
+            <div class="e">
+              <h2>{engineer.headline}</h2>
+              <p class="number">
+                <b style={`--em:${engineer.number[1]}`}>{engineer.number[0]}</b> <span>{engineer.label}</span>
+              </p>
+              <dl class="case">
+                <div><dt>Problem</dt><dd>{engineer.problem}</dd></div>
+                <div><dt>What he did</dt><dd>{engineer.did}</dd></div>
+                <div><dt>Result</dt><dd>{engineer.result}</dd></div>
+              </dl>
+              <details>
+                <summary>All of it, in Kevin's own words</summary>
+                <div class="full">
+                  <Content />
+                  {data.media?.map((m) =>
+                    m.type === "image" ? (
+                      <figure>
+                        <Image src={m.src} alt={m.alt} width={900} widths={[420, 900]} sizes="(max-width: 900px) 90vw, 44vw" />
+                        <figcaption>{m.caption}</figcaption>
+                      </figure>
+                    ) : m.type === "youtube" ? (
+                      <p>
+                        <a href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`} target="_blank" rel="noopener">Watch on YouTube: {m.title}</a>
+                      </p>
+                    ) : null
+                  )}
+                </div>
+              </details>
+            </div>
+
+            <ul class="stack" aria-label="Tools">
+              {data.techStack?.map((t) => <li>{t}</li>)}
+            </ul>
+            {data.links?.paper && (
+              <a class="button" href={data.links.paper} target="_blank" rel="noopener">Read the paper</a>
+            )}
+          </div>
+
+          <div class:list={["poster-media", id === "ftc" && "pair"]}>
+            {id === "cmu-racing" && data.media?.filter((m) => m.type === "video").slice(1).map((m) => m.type === "video" && (
+              <figure>
+                <video src={withBase(m.src)} poster={withBase(m.poster)} width={m.width} height={m.height} controls muted loop playsinline preload="none" aria-label={m.alt} />
+                <figcaption>
+                  <span class="n">That same run, drawn by a computer: where the car is, and the cones.</span>
+                  <span class="e">The skidpad run in Foxglove, which Kevin used to check localization against recorded data.</span>
+                </figcaption>
+              </figure>
+            ))}
+            {id === "ftc" && data.media?.map((m) => m.type === "video" && (
+              <figure>
+                <video src={withBase(m.src)} poster={withBase(m.poster)} width={m.width} height={m.height} controls muted loop playsinline preload="none" aria-label={m.alt} />
+                <figcaption>
+                  {m.src.includes("hang") ? (
+                    <Fragment>
+                      <span class="n">The climb. Yes, that is a giant duck.</span>
+                      <span class="e">The climb: a magnet on the end effector carries a hook up to the bar.</span>
+                    </Fragment>
+                  ) : m.caption}
+                </figcaption>
+              </figure>
+            ))}
+            {stills[id] && (
+              <figure>
+                <Image src={stills[id]} alt={`A small 3D model scene Kevin made for the ${data.title} project`} width={1032} widths={[520, 1032]} sizes="(max-width: 900px) 92vw, 46vw" />
+                <figcaption>Not a photo: a miniature from Kevin's 3D workshop.</figcaption>
+              </figure>
+            )}
+          </div>
+        </section>
+      ))
+    }
+
+    <section class="hiring" id="hiring" aria-labelledby="hiring-title">
+      <div class="sheet">
+        <header>
+          <div>
+            <h2 id="hiring-title">Kevin Dong</h2>
+            <p>Looking for robotics software internships</p>
+          </div>
+          <div class="face"><Image src={portrait} alt="Kevin Dong" width={440} /></div>
+          <ul class="contact">
+            {contactLinks.map((l) => (
+              <li><a href={l.href} {...external(l.href)}>{l.label}</a><span class="print-only"> {l.href.replace(/^(mailto:|https:\/\/)/, "")}</span></li>
+            ))}
+          </ul>
+        </header>
+        <div class="columns">
+          <div>
+            <h3>Experience and projects</h3>
+            {summary.map(({ data, short }) => (
+              <article>
+                <h4>{data.title}</h4>
+                <p class="when">{data.role}, {data.organization}. {data.period}</p>
+                <p>{short}</p>
+              </article>
+            ))}
+          </div>
+          <div>
+            <h3>Education</h3>
+            <p><strong>Carnegie Mellon University</strong><br />B.S. Computer Science<br />Concentration in Machine Learning<br />May 2028<br />GPA 3.90/4.00</p>
+            <h3>Skills</h3>
+            <p>{skills.join(", ")}</p>
+            <button class="button" type="button" data-print hidden>Print this page</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="photos" id="photos" aria-labelledby="photos-title">
+      <h2 id="photos-title">Kevin's driving this one.</h2>
+      <p>Photographs he took.</p>
+      <figure class="dog">
+        <Image src={dog.data.image} alt={dog.data.alt} width={1600} widths={[480, 900, 1600]} sizes="(max-width: 1180px) 92vw, 1100px" quality={78} />
+        <figcaption><strong>{dog.data.title}</strong> {dog.data.location}</figcaption>
+      </figure>
+      <div class="gallery">
+        {rest.map((p) => (
+          <figure>
+            <Image src={p.data.image} alt={p.data.alt} width={1000} widths={[420, 700, 1000]} sizes="(max-width: 640px) 92vw, 540px" quality={74} />
+            <figcaption><strong>{p.data.title}</strong> {p.data.location}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+
+    <section class="tiny" id="tiny">
+      <div>
+        <h2>He also built all this as a tiny world.</h2>
+        <p>Every project is a little moving 3D scene, and the photos are on a light table. Go poke it.</p>
+        <a class="button hot" href={withBase("")}>Poke the tiny world</a>
+      </div>
+      <Image src={workshop} alt="The 3D workshop from above: Kevin Dong's name in wooden letters, surrounded by miniature scenes" width={1189} widths={[560, 1189]} sizes="(max-width: 900px) 92vw, 46vw" />
+    </section>
+  </main>
+
+  <footer class="end">
+    <p>Nobody's driving. Email Kevin instead.</p>
+    <div class="buttons">
+      {contactLinks.map((l, i) => <a class:list={["button", i === 0 && "hot"]} href={l.href} {...external(l.href)}>{l.label}</a>)}
+    </div>
+  </footer>
+
+  <script>
+    import "../../concepts/friend/page";
+  </script>
+</ConceptLayout>

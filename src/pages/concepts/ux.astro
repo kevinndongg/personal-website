@@ -1,0 +1,457 @@
+---
+import { getCollection, render } from "astro:content";
+import { getImage, Image } from "astro:assets";
+import ConceptLayout from "../../layouts/ConceptLayout.astro";
+import { contactLinks } from "../../lib/contact";
+import { sortPhotos } from "../../lib/photos";
+import { withBase } from "../../lib/url";
+import portrait from "../../assets/about-me.jpg";
+import workshop from "../../assets/stills/workshop.jpg";
+import dtcStill from "../../assets/stills/auton-lab-vision.jpg";
+import templeStill from "../../assets/stills/temple-allen-internship.jpg";
+import uavStill from "../../assets/stills/uav-obstacle-detection.jpg";
+import "@fontsource-variable/overpass/wght.css";
+import "@fontsource/overpass-mono/latin-600.css";
+import "../../concepts/ux/style.css";
+
+// What this page says about each project in its own words. Titles, roles, dates, stacks, links and the full stories come from the collection.
+const words: Record<string, { short: string; sign: string; problem: string; body: string; row: string }> = {
+  "cmu-racing": {
+    short: "CMU Racing",
+    sign: "RACING",
+    problem: "A driverless racecar has nobody to ask for directions.",
+    body: "I lead the localization subteam: the software that works out where the car is. I built a tool that checks it against very precise GPS (RTK), traced the error to a negated IMU point-of-interest, a flipped sign in the motion sensor setup, and brought position and heading error down.",
+    row: "Cut position error from 0.64 m to 0.37 m",
+  },
+  "auton-lab-vision": {
+    short: "DARPA Triage",
+    sign: "TRIAGE",
+    problem: "After a disaster, medics need to know who to reach first.",
+    body: "I researched how well vision transformers can triage casualties from drone images, and got our DINOv3 model running inside the team's pipeline. I also prototyped a model that combines several observations into one injury estimate and picks decisions from it. In Monte Carlo simulations it beat the standalone model by 13%.",
+    row: "Team placed 3rd in medical triage AI",
+  },
+  "temple-allen-internship": {
+    short: "Temple Allen",
+    sign: "TOOLS",
+    problem: "Tuning a vision system and calibrating its cameras was slow, manual work.",
+    body: "I built internal tools to replace it. I also redesigned the state machine architecture so the team could develop and iterate faster, and improved multithreaded synchronization to cut unnecessary thread wake-ups.",
+    row: "Built vision tuning and camera calibration tools",
+  },
+  ftc: {
+    short: "FTC",
+    sign: "ROBOT",
+    problem: "Sometimes the claw misses. The robot has to notice, and try again.",
+    body: "I was team captain and wrote the full software stack: vision, arm kinematics, autonomy, control and localization. Using the claw sensor to catch missed pickups and retry improved scoring consistency by 40%.",
+    row: "Ranked as high as 7th of 7,000+ teams worldwide",
+  },
+  "uav-obstacle-detection": {
+    short: "UAV landing",
+    sign: "DRONES",
+    problem: "Before a delivery drone lands, it has to see who and what is already there.",
+    body: "I co-authored a paper on detecting people, cars and bikes around a landing site. I fine-tuned RT-DETR, a transformer-based detector, and benchmarked it against YOLOv8: more accurate (0.53 vs. 0.49 mAP@0.5), but over 6× slower per frame.",
+    row: "Co-authored a paper at the AIAA Aviation Forum",
+  },
+};
+const order = Object.keys(words); // newest work first
+
+const all = await getCollection("projects");
+const stops = await Promise.all(
+  order.map(async (id) => {
+    const entry = all.find((p) => p.id === id);
+    if (!entry) throw new Error(`concepts/ux: there is no project "${id}"`);
+    const { Content } = await render(entry);
+    return { id, ...words[id], ...entry.data, Content, media: entry.data.media ?? [] };
+  })
+);
+const [racing, darpa, temple, ftc, uav] = stops;
+const videos = (stop: (typeof stops)[number]) => stop.media.flatMap((m) => (m.type === "video" ? [m] : []));
+const pictures = (stop: (typeof stops)[number]) => stop.media.flatMap((m) => (m.type === "image" ? [m] : []));
+const match = ftc.media.flatMap((m) => (m.type === "youtube" ? [m] : []))[0];
+
+// skills: every tool named by a project, grouped; one that has no group yet still shows, under Tools
+const groups: Record<string, string[]> = {
+  Languages: ["C++", "Python", "Java"],
+  Robotics: ["ROS 2", "rqt"],
+  "Vision and learning": ["PyTorch", "OpenCV", "Hugging Face", "Ultralytics", "numpy"],
+};
+const stack = [...new Set(stops.flatMap((s) => s.techStack ?? []))];
+const grouped = Object.values(groups).flat();
+const skills = [...Object.entries(groups).map(([name, items]) => [name, items.filter((i) => stack.includes(i))] as const), ["Tools", stack.filter((i) => !grouped.includes(i))] as const].filter(
+  ([, items]) => items.length
+);
+
+// photos in rows of one height: each takes width in proportion to its shape. The shape is read off the image that is served (reading it off the
+// original would put that, 10-15 MB, in the build)
+const photos = await Promise.all(
+  sortPhotos(await getCollection("photos")).map(async (p) => {
+    const { attributes } = await getImage({ src: p.data.image, width: 1000 });
+    return { ...p.data, aspect: Number(attributes.width) / Number(attributes.height) };
+  })
+);
+const wide = photos.filter((p) => p.aspect >= 1);
+const tall = photos.filter((p) => p.aspect < 1);
+const rows: (typeof photos)[] = [];
+while (wide.length || tall.length) {
+  const flip = rows.length % 2 === 1;
+  const row = tall.length ? (flip ? [tall.shift()!, ...wide.splice(0, 1)] : [...wide.splice(0, 1), tall.shift()!]) : wide.splice(0, wide.length === 3 ? 3 : 2);
+  rows.push(row);
+}
+
+const [email, ...profiles] = contactLinks;
+const title = "Kevin Dong: robotics software, computer science at Carnegie Mellon";
+---
+
+<ConceptLayout title={title} description="Kevin Dong writes software that helps robots figure out where they are. Computer science at Carnegie Mellon, looking for robotics software internships.">
+  <script is:inline>document.documentElement.classList.add("js");</script>
+  <a class="skip" href="#short">Skip to the short version</a>
+
+  <header class="bar">
+    <a class="me" href="#top">
+      <strong>Kevin Dong</strong>
+      <span data-where>Robotics software, Carnegie Mellon</span>
+    </a>
+    <nav aria-label="Contact">
+      {contactLinks.map((l) => <a href={l.href}>{l.label}</a>)}
+    </nav>
+  </header>
+
+  <main id="top" class="page" data-page>
+    <svg class="road" data-road aria-hidden="true"></svg>
+
+    <section class="lot" data-start>
+      <div class="in">
+        <h1>
+          <span class="sr">Kevin Dong</span>
+          <svg class="painted" viewBox="0 0 6200 730" preserveAspectRatio="none" aria-hidden="true">
+            <text x="0" y="718" textLength="6200" lengthAdjust="spacingAndGlyphs">KEVIN DONG</text>
+          </svg>
+        </h1>
+        <div class="open">
+          <div class="pitch">
+            <p class="big">I write software that helps robots figure out where they are.</p>
+            <p>Computer science at Carnegie Mellon. Localization Lead at Carnegie Mellon Racing. Looking for robotics software internships.</p>
+            <p class="go">
+              <a class="button" href="#short">The short version</a>
+              <a class="button line" href={email.href}>Email me</a>
+            </p>
+            <noscript><p>There is a toy car here that needs JavaScript. Everything else on the page works without it.</p></noscript>
+          </div>
+
+          <div class="toy" data-toy role="group" aria-label="Toy: a car that has to work out where it is">
+            <div class="field">
+              <canvas data-lot aria-hidden="true"></canvas>
+              <div class="handle" data-handle tabindex="0" role="application" aria-label="Toy car. Drive it with the arrow keys." aria-describedby="toy-how"></div>
+            </div>
+            <p class="status"><span class="off">Lost by <b data-amount>0.0 m</b></span> <span data-says></span></p>
+            <p class="sr" data-live aria-live="polite"></p>
+            <div class="controls">
+              <button type="button" data-cones aria-pressed="false">Let it see the cones</button>
+              <button type="button" data-kidnap>Kidnap the robot</button>
+              <button type="button" data-wander aria-pressed="false">Let it wander</button>
+            </div>
+            <p class="how" id="toy-how">Drag the white car, or tap where it should go. The orange ghost is where it thinks it is.</p>
+            <details class="nerd">
+              <summary>For engineers</summary>
+              <p>
+                An extended Kalman filter with a small bias in its odometry and its turn rate. The blob is the 2-sigma uncertainty ellipse. The cones are
+                landmarks at known positions, measured by range and bearing. When they stop fitting the estimate, it gives up on it and relocalizes from
+                the cones in view. It is a toy made for this page, with made-up sensor noise. It is not the racing team's code.
+              </p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stop right short" id="short">
+      <div class="lane" data-lane="the short version"></div>
+      <div class="in">
+        <h2>The short version</h2>
+        <ol class="rows">
+          {
+            stops.map((s) => (
+              <li>
+                <a href={`#${s.id}`}>{s.title}</a>
+                <span class="what">{s.row}</span>
+                <span class="who">
+                  {s.role}
+                  <span class="when">{s.period}</span>
+                </span>
+              </li>
+            ))
+          }
+        </ol>
+        <div class="facts">
+          <div>
+            <h3>Education</h3>
+            <p><strong>Carnegie Mellon University</strong></p>
+            <p>B.S. Computer Science, concentration in Machine Learning</p>
+            <p>GPA 3.90/4.00, graduating May 2028</p>
+          </div>
+          <div>
+            <h3>Skills</h3>
+            <dl>
+              {
+                skills.map(([name, items]) => (
+                  <div>
+                    <dt>{name}</dt>
+                    <dd>{items.join(", ")}</dd>
+                  </div>
+                ))
+              }
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stop left" id={racing.id}>
+      <div class="lane" data-lane={racing.short} data-sign={racing.sign}></div>
+      <div class="in">
+        <h2>{racing.title}</h2>
+        <p class="meta">{racing.role}. {racing.period}</p>
+        <p class="problem">{racing.problem}</p>
+        <div class="results">
+          <p class="result">
+            <span class="number"><span class="was">0.64</span> <span aria-hidden="true">→</span><span class="sr">down to</span> 0.37 m</span>
+            <span class="label">How far off the car's idea of its position is (RMSE, against RTK GPS)</span>
+          </p>
+          <p class="result">
+            <span class="number"><span class="was">6.8</span> <span aria-hidden="true">→</span><span class="sr">down to</span> 1.2°</span>
+            <span class="label">Heading error (RMSE)</span>
+          </p>
+        </div>
+        <div class="text">
+          <p>{racing.body}</p>
+          <p>The team finished 2nd in driverless and 4th overall at FSAE Michigan 2026.</p>
+          <p class="stack"><b>Built with</b> {racing.techStack?.join(", ")}</p>
+        </div>
+        <div class="pair">
+          {
+            videos(racing).map((v) => (
+              <figure>
+                <video controls playsinline muted preload="none" poster={withBase(v.poster)} width={v.width} height={v.height} aria-label={v.alt}>
+                  <source src={withBase(v.src)} type="video/mp4" />
+                </video>
+                <figcaption>{v.caption}</figcaption>
+              </figure>
+            ))
+          }
+        </div>
+        <details class="story">
+          <summary>The full story</summary>
+          <div class="prose"><racing.Content /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="stop right" id={darpa.id}>
+      <div class="lane" data-lane={darpa.short} data-sign={darpa.sign}></div>
+      <div class="in">
+        <h2>{darpa.title}</h2>
+        <p class="meta">{darpa.role}, {darpa.organization}. {darpa.period}</p>
+        <p class="problem">{darpa.problem}</p>
+        <div class="split">
+          <div class="text">
+            <p class="result">
+              <span class="number">3rd place</span>
+              <span class="label">Our team, in medical triage AI</span>
+            </p>
+            <p>{darpa.body}</p>
+            <p class="stack"><b>Built with</b> {darpa.techStack?.join(", ")}</p>
+          </div>
+          <figure>
+            <Image src={dtcStill} alt="A model of a plane crash site seen from above, with medics, a drone and marked casualties" widths={[480, 1032]} sizes="(min-width: 900px) 40vw, 80vw" />
+            <figcaption>An illustration from my 3D workshop, not competition footage.</figcaption>
+          </figure>
+        </div>
+        <details class="story">
+          <summary>The full story</summary>
+          <div class="prose"><darpa.Content /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="stop left" id={temple.id}>
+      <div class="lane" data-lane={temple.short} data-sign={temple.sign}></div>
+      <div class="in">
+        <h2>{temple.title}</h2>
+        <p class="meta">{temple.role}, {temple.location}. {temple.period}</p>
+        <p class="problem">{temple.problem}</p>
+        <div class="split flip">
+          <figure>
+            <Image src={templeStill} alt="A model of an aircraft body in a hangar with a robot arm working on its side" widths={[480, 1032]} sizes="(min-width: 900px) 40vw, 80vw" />
+            <figcaption>An illustration from my 3D workshop, not the real machine.</figcaption>
+          </figure>
+          <div class="text">
+            <p>{temple.body}</p>
+            <p class="stack"><b>Built with</b> {temple.techStack?.join(", ")}</p>
+          </div>
+        </div>
+        <details class="story">
+          <summary>The full story</summary>
+          <div class="prose"><temple.Content /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="stop right" id={ftc.id}>
+      <div class="lane" data-lane={ftc.short} data-sign={ftc.sign}></div>
+      <div class="in">
+        <h2>{ftc.title}</h2>
+        <p class="meta">{ftc.role}, {ftc.cardNote}. {ftc.period}</p>
+        <p class="problem">{ftc.problem}</p>
+        <div class="split tallside">
+          <div class="text">
+            <p class="result">
+              <span class="number">7th of 7,000+</span>
+              <span class="label">Our robot's highest ranking worldwide. Our team also became a playoff captain at the World Championship</span>
+            </p>
+            <p>{ftc.body}</p>
+            <p class="stack"><b>Built with</b> {ftc.techStack?.join(", ")}</p>
+            {
+              match && (
+                <figure class="match">
+                  <a href={`https://www.youtube.com/watch?v=${match.id}${match.start ? `&t=${match.start}s` : ""}`} target="_blank" rel="noopener">
+                    <img src={withBase(match.poster)} alt="" loading="lazy" />
+                    <span>Watch a full practice match on YouTube</span>
+                  </a>
+                </figure>
+              )
+            }
+          </div>
+          <div class="pair">
+            {
+              videos(ftc).map((v) => (
+                <figure>
+                  <video controls playsinline muted preload="none" poster={withBase(v.poster)} width={v.width} height={v.height} aria-label={v.alt}>
+                    <source src={withBase(v.src)} type="video/mp4" />
+                  </video>
+                  <figcaption>{v.caption}</figcaption>
+                </figure>
+              ))
+            }
+          </div>
+        </div>
+        <details class="story">
+          <summary>The full story, with vision, kinematics and awards</summary>
+          <div class="pair three">
+            {
+              pictures(ftc).map((m) => (
+                <figure>
+                  <Image src={m.src} alt={m.alt} width={900} />
+                  <figcaption>{m.caption}</figcaption>
+                </figure>
+              ))
+            }
+          </div>
+          <div class="prose"><ftc.Content /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="stop left" id={uav.id}>
+      <div class="lane" data-lane={uav.short} data-sign={uav.sign}></div>
+      <div class="in">
+        <h2>{uav.title}</h2>
+        <p class="meta">{uav.role}, {uav.organization}. {uav.period}</p>
+        <p class="problem">{uav.problem}</p>
+        <div class="split flip">
+          <figure>
+            <Image src={uavStill} alt="A model of a street corner from above, with a delivery drone over an orange landing pad" widths={[480, 1032]} sizes="(min-width: 900px) 40vw, 80vw" />
+            <figcaption>An illustration from my 3D workshop, not a real flight.</figcaption>
+          </figure>
+          <div class="text">
+            <p class="result">
+              <span class="number">Published</span>
+              <span class="label">AIAA Aviation Forum</span>
+            </p>
+            <p>{uav.body}</p>
+            <p class="stack"><b>Built with</b> {uav.techStack?.join(", ")}</p>
+            {uav.links?.paper && <p><a class="button" href={uav.links.paper} target="_blank" rel="noopener">Read the paper</a></p>}
+          </div>
+        </div>
+        <details class="story">
+          <summary>The full story</summary>
+          <div class="prose"><uav.Content /></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="stop right" id="photos">
+      <div class="lane" data-lane="off course" data-sign="PHOTOS"></div>
+      <div class="in">
+        <h2>Off course</h2>
+        <p class="problem">Photos I took just for fun. These all come with a known location.</p>
+        <div class="photos">
+          {
+            rows.map((row) => (
+              <div class:list={["strip", row.every((p) => p.aspect >= 1) && "allwide"]}>
+                {row.map((p) => (
+                  <figure style={`--aspect:${p.aspect.toFixed(4)}`}>
+                    <Image src={p.image} alt={p.alt} widths={[420, 1000]} width={1000} sizes="(min-width: 900px) 48vw, 80vw" loading="lazy" />
+                    <figcaption>
+                      <strong>{p.title}</strong> <span>{p.location}</span>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="stop left" id="workshop">
+      <div class="lane" data-lane="the workshop"></div>
+      <div class="in">
+        <div class="split flip">
+          <a class="tiny" href={withBase("")} aria-label="Visit the 3D workshop">
+            <Image src={workshop} alt="" widths={[480, 1000]} sizes="(min-width: 900px) 40vw, 80vw" />
+          </a>
+          <div class="text">
+            <h2>There is a tiny version</h2>
+            <p class="problem">Every project here is also a little moving scene in a 3D workshop.</p>
+            <p><a class="button" href={withBase("")}>Visit the workshop</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lot end" id="contact">
+      <div class="stop left">
+        <div class="lane"><div class="bay" data-bay></div></div>
+        <div class="in">
+          <h2>
+            <span class="sr">You found me</span>
+            <svg class="painted" viewBox="0 0 7500 730" preserveAspectRatio="none" aria-hidden="true">
+              <text x="0" y="718" textLength="7500" lengthAdjust="spacingAndGlyphs">YOU FOUND ME</text>
+            </svg>
+          </h2>
+          <div class="found">
+            <Image src={portrait} alt="Kevin Dong, smiling at a restaurant table" widths={[320, 640]} sizes="(min-width: 900px) 260px, 45vw" />
+            <div>
+              <p class="big">If your robots need to know where they are, I'd like to hear about it.</p>
+              <p>I'm looking for robotics software internships.</p>
+              <p class="go">
+                <a class="button" href={email.href}>Email me</a>
+                {profiles.map((l) => <a class="button line" href={l.href}>{l.label}</a>)}
+              </p>
+              <p class="address">{email.href.replace("mailto:", "")}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</ConceptLayout>
+
+<script>
+  import { startRoad } from "../../concepts/ux/road";
+  import { startToy } from "../../concepts/ux/toy";
+
+  const page = document.querySelector<HTMLElement>("[data-page]");
+  const toy = document.querySelector<HTMLElement>("[data-toy]");
+  if (toy) startToy(toy);
+  if (page) startRoad(page);
+</script>

@@ -1,0 +1,82 @@
+---
+import "@fontsource-variable/bricolage-grotesque/wght.css";
+import "@fontsource/figtree/latin-500.css";
+import ConceptLayout from "../../layouts/ConceptLayout.astro";
+import { withBase } from "../../lib/url";
+
+const concepts = [
+  { slug: "ux", by: "The UX designer", name: "You Are Here (roughly)", idea: "The site is a parking lot seen from above, and you are the lost robot. Drag the car, watch its ghost lose track, then let it see the cones.", bg: "#D5DADC", ink: "#14191D" },
+  { slug: "career", by: "The career counselor", name: "6.8 Degrees Off", idea: "The page arrives as crooked as the racecar's heading was. Fix the sign in red pencil and it swings straight.", bg: "#1F5C4D", ink: "#FAFBF8" },
+  { slug: "friend", by: "The best friend", name: "Nobody's Driving", idea: "Loud posters, the real driverless car, a switch between normal words and engineer words, and a race against an empty seat.", bg: "#B3201C", ink: "#FFFFFF" },
+];
+---
+
+<ConceptLayout title="Three redesign concepts" description="Three ground-up redesigns of kevin-dong.com to compare.">
+  <main>
+    <h1>Three ways this site could go</h1>
+    {
+      concepts.map((c) => (
+        <a href={withBase(`concepts/${c.slug}`)} style={`background:${c.bg};color:${c.ink}`}>
+          <span>{c.by}</span>
+          <strong>{c.name}</strong>
+          <span>{c.idea}</span>
+        </a>
+      ))
+    }
+    <a class="now" href={withBase("")}><strong>The workshop as it is now</strong></a>
+  </main>
+</ConceptLayout>
+
+<style>
+  :global(body) {
+    margin: 0;
+    background: #fff;
+    color: #17191c;
+    font: 500 1.05rem/1.45 "Figtree", system-ui, sans-serif;
+  }
+
+  main {
+    display: grid;
+    gap: 12px;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: clamp(24px, 6vw, 72px) 16px;
+  }
+
+  h1,
+  strong {
+    font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    margin: 0 0 20px;
+    font-size: clamp(2rem, 6vw, 3.4rem);
+  }
+
+  a {
+    display: grid;
+    gap: 10px;
+    padding: clamp(20px, 4vw, 36px);
+    text-decoration: none;
+  }
+
+  a:focus-visible {
+    outline: 3px solid #1d55f0;
+    outline-offset: 3px;
+  }
+
+  strong {
+    font-size: clamp(1.7rem, 5vw, 2.8rem);
+  }
+
+  .now {
+    color: inherit;
+    border: 1px solid #c9cdd1;
+  }
+
+  .now strong {
+    font-size: 1.2rem;
+  }
+</style>

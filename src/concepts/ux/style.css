@@ -1,0 +1,630 @@
+:root {
+  --ground: #d5dadc;
+  --asphalt: #56636a;
+  --ink: #14191d;
+  --paint: #fff;
+  --blue: #1747d1;
+  --yellow: #ffd020;
+  --edge: clamp(16px, 3.4vw, 48px);
+  --gutter: 200px;
+  --between: 56px;
+  --gap: 340px; /* empty ground between two sections, where the road crosses to the other side */
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 19px/1.5 "Overpass Variable", "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, h3, p, ol, dl, dd, figure {
+  margin: 0;
+  padding: 0;
+}
+img, video, svg, canvas {
+  display: block;
+  max-width: 100%;
+}
+img, video {
+  height: auto;
+}
+a {
+  color: var(--blue);
+  text-underline-offset: 0.18em;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.lot :focus-visible {
+  outline-color: var(--yellow);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  z-index: 30;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: #fff;
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+
+/* the bar: where the reader is, and how to reach Kevin, always */
+.bar {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 var(--edge);
+  background: var(--ground);
+}
+.me {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.me strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+}
+.me span {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar nav {
+  display: flex;
+  flex: none;
+  gap: 22px;
+}
+.bar nav a {
+  padding: 12px 0;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.page {
+  position: relative;
+  overflow-x: clip;
+}
+.road {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: "Overpass Variable", sans-serif;
+  pointer-events: none;
+}
+.in {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+/* asphalt: the lot the page starts in, and the one it ends in */
+.lot {
+  padding: 24px var(--edge) 32px;
+  background: var(--asphalt);
+  color: var(--paint);
+}
+.lot > .in {
+  max-width: 1500px;
+  margin: 0 auto;
+}
+.painted {
+  width: 100%;
+  height: clamp(92px, 15vw, 220px);
+  overflow: visible;
+}
+.painted text {
+  fill: var(--paint);
+  font: 900 1000px "Overpass Variable", "Arial Black", sans-serif;
+}
+.open {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 24px 56px;
+  margin-top: 32px;
+}
+.big {
+  font-size: clamp(25px, 2.5vw, 38px);
+  font-weight: 700;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.pitch p + p {
+  margin-top: 18px;
+}
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.button,
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 20px 0;
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font: 700 18px/1.1 "Overpass Variable", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.lot .button,
+.controls button {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+}
+.lot .button.line,
+.controls button {
+  background: transparent;
+  color: #fff;
+}
+.lot .button:hover,
+.controls button:hover,
+.controls button[aria-pressed="true"] {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.toy {
+  display: none;
+}
+.js .toy {
+  display: block;
+}
+.field {
+  position: relative;
+  overflow: hidden;
+  height: clamp(280px, calc(100svh - 580px), 460px);
+}
+.field canvas {
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.handle {
+  position: absolute;
+  top: -38px;
+  left: -38px;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.handle:focus-visible {
+  outline-offset: -4px;
+}
+.status {
+  min-height: 1.5em;
+  margin-top: 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.status .off {
+  margin-right: 0.5em;
+}
+.status b {
+  display: inline-block;
+  min-width: 6ch;
+  font: 600 19px "Overpass Mono", monospace;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.how,
+.nerd {
+  margin-top: 12px;
+  font-size: 17px;
+}
+.nerd p {
+  max-width: 68ch;
+  padding-top: 6px;
+}
+summary {
+  width: fit-content;
+  padding: 10px 0;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.nerd summary {
+  padding: 4px 0;
+}
+
+/* a section, with the road beside it on one side or the other */
+.stop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--gutter);
+  column-gap: var(--between);
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: var(--gap) var(--edge) 0;
+  scroll-margin-top: calc(28px - var(--gap)); /* a link to a section lands on its heading, past the gap */
+}
+.stop.left {
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+}
+.stop > * {
+  grid-row: 1;
+  grid-column: 1;
+}
+.stop.right > .lane,
+.stop.left > .in {
+  grid-column: 2;
+}
+.stop.short {
+  padding-top: 88px;
+  scroll-margin-top: -60px;
+}
+html:not(.js) .lane {
+  width: 26px;
+  margin: 0 auto;
+  background: var(--asphalt);
+}
+h2 {
+  font-size: clamp(36px, 5vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.meta {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.problem {
+  max-width: 30em;
+  margin-top: 22px;
+  font-size: clamp(22px, 2vw, 29px);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.text {
+  max-width: 62ch;
+}
+.text > * + * {
+  margin-top: 16px;
+}
+.stack b {
+  margin-right: 0.3em;
+}
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 72px;
+  margin: 36px 0 28px;
+}
+.number {
+  display: block;
+  font-size: clamp(39px, 5.4vw, 84px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.was {
+  font-weight: 300;
+}
+.label {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 48px;
+  align-items: start;
+  margin-top: 36px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+}
+.split .pair {
+  margin-top: 0;
+}
+.pair.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+figure video {
+  width: 100%;
+  background: var(--ink);
+}
+#cmu-racing .pair video {
+  aspect-ratio: 16 / 9;
+}
+#ftc .split .pair video {
+  aspect-ratio: 9 / 16;
+}
+figcaption {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.match img {
+  width: 100%;
+}
+.match a span {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.story {
+  margin-top: 28px;
+}
+.story .pair {
+  margin: 12px 0 24px;
+}
+.prose {
+  max-width: 68ch;
+  padding-top: 8px;
+}
+.prose > * + * {
+  margin-top: 14px;
+}
+.prose h2 {
+  margin-top: 32px;
+  font-size: 30px;
+}
+.prose h3 {
+  margin-top: 22px;
+}
+h3 {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.rows {
+  margin-top: 28px;
+  list-style: none;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(0, 5fr);
+  gap: 4px 28px;
+  padding: 18px 0 14px;
+  border-top: 3px solid var(--paint);
+}
+.rows a {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.what {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.who {
+  font-size: 17px;
+}
+.when {
+  display: block;
+}
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 11fr);
+  gap: 32px 28px;
+  padding-top: 26px;
+  border-top: 3px solid var(--paint);
+}
+.facts h3 {
+  margin-bottom: 8px;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  gap: 0 16px;
+}
+dt {
+  font-weight: 700;
+}
+
+.photos {
+  display: grid;
+  gap: 32px;
+  margin-top: 36px;
+}
+.strip {
+  display: flex;
+  gap: 24px;
+}
+.strip figure {
+  flex: var(--aspect) 1 0;
+  min-width: 0;
+}
+.strip img {
+  width: 100%;
+}
+.strip strong {
+  margin-right: 0.35em;
+}
+.strip span {
+  display: inline-block;
+}
+.tiny img {
+  width: 100%;
+}
+.split .text > h2 {
+  margin: 0;
+}
+
+.lot.end {
+  min-height: 92svh;
+  margin-top: var(--gap);
+  padding: 72px 0 64px;
+}
+.end .stop {
+  padding-top: 0;
+}
+.bay {
+  height: 220px;
+}
+html:not(.js) .end .lane {
+  visibility: hidden;
+}
+.found {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  margin-top: 44px;
+}
+.found img {
+  width: 260px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.found p + p {
+  margin-top: 18px;
+}
+.address {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --gutter: 170px;
+    --between: 32px;
+  }
+}
+/* the road keeps to the left edge, and everything is one column */
+@media (max-width: 899px) {
+  :root {
+    --gutter: 40px;
+    --between: 12px;
+    --gap: 104px;
+  }
+  body {
+    font-size: 18px;
+  }
+  .bar nav {
+    gap: 14px;
+  }
+  .bar nav a {
+    font-size: 15px;
+  }
+  .me span {
+    font-size: 14px;
+  }
+  .stop,
+  .stop.left {
+    grid-template-columns: var(--gutter) minmax(0, 1fr);
+    padding-left: 8px;
+  }
+  .stop > .lane,
+  .stop.right > .lane {
+    grid-column: 1;
+  }
+  .stop > .in,
+  .stop.right > .in {
+    grid-column: 2;
+  }
+  .stop.short {
+    padding-top: 56px;
+    scroll-margin-top: -28px;
+  }
+  .open,
+  .split,
+  .facts,
+  .pair.three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field {
+    height: min(88vw, 400px);
+  }
+  .rows li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bay {
+    height: 90px;
+  }
+  .lot.end {
+    padding: 48px 0;
+  }
+}
+@media (max-width: 599px) {
+  .controls button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 12px;
+  }
+  #cmu-racing .pair,
+  .strip.allwide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .strip,
+  .split .pair {
+    gap: 12px;
+  }
+  dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 8px;
+  }
+  .found {
+    flex-direction: column;
+    gap: 24px;
+  }
+  .found img {
+    width: 46vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
