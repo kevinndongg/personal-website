@@ -89,8 +89,8 @@ export function buildWelcome(): Welcome {
       width = viewW;
       deep = depth;
       k = Math.min(1.1, Math.max(0.42, viewW / 430));
-      const narrow = viewW < VIEW_H;
-      Object.assign(spots.car, narrow ? { u: 0.27, v: 0.86 } : { u: 0.17, v: 0.72 });
+      const narrow = viewW < VIEW_H; // (kept in step with the page's styles: pages/index.astro)
+      Object.assign(spots.car, narrow ? { u: 0.27, v: 0.86 } : { u: 0.17, v: 0.76 });
       Object.assign(spots.robots, narrow ? { u: 0.75, v: 0.88 } : { u: 0.85, v: 0.76 });
       Object.assign(spots.drone, narrow ? { u: 0.78, v: 0.23 } : { u: 0.83, v: 0.4 });
       droneHeight = HOVER * k;

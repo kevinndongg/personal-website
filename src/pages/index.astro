@@ -39,25 +39,27 @@ const skills = [
           ))
         }
         <div class="intro">
-          <div class="portrait">
-            <Image src={portrait} alt="Kevin Dong" width={700} loading="eager" />
+          <div class="words">
+            <h1>Kevin Dong</h1>
+            <p>I'm a computer science student at Carnegie Mellon, building autonomous systems.</p>
+            <ul>
+              {
+                contactLinks.map((l) => {
+                  const external = !l.href.startsWith("mailto:");
+                  return (
+                    <li>
+                      <a href={l.href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
+                        {l.label}
+                      </a>
+                    </li>
+                  );
+                })
+              }
+            </ul>
           </div>
-          <h1>Kevin Dong</h1>
-          <p>I'm a computer science student at Carnegie Mellon, building autonomous systems.</p>
-          <ul>
-            {
-              contactLinks.map((l) => {
-                const external = !l.href.startsWith("mailto:");
-                return (
-                  <li>
-                    <a href={l.href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
-                      {l.label}
-                    </a>
-                  </li>
-                );
-              })
-            }
-          </ul>
+          <div class="portrait">
+            <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
+          </div>
         </div>
       </header>
 
@@ -123,73 +125,64 @@ const skills = [
 </BaseLayout>
 
 <style>
+  /*
+    The welcome: the name at the left with the car under it, the photo in the middle, the drone and the robots at the right. The
+    vehicles stand at shares of the window (game/welcome.ts), so what is placed between them goes by shares of it too.
+  */
   .welcome {
     position: relative;
     z-index: 1;
-    display: grid;
-    place-items: center;
     height: 100vh;
     height: 100svh;
     min-height: 600px;
-    padding: var(--nav-height) var(--space-6) 0;
+    padding-top: calc(var(--nav-height) + 8svh);
     overflow: hidden;
     pointer-events: none;
   }
 
-  /* the photo beside the name, as one block: the photo is about as tall as the text next to it */
   .intro {
-    --photo: clamp(150px, 15vw, 212px);
-    position: relative;
     display: grid;
-    grid-template-columns: var(--photo) auto;
-    grid-template-rows: 1fr auto auto 1fr;
-    column-gap: clamp(20px, 2.6vw, 38px);
-    margin-bottom: 5vh; /* (a little above the middle, clear of the vehicles) */
-  }
-
-  .intro > * {
-    grid-column: 2;
+    grid-template-columns: 38vw auto; /* the photo starts at 46vw */
+    justify-content: start;
+    align-items: start;
+    margin-left: 8vw;
   }
 
   .intro :is(a, h1, p, .portrait) {
     pointer-events: auto;
   }
 
-  /* the photo, cropped to the face */
-  .intro > .portrait {
+  /* cropped from the head to the hands */
+  .portrait {
     position: relative;
-    grid-area: 1 / 1 / -1 / 2;
-    align-self: center;
-    width: var(--photo);
-    height: var(--photo);
+    width: min(20vw, max(42svh, 250px));
+    aspect-ratio: 3 / 4;
     overflow: hidden;
-    border-radius: 50%;
+    border-radius: 18px;
   }
 
   .portrait img {
     position: absolute;
-    left: -42%;
-    top: -74%;
-    width: 220%;
+    left: -7.4%;
+    top: -23.2%;
+    width: 132.4%;
     max-width: none;
     height: auto;
   }
 
   h1 {
-    align-self: end;
-    margin-bottom: var(--space-3);
+    margin: -0.12em 0 0.2em -0.03em; /* (the tops of its letters level with the photo's) */
     font-family: var(--font-name);
-    font-size: clamp(2.7rem, 5.6vw, 5rem);
+    font-size: min(6.8vw, 7.6rem);
     font-weight: 400;
     line-height: 1;
     white-space: nowrap;
   }
 
-  /* (two lines, about as wide as the name) */
   .intro p {
-    max-width: 20.2em;
-    margin-bottom: var(--space-3);
-    font-size: 1.1rem;
+    max-width: min(20.2em, 32vw);
+    margin-bottom: var(--space-4);
+    font-size: clamp(1.05rem, 1.35vw, 1.4rem);
     line-height: 1.45;
   }
 
@@ -319,32 +312,33 @@ const skills = [
     }
   }
 
-  /* on a phone the photo and the name share a row, and the rest runs under both */
-  @media (max-width: 560px) {
-    .intro {
-      --photo: 88px;
-      grid-template-columns: var(--photo) auto;
-      grid-template-rows: auto;
-      column-gap: var(--space-4);
-      align-items: center;
+  /* taller than wide: the photo beside the drone, the words under it, the car and the robots at the foot (kept in step with
+     `narrow` in game/welcome.ts) */
+  @media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .welcome {
+      padding-top: calc(var(--nav-height) + 3svh);
     }
 
-    .intro > .portrait {
-      grid-area: 1 / 1;
+    .intro {
+      grid-template-columns: auto;
+      row-gap: 3svh;
+      margin-inline: var(--space-6);
+    }
+
+    .portrait {
+      order: -1;
+      width: min(42vw, max(20svh, 120px));
+      border-radius: 14px;
     }
 
     h1 {
-      align-self: center;
-      margin: 0;
-      font-size: clamp(2.2rem, 11.5vw, 3rem);
-    }
-
-    .intro > :is(p, ul) {
-      grid-column: 1 / -1;
+      margin-top: 0;
+      font-size: min(15vw, 6rem);
     }
 
     .intro p {
-      margin-top: var(--space-4);
+      max-width: 20.2em;
+      margin-bottom: var(--space-3);
     }
   }
 </style>
