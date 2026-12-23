@@ -7,6 +7,8 @@
 //     <canvas data-canvas>
 //     <section data-scene="welcome"> ...links to the vehicles: <a data-vehicle="car">... </section>
 //     <section data-scene="(a project's id)"> <div data-frame></div> ...text... </section>
+//     <section data-scene="camera"> <div data-frame> ...buttons over its controls: <button data-part="lever">... </div> ... </section>
+//       (it winds when a `wind` event reaches the section, with the direction, 1 or -1, as its `detail`)
 import {
   AmbientLight,
   ColorManagement,
@@ -22,6 +24,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { Group } from "three";
+import { buildCameraTile } from "./omcamera";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
 import { VIEW_H, buildWelcome } from "./welcome";
@@ -47,6 +50,9 @@ const ENTER_SECONDS = 0.8;
 
 interface Panel {
   id: string;
+  el: HTMLElement;
+  /** The buttons over parts of its scene. */
+  parts: HTMLElement[];
   frame: HTMLElement;
   tile?: Tile;
   /** Its own clock: it only runs while the scene is on screen, so nothing jumps while nobody is looking. */
@@ -101,6 +107,8 @@ export function startStage(root: HTMLElement): () => void {
 
   const panels: Panel[] = [...root.querySelectorAll<HTMLElement>("[data-scene]")].map((el) => ({
     id: el.dataset.scene!,
+    el,
+    parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
     time: 0,
     enter: 1,
@@ -141,16 +149,17 @@ export function startStage(root: HTMLElement): () => void {
     c.near = 100;
     c.far = 2 * radius + 800;
     c.updateProjectionMatrix();
+    sun.shadow.normalBias = Math.min(0.6, radius / 280); // (less for something small seen close up: its details are small too)
   }
 
   /** The box a tile takes up on the screen, in map units from its middle, at `yaw`. */
-  function extent(tile: Tile, yaw: number) {
+  function extent(tile: Tile, yaw: number, tilt: number) {
     right.set(Math.cos(yaw), 0, -Math.sin(yaw));
-    up.set(-Math.sin(yaw) * Math.sin(TILT), Math.cos(TILT), -Math.cos(yaw) * Math.sin(TILT));
+    up.set(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), -Math.cos(yaw) * Math.sin(tilt));
     const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
     for (const cx of [-tile.w / 2, tile.w / 2])
       for (const cz of [-tile.d / 2, tile.d / 2])
-        for (const cy of [-SLAB, tile.height * 0.6]) { // (what is tallest seldom stands right at a corner)
+        for (const cy of [-(tile.base ?? SLAB), tile.height * 0.6]) { // (what is tallest seldom stands right at a corner)
           corner.set(cx, cy, cz);
           const x = corner.dot(right);
           const y = corner.dot(up);
@@ -187,18 +196,37 @@ export function startStage(root: HTMLElement): () => void {
     const { panel } = d;
     const tile = panel.tile!;
     const t = reduceMotion ? 0 : panel.time;
+    const tilt = tile.tilt ?? TILT;
     // (the framing is worked out at the angle it rests at, so the scene does not breathe in size as it turns)
-    const box = extent(tile, YAW);
+    const box = extent(tile, YAW, tilt);
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
     const yaw = reduceMotion ? YAW : YAW + YAW_SWEEP * Math.max(-1, Math.min(1, d.off));
     center.set(tile.w / 2, 0, tile.d / 2);
     const late = Math.pow(1 - panel.enter, 3) * height; // (still sliding in: see `enter`)
-    aim(center, yaw, TILT, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp + late);
+    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp + late);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
+    if (tile.spots) placeParts(panel, tile.spots, upp);
     show(tile.group);
     light(center, Math.hypot(tile.w, tile.d) / 2 + tile.height * 0.5);
     renderer.clearDepth();
     renderer.render(scene, camera);
+  }
+
+  /** Keeps the page's buttons over the parts of the scene they stand for. */
+  function placeParts(panel: Panel, spots: NonNullable<Tile["spots"]>, upp: number) {
+    const from = canvas.getBoundingClientRect();
+    const to = panel.frame.getBoundingClientRect();
+    for (const el of panel.parts) {
+      const spot = spots[el.dataset.part!];
+      if (!spot) continue;
+      corner.copy(spot.at).project(camera);
+      const x = ((corner.x + 1) / 2) * width + from.left - to.left;
+      const y = ((1 - corner.y) / 2) * height + from.top - to.top;
+      const size = Math.max(44, (2 * spot.r) / upp);
+      el.hidden = false;
+      el.style.width = el.style.height = `${size.toFixed(1)}px`;
+      el.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
+    }
   }
 
   /** Which sections are on screen, and where their scenes go. */
@@ -315,12 +343,17 @@ export function startStage(root: HTMLElement): () => void {
         welcome = built;
         placeVehicles();
       } else {
-        const tile = buildTile(panel.id);
+        const tile = panel.id === "camera" ? buildCameraTile() : buildTile(panel.id);
         tile.group.visible = false;
         scene.add(tile.group);
         await ready(tile.group);
         panel.enter = distance(panel) < innerHeight && !reduceMotion ? 0 : 1;
         panel.tile = tile;
+        panel.el.addEventListener("wind", (e) => tile.wind?.((e as CustomEvent<number>).detail), { signal });
+        for (const el of panel.parts) {
+          el.addEventListener("pointerenter", () => tile.hover?.(el.dataset.part), { signal });
+          el.addEventListener("pointerleave", () => tile.hover?.(undefined), { signal });
+        }
         if (front === panel) front = undefined; // (so that the pointer is looked at again)
       }
       if (signal.aborted) return;

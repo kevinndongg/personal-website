@@ -5,7 +5,7 @@ Website to show my projects!
 The home page is one long scroll: a welcome, a screen for each project with its live 3D scene beside it, photos, and education and skills. "Learn more" opens the project's own page.
 
 - `src/content/projects/`: one file per project. `headline`, `hook` and `stat` are its home page screen, `order` its place, and the text below is its full page.
-- `src/game/stage.ts`: the single 3D canvas behind the page. `tile.ts` builds a project's scene, `welcome.ts` the vehicles round the welcome, and `world.ts` says which scene goes with which project (a new one gets a construction site).
+- `src/game/stage.ts`: the single 3D canvas behind the page. `tile.ts` builds a project's scene, `welcome.ts` the vehicles round the welcome, `omcamera.ts` the camera beside the photos, and `world.ts` says which scene goes with which project (a new one gets a construction site).
 
 ## 🚀 Project Structure
 

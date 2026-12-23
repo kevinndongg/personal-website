@@ -15,7 +15,7 @@ import {
   Shape,
   ShapeGeometry,
 } from "three";
-import type { Object3D } from "three";
+import type { Object3D, Vector3 } from "three";
 import { bakeStatic, canJoinAcross, joinAcross } from "./bake";
 import { constructionModel } from "./constructionmodels";
 import { attachCenterStage } from "./cscycle";
@@ -70,6 +70,14 @@ export interface Tile {
   animators: ((c: AnimCtx) => void)[];
   /** Sends the scene's car round its lap, when it has one (false while it is already out). */
   drive?: () => boolean;
+  /** How far down it goes below the ground (the slab, unless it says otherwise), and how steeply it is seen (radians). */
+  base?: number;
+  tilt?: number;
+  /** Parts of it the page puts a button over (`data-part`): the middle of each, and how far round it the button goes. */
+  spots?: Record<string, { at: Vector3; r: number }>;
+  /** Says that the photo beside it went on (1) or back (-1), and which of its parts the pointer is over. */
+  wind?: (direction: number) => void;
+  hover?: (part: string | undefined) => void;
 }
 
 /** The slab's outline, in the plane's own coordinates (y is the map's y, negated). */

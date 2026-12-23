@@ -1,0 +1,319 @@
+---
+import { getImage } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { withBase } from "../lib/url";
+
+// The photography section: one photo at a time, with the camera beside it (game/omcamera.ts). The camera's lever and rewind
+// knob change the photo, as do the arrows under it, which work without the camera too.
+interface Props {
+  photos: CollectionEntry<"photos">[];
+}
+
+// (the images are asked for by their served size only: reading a photo's own width would make Astro publish the original too,
+// 10-15 MB each)
+const photos = await Promise.all(
+  Astro.props.photos.map(async ({ id, data }) => {
+    const [large, small] = await Promise.all(
+      [1400, 800].map((width) => getImage({ src: data.image, width, quality: 78 }))
+    );
+    return {
+      id,
+      title: data.title,
+      alt: data.alt,
+      place: [data.location, data.dateTaken?.slice(0, 4)].filter(Boolean).join(", "),
+      src: large.src,
+      srcset: `${small.src} 800w, ${large.src} 1400w`,
+      width: large.attributes.width,
+      height: large.attributes.height,
+    };
+  })
+);
+---
+
+<section class="split viewer" id="photos" data-scene="camera" data-viewer aria-labelledby="photos-title">
+  <div class="frame" data-frame>
+    <button class="part" type="button" data-part="lever" data-step="1" tabindex="-1" hidden><span>Next photo</span></button>
+    <button class="part" type="button" data-part="knob" data-step="-1" tabindex="-1" hidden><span>Previous photo</span></button>
+  </div>
+  <div class="copy">
+    <div class="heading">
+      <h2 id="photos-title">Photography</h2>
+      <a href={withBase("photography")}>See all photos</a>
+    </div>
+    <div class="window" data-window>
+      {
+        photos.map((p, i) => (
+          <a href={withBase(`photography/${p.id}`)} data-photo data-title={p.title} data-place={p.place} hidden={i > 0} draggable="false">
+            <img
+              src={p.src}
+              srcset={p.srcset}
+              sizes="(max-width: 860px) 92vw, 50vw"
+              alt={p.alt}
+              width={p.width}
+              height={p.height}
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+              transition:name={`photo-${p.id}`}
+            />
+          </a>
+        ))
+      }
+    </div>
+    <div class="under">
+      <p aria-live="polite">
+        <strong data-title-out>{photos[0]?.title}</strong>
+        <span data-place-out>{photos[0]?.place}</span>
+      </p>
+      <div class="arrows">
+        <button type="button" data-step="-1" aria-label="Previous photo">←</button>
+        <span data-count>{`1 / ${photos.length}`}</span>
+        <button type="button" data-step="1" aria-label="Next photo">→</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .viewer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+
+  .frame {
+    position: relative;
+  }
+
+  /* over the camera's controls: placed by game/stage.ts */
+  .part {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .part[hidden] {
+    display: none;
+  }
+
+  .part span {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    padding: var(--space-1) var(--space-3);
+    font: 600 0.85rem/1.4 var(--font-display);
+    white-space: nowrap;
+    color: var(--color-bg);
+    background: var(--color-text);
+    border-radius: 999px;
+    opacity: 0;
+    transform: translate(-50%, 6px);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .part:hover span {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  .heading,
+  .under {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .heading {
+    margin-bottom: var(--space-4);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: clamp(2rem, 3.4vw, 3rem);
+  }
+
+  .heading a {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* the photos go by in here, side by side like frames on a roll */
+  .window {
+    position: relative;
+    height: min(58vh, 37vw);
+    overflow: hidden;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .window a {
+    position: absolute;
+    inset: 0;
+  }
+
+  .window a[hidden] {
+    display: none;
+  }
+
+  /* (whatever its shape, a photo keeps to the left and stands on its caption) */
+  .window img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+
+  .under {
+    align-items: center;
+    margin-top: var(--space-4);
+  }
+
+  .under p {
+    margin: 0;
+  }
+
+  .under strong {
+    display: block;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .arrows {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+  }
+
+  .arrows button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font: inherit;
+    font-size: 1.15rem;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .arrows button:hover {
+    color: var(--color-bg);
+    background: var(--color-text);
+  }
+
+  :global(.no-webgl) .viewer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :global(.no-webgl) .frame {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    .viewer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .frame {
+      height: min(34svh, 74vw);
+    }
+
+    .window {
+      height: min(52svh, 74vw);
+    }
+  }
+</style>
+
+<script>
+  let at = 0; // the photo it is on, kept for when the viewer comes back from a photo's page
+
+  function start() {
+    const root = document.querySelector<HTMLElement>("[data-viewer]");
+    if (!root || root.dataset.ready !== undefined) return;
+    root.dataset.ready = "";
+    const frame = root.querySelector<HTMLElement>("[data-window]")!;
+    const photos = [...frame.querySelectorAll<HTMLAnchorElement>("[data-photo]")];
+    if (!photos.length) return;
+    const n = photos.length;
+    const out = (name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;
+    const image = (i: number) => photos[(i + n) % n].querySelector("img")!;
+    let shown = 0; // the photo in the window: behind `at` while the next one is still loading
+
+    /** Puts photo `at` in the window: the film moves on (1), back (-1), or (0) it is just there. */
+    function show(direction: number) {
+      const from = photos[shown];
+      const to = photos[at];
+      for (const p of photos) {
+        p.getAnimations().forEach((a) => a.cancel());
+        p.hidden = p !== to;
+      }
+      shown = at;
+      out("title-out").textContent = to.dataset.title!;
+      out("place-out").textContent = to.dataset.place!;
+      out("count").textContent = `${at + 1} / ${n}`;
+      image(at + 1).loading = image(at - 1).loading = "eager"; // (the ones it can go to next)
+      if (!direction || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const timing = { duration: 480, easing: "cubic-bezier(0.6, 0, 0.2, 1)" };
+      from.hidden = false;
+      to.animate({ transform: [`translateX(${direction * 104}%)`, "none"] }, timing);
+      from.animate({ transform: ["none", `translateX(${direction * -104}%)`] }, timing).onfinish = () => {
+        from.hidden = from !== photos[shown];
+      };
+    }
+
+    async function step(direction: number) {
+      const mine = (at = (at + direction + n) % n);
+      root!.dispatchEvent(new CustomEvent("wind", { detail: direction }));
+      const next = image(at);
+      next.loading = "eager";
+      await next.decode().catch(() => {}); // (not a blank frame while it loads)
+      if (at === mine && shown !== mine) show(direction);
+    }
+
+    for (const button of root.querySelectorAll<HTMLElement>("[data-step]")) {
+      button.addEventListener("click", () => void step(Number(button.dataset.step)));
+    }
+
+    // on a touch screen the photo can be swiped too
+    let from: Touch | undefined;
+    frame.addEventListener("touchstart", (e) => (from = e.touches.length === 1 ? e.touches[0] : undefined), { passive: true });
+    frame.addEventListener("touchend", (e) => {
+      if (!from) return;
+      const dx = e.changedTouches[0].clientX - from.clientX;
+      const dy = e.changedTouches[0].clientY - from.clientY;
+      from = undefined;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+      e.preventDefault(); // (not a tap on the photo)
+      void step(dx < 0 ? 1 : -1);
+    });
+
+    if (at >= n) at = 0;
+    if (at) show(0);
+    // the photos either side of the first one are fetched once the section is near
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        near.disconnect();
+        image(at + 1).loading = image(at - 1).loading = "eager";
+      },
+      { rootMargin: "60%" }
+    );
+    near.observe(root);
+  }
+
+  document.addEventListener("astro:after-swap", start); // (before the new page is seen, so that it opens on the right photo)
+  document.addEventListener("astro:page-load", start);
+</script>
