@@ -11,8 +11,8 @@ links:
   paper: "https://arc.aiaa.org/doi/abs/10.2514/6.2025-3521"
 order: 5
 cover: "./covers/uav-obstacle-detection.jpg"
-headline: "Safer landings for delivery drones."
-hook: "I compared two kinds of AI detector at spotting people, cars and bikes around a landing site, and co-authored the paper."
+headline: "Object detection for drone landings."
+hook: "I fine-tuned RT-DETR, a transformer-based detector, and compared it with YOLOv8, a CNN, on spotting people, cars and bikes in aerial images. I co-authored a paper on the results."
 stat:
   value: "0.53 vs. 0.49"
   label: "mAP@0.5, RT-DETR against YOLOv8"

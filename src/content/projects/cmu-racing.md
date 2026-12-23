@@ -10,8 +10,8 @@ period: "Sept. 2025 – Present"
 techStack: ["C++", "Python", "Docker", "ROS 2"]
 order: 1
 cover: "./covers/cmu-racing.jpg"
-headline: "A racecar that drives itself."
-hook: "I lead localization for Carnegie Mellon's driverless racecar: the software that works out where the car is on the track, in real time."
+headline: "A driverless racecar."
+hook: "I lead the localization subteam for Carnegie Mellon's student-built racecar. We write the software that estimates where the car is on the track."
 stat:
   value: "2nd"
   label: "in driverless at FSAE Michigan 2026"

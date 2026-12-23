@@ -11,8 +11,8 @@ period: "Jan. 2026 – Nov. 2026"
 techStack: ["Python", "PyTorch", "Hugging Face", "Docker"]
 order: 2
 cover: "./covers/auton-lab-vision.jpg"
-headline: "Finding who needs help first."
-hook: "Drones look over a disaster scene, and AI judges how badly each person is hurt. I researched the vision models and got ours running in the team's pipeline."
+headline: "Medical triage from drone images."
+hook: "Our team's drones look over a disaster scene, and a vision model estimates how badly each person is hurt. I researched vision transformers for that step and got our DINOv3 model running in the triage pipeline."
 stat:
   value: "3rd place"
   label: "for medical triage AI"

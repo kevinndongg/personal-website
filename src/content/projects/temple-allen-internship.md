@@ -11,8 +11,8 @@ period: "May 2025 – Aug. 2025"
 techStack: ["C++", "Python", "OpenCV", "ROS 2", "rqt"]
 order: 3
 cover: "./covers/temple-allen-internship.jpg"
-headline: "Better tools for building robots."
-hook: "I built ROS 2 tools for camera calibration and computer vision tuning that replaced slow manual work, and redesigned the state machine architecture."
+headline: "Internal tools for robot vision."
+hook: "As a summer intern, I built ROS 2 tools for calibrating cameras and tuning computer vision, which had been slow to do by hand. I also reworked the state machine architecture."
 ---
 
 At Temple Allen, I worked on robotics software development and tooling in ROS 2.

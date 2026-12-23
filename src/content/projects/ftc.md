@@ -10,8 +10,8 @@ period: "Sept. 2022 – Aug. 2025"
 techStack: ["Java", "OpenCV", "Python"]
 order: 4
 cover: "./covers/ftc.jpg"
-headline: "Three seasons, all the way to Worlds."
-hook: "I captained our robotics team and wrote the robot's full software: vision, arm kinematics, localization and autonomous routines."
+headline: "Three seasons of high school robotics."
+hook: "I was team captain and wrote the robot's software. It was my introduction to vision, arm kinematics, localization and autonomous routines."
 stat:
   value: "7th of 7,000+"
   label: "teams worldwide, at our highest"
