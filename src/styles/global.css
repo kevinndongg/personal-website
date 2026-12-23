@@ -164,7 +164,6 @@ button:focus-visible {
 
 .stage canvas {
   position: absolute;
-  left: 0;
   display: block;
 }
 
