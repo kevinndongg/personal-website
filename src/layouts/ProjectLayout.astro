@@ -24,7 +24,7 @@ const all = (await getCollection("projects")).sort((a, b) => a.data.order - b.da
 const next = all[(all.findIndex((p) => p.id === project.id) + 1) % all.length];
 ---
 
-<BaseLayout title={`${title} | Kevin Dong`} description={summary}>
+<BaseLayout title={`${title} | Kevin Dong`} description={summary} preview={cover && { image: cover, alt: summary }}>
   <main>
     <Stage>
       <header class="split" data-scene={project.id}>

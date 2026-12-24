@@ -80,6 +80,7 @@ const skills = [
               </div>
               <div class="copy project">
                 <p class="title">{data.title}</p>
+                {data.period && <p class="dates">{data.period}</p>}
                 <h2 id={`${id}-title`}>{data.headline}</h2>
                 <p class="hook">{data.hook}</p>
                 {data.stat && (
@@ -336,8 +337,13 @@ const skills = [
   }
 
   .title {
-    margin-bottom: var(--space-3);
+    margin-bottom: 0;
     font-weight: 600;
+  }
+
+  .dates {
+    margin-bottom: var(--space-3);
+    font-size: 0.92rem;
   }
 
   .hook {

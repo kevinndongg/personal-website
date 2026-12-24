@@ -2,7 +2,7 @@
 title: "Temple Allen Industries"
 image: "./temple-allen-internship.jpg"
 alt: "Temple Allen Industries logo"
-summary: "Robotics Software development and tooling."
+summary: "ROS 2 tools for camera calibration and computer vision tuning."
 role: "Robotics Software Intern"
 dateRange: "Internship"
 location: "Rockville, MD"

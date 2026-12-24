@@ -4,6 +4,9 @@ import "@fontsource/figtree/500.css";
 import "@fontsource/figtree/600.css";
 import "@fontsource/goudy-bookletter-1911/400.css";
 import "../styles/global.css";
+import { getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import welcome from "../assets/link-preview.jpg";
 import { withBase } from "../lib/url";
 import SectionNav from "../components/SectionNav.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -12,13 +15,23 @@ interface Props {
   title: string;
   description?: string;
   hideNav?: boolean;
+  /** What a link to the page shows where it is shared: the welcome, unless the page has something of its own. */
+  preview?: { image: ImageMetadata; alt: string; crop?: boolean };
 }
 
 const {
   title,
   description = "Kevin Dong, a computer science student at Carnegie Mellon, building autonomous systems.",
   hideNav = false,
+  preview = { image: welcome, alt: "Kevin Dong's name and photo, with a toy racecar, a drone and two robots around them" },
 } = Astro.props;
+
+// (cropped to the shape these are shown in, but never made bigger; a photo is left whole)
+const { crop = true } = preview;
+const width = Math.min(1200, preview.image.width);
+const height = Math.round(width / (crop ? 1200 / 630 : preview.image.width / preview.image.height));
+const shared = await getImage({ src: preview.image, width, height, fit: "cover", format: "jpg", quality: 80 });
+const address = (path: string) => new URL(path, Astro.site).href;
 ---
 
 <!doctype html>
@@ -29,6 +42,16 @@ const {
     <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kevin Dong" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address(Astro.url.pathname)} />
+    <meta property="og:image" content={address(shared.src)} />
+    <meta property="og:image:width" content={String(width)} />
+    <meta property="og:image:height" content={String(height)} />
+    <meta property="og:image:alt" content={preview.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
     <ClientRouter />
   </head>
   <body>

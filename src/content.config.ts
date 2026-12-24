@@ -5,8 +5,14 @@ const projects = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/projects" }),
   schema: ({ image }) => {
     // what the project page shows below the text, in order: halves pair up two to a row, a full one takes a row to itself
-    // (`section` is the heading of the text a picture goes under; without it, it goes under the opening)
-    const placing = { size: z.enum(["half", "full"]).default("full"), caption: z.string().optional(), section: z.string().optional() };
+    // (`section` is the heading of the text a picture goes under; without it, it goes under the opening. `after` puts it after that many
+    // of the paragraphs there, instead of after them all)
+    const placing = {
+      size: z.enum(["half", "full"]).default("full"),
+      caption: z.string().optional(),
+      section: z.string().optional(),
+      after: z.number().int().positive().optional(),
+    };
     const media = z.discriminatedUnion("type", [
       z.object({ type: z.literal("image"), src: image(), alt: z.string(), ...placing }),
       // `src` and `poster` are paths under public/ (made by scripts/encode-media.mjs); width and height reserve the space
