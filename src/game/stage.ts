@@ -68,6 +68,9 @@ const ENTER_SECONDS = 0.8;
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
 const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
 const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
+/** How far before and after a model's way through the window its hold still counts as running (in lengths of that way): past both ends
+ *  of the page. See `hold`. */
+const SPARE = 20;
 const LEAST_DETAIL = 0.6; // how much of their sharpness the scenes can lose on a slow computer
 
 /** A scene that has been built. */
@@ -552,8 +555,14 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     for (const { picture, open } of panels) for (const el of [picture.canvas, open]) if (el) el.style.translate = "";
     holds = which.flatMap(({ panel, y, h, off }) => {
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
-      const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
+      const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({
+        offset: (SPARE + k.offset) / (2 * SPARE + 1),
+        translate: `0 ${k.y}px`,
+      }));
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
+      // (One that is made when its model has already gone by, as on the way back from a project further down, is over before it starts.
+      // The browser then leaves it to the page, which is late: the model jitters when it is scrolled back to. So none is ever over.)
+      const range = { rangeStart: `cover ${-100 * SPARE}%`, rangeEnd: `cover ${100 * (SPARE + 1)}%` };
       // (The browser only starts on this in a later frame. Until then they are put where it will have them, or they would jump there,
       // and one that comes from another page would be sent to the wrong place: see `unpack`.)
       const far = 0.5 + h / (2 * tall);
@@ -561,7 +570,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       return [panel.picture.canvas, panel.open].flatMap((el) => {
         if (!el) return [];
         el.style.translate = `0 ${shift}px`;
-        return el.animate(frames, { timeline, fill: "both" });
+        return el.animate(frames, { timeline, fill: "both", ...range });
       });
     });
   }
