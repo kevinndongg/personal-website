@@ -183,6 +183,26 @@ button:focus-visible {
   display: block;
 }
 
+/* From page to page: a model that is on both (`view-transition-name: model`) does not fade out and in again, but is always the new
+   page's, live, which game/stage.ts moves there from where the old one was. */
+::view-transition-group(model) {
+  animation: none;
+}
+
+::view-transition-old(model) {
+  display: none;
+}
+
+/* (its place on the new page is out of sight: it fades with the old one) */
+::view-transition-old(model):only-child {
+  display: block;
+}
+
+::view-transition-new(model) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 .split {
   position: relative;
   z-index: 1;
