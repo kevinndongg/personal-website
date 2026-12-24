@@ -64,13 +64,18 @@ const CAMERA_FAR = 1500;
 const SUN = new Vector3(-300, 330, 250).normalize();
 const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window of its height, however big or dense the screen
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
-const ENTER_SECONDS = 0.8;
+const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
-const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
-const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
+const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen, unless it is turning
+const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each (two while the page scrolls)
 /** How far before and after a model's way through the window its hold still counts as running (in lengths of that way): past both ends
  *  of the page. See `hold`. */
 const SPARE = 20;
+/** While the page scrolls faster than this (in windows a second), and for a moment after (ms), the scenes are drawn with this much of their
+ *  sharpness: each picture takes the GPU most of a frame, and then it is how smoothly they turn that shows, not how sharp they are. */
+const RUSH = 0.6;
+const RUSH_LASTS = 200;
+const RUSH_DETAIL = 0.6;
 const LEAST_DETAIL = 0.6; // how much of their sharpness the scenes can lose on a slow computer
 
 /** A scene that has been built. */
@@ -103,9 +108,11 @@ interface Panel {
   top: number;
   left: number;
   drawnAt: number;
+  /** Where its section was then (see `Placed.off`). */
+  drawnOff: number;
   built?: Built;
-  /** 0..1: a scene that was still being built when its section came into view slides in from the left when it is done. */
-  enter: number;
+  /** Whether its scene was still being built when its section came into view: it then fades in when it is first drawn. */
+  late: boolean;
   /** On its way here from another page: how it was turned there (see `Placed.off`), and when it set off. */
   turning?: { from: number; start?: number };
 }
@@ -189,7 +196,7 @@ function createView() {
 
   /** Makes it smaller again when it is much bigger than `pw` by `ph`: every picture costs as much as all of it. */
   function trim(pw: number, ph: number) {
-    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(pw, ph, false);
+    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(Math.ceil(pw), Math.ceil(ph), false);
   }
 
   /** Draws one of the scenes, and nothing of the others. */
@@ -293,7 +300,8 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     top: -1,
     left: -1,
     drawnAt: 0,
-    enter: 1,
+    drawnOff: 0,
+    late: false,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
 
@@ -459,7 +467,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   function draw(d: Placed, dt: number) {
     const { panel, pw, ph } = d;
     const built = panel.built!;
-    fit(pw, ph);
+    panel.drawnOff = d.off;
+    const w = Math.max(1, Math.round(pw * sharp)); // (as it is drawn: it is put in the page at its full size)
+    const h = Math.max(1, Math.round(ph * sharp));
+    fit(w, h);
     if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
     else drawTile(d, built.tile!, built.time);
     built.time += dt;
@@ -473,15 +484,21 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     }
     if (panel.top !== d.top) to.style.top = `${(panel.top = d.top)}px`;
     if (panel.left !== d.left) to.style.left = `${(panel.left = d.left)}px`;
-    // (still sliding in: see `enter`)
-    const late = Math.pow(1 - panel.enter, 3) * (d.left + d.x + d.w * 0.75);
-    to.style.transform = late ? `translateX(${-late}px)` : "";
+    // (in its place, and by the browser: the other scenes are still being built, and anything moved from here would stutter)
+    if (panel.late) to.animate({ opacity: [0, 1] }, { duration: FADE, easing: "ease-out" });
+    panel.late = false;
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
-    panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
+    panel.picture.drawImage(canvas, 0, 0, w, h, 0, 0, pw, ph);
   }
+
+  /** Whether the page has scrolled a scene on since it was drawn, so that it is to be turned: that has to keep up with the page. */
+  const turns = ({ panel, off }: Placed) => !reduceMotion && !panel.fixed && panel.id !== "welcome" && off !== panel.drawnOff;
 
   let last = performance.now();
   let raf = 0;
+  let scrolled = scrollY;
+  let rushed = -Infinity; // when the page last scrolled fast
+  let sharp = 1; // see RUSH
   let allBuilt = false;
   let gaps: number[] = []; // between the latest frames (ms)
 
@@ -501,34 +518,36 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     raf = requestAnimationFrame(frame);
     const gap = now - last;
     last = now;
+    if (Math.abs(scrollY - scrolled) > (RUSH * screen * gap) / 1000 && gap > 0) rushed = now;
+    scrolled = scrollY;
+    sharp = now - rushed < RUSH_LASTS ? RUSH_DETAIL : 1;
     const placed = measure().filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
 
     if (seen.length) {
       watch(gap);
-      trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
+      trim(Math.max(...seen.map((d) => d.pw)) * sharp, Math.max(...seen.map((d) => d.ph)) * sharp);
     }
 
     // What is on screen without a picture that fits comes first. The scenes off screen have one ready too, for when the page gets
     // there before we do: they are made one a frame. Then whichever scene on screen has waited longest, or all if there is time.
     const fast = gap < FAST;
     const todo = seen.filter(stale);
-    const missing = placed.find((d) => !d.seen && (stale(d) || d.panel.enter < 1));
+    const missing = placed.find((d) => !d.seen && stale(d));
     const due = seen
-      .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
+      .filter((d) => !todo.includes(d) && (turns(d) || now - d.panel.drawnAt >= DRAW_EVERY - gap / 2))
       .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
     if (!fast) todo.push(...due);
-    else if (!todo.length && !missing) todo.push(...due.slice(0, 1));
+    else if (!todo.length && !missing) todo.push(...due.slice(0, due.some(turns) ? 2 : 1));
 
     for (const d of todo) {
       const { panel } = d;
       const dt = Math.min(MAX_STEP, Math.max(0, (now - panel.drawnAt) / 1000));
       panel.drawnAt = now;
-      panel.enter = Math.min(1, panel.enter + dt / ENTER_SECONDS);
       draw(d, dt);
     }
     if (missing && !(fast && todo.length)) {
-      missing.panel.enter = 1;
+      missing.panel.late = false;
       draw(missing, 0);
     }
   }
@@ -649,7 +668,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       await built.ready;
       if (signal.aborted) return;
       const r = panel.frame.getBoundingClientRect();
-      if (built.tile) panel.enter = r.bottom > 0 && r.top < innerHeight && !reduceMotion ? 0 : 1;
+      if (built.tile) panel.late = r.bottom > 0 && r.top < innerHeight && !reduceMotion;
       settle(panel, built);
       await idle();
       if (signal.aborted) return;
