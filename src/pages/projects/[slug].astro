@@ -15,14 +15,24 @@ const { project } = Astro.props;
 const media = project.data.media ?? [];
 
 // The text, cut before each heading, so that a picture can go under the part it belongs to (its `section`; without one it goes
-// under the opening).
-const parts = (project.rendered?.html ?? "").split(/(?=<h[2-6][ >])/).map((html) => {
+// under the opening), and after the paragraphs that others go straight `after`.
+const parts = (project.rendered?.html ?? "").split(/(?=<h[2-6][ >])/).flatMap((html) => {
   const heading = html.match(/^<h[2-6][^>]*>(.*?)<\/h[2-6]>/s)?.[1].replace(/<[^>]+>/g, "").trim();
-  return { html, media: media.filter((m) => m.section === heading) };
+  const here = media.filter((m) => m.section === heading);
+  const pieces: { html: string; media: typeof media }[] = [];
+  let from = 0;
+  [...html.matchAll(/<\/p>/g)].forEach((end, i) => {
+    const those = here.filter((m) => m.after === i + 1);
+    if (!those.length) return;
+    const to = end.index + end[0].length;
+    pieces.push({ html: html.slice(from, to), media: those });
+    from = to;
+  });
+  return [...pieces, { html: html.slice(from), media: here.filter((m) => !m.after) }];
 });
 const placed = new Set(parts.flatMap((p) => p.media));
 const lost = media.find((m) => !placed.has(m));
-if (lost) throw new Error(`${project.id}: no heading "${lost.section}" in the text for a picture to go under`);
+if (lost) throw new Error(`${project.id}: no place in the text for a picture (heading "${lost.section}", after paragraph ${lost.after})`);
 ---
 
 <ProjectLayout project={project}>

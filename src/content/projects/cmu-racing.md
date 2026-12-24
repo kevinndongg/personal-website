@@ -23,6 +23,7 @@ media:
     height: 720
     alt: "The autonomous racecar driving a figure-eight skidpad course marked with cones"
     caption: "A full autonomous skidpad run."
+    after: 2
   - type: video
     src: "/media/cmr/skidpad-foxglove.mp4"
     poster: "/media/cmr/skidpad-foxglove.jpg"
@@ -30,6 +31,7 @@ media:
     height: 1440
     alt: "A Foxglove window showing the car's position and the skidpad cones during the run"
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
+    after: 2
 ---
 
 I lead the localization subteam for CMU's driverless FSAE car. I've onboarded 10+ new members and plan our projects.
