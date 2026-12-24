@@ -71,6 +71,11 @@ const FAST = 12; // ms: a screen with less than this between its frames gets one
 /** How far before and after a model's way through the window its hold still counts as running (in lengths of that way): past both ends
  *  of the page. See `hold`. */
 const SPARE = 20;
+/** While the page scrolls faster than this (in windows a second), and for a moment after (ms), the scenes are drawn with this much of their
+ *  sharpness: each picture takes the GPU most of a frame, and then it is how smoothly they turn that shows, not how sharp they are. */
+const RUSH = 0.6;
+const RUSH_LASTS = 200;
+const RUSH_DETAIL = 0.6;
 const LEAST_DETAIL = 0.6; // how much of their sharpness the scenes can lose on a slow computer
 
 /** A scene that has been built. */
@@ -191,7 +196,7 @@ function createView() {
 
   /** Makes it smaller again when it is much bigger than `pw` by `ph`: every picture costs as much as all of it. */
   function trim(pw: number, ph: number) {
-    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(pw, ph, false);
+    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(Math.ceil(pw), Math.ceil(ph), false);
   }
 
   /** Draws one of the scenes, and nothing of the others. */
@@ -463,7 +468,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const { panel, pw, ph } = d;
     const built = panel.built!;
     panel.drawnOff = d.off;
-    fit(pw, ph);
+    const w = Math.max(1, Math.round(pw * sharp)); // (as it is drawn: it is put in the page at its full size)
+    const h = Math.max(1, Math.round(ph * sharp));
+    fit(w, h);
     if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
     else drawTile(d, built.tile!, built.time);
     built.time += dt;
@@ -481,7 +488,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     if (panel.late) to.animate({ opacity: [0, 1] }, { duration: FADE, easing: "ease-out" });
     panel.late = false;
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
-    panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
+    panel.picture.drawImage(canvas, 0, 0, w, h, 0, 0, pw, ph);
   }
 
   /** Whether the page has scrolled a scene on since it was drawn, so that it is to be turned: that has to keep up with the page. */
@@ -489,6 +496,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
 
   let last = performance.now();
   let raf = 0;
+  let scrolled = scrollY;
+  let rushed = -Infinity; // when the page last scrolled fast
+  let sharp = 1; // see RUSH
   let allBuilt = false;
   let gaps: number[] = []; // between the latest frames (ms)
 
@@ -508,12 +518,15 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     raf = requestAnimationFrame(frame);
     const gap = now - last;
     last = now;
+    if (Math.abs(scrollY - scrolled) > (RUSH * screen * gap) / 1000 && gap > 0) rushed = now;
+    scrolled = scrollY;
+    sharp = now - rushed < RUSH_LASTS ? RUSH_DETAIL : 1;
     const placed = measure().filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
 
     if (seen.length) {
       watch(gap);
-      trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
+      trim(Math.max(...seen.map((d) => d.pw)) * sharp, Math.max(...seen.map((d) => d.ph)) * sharp);
     }
 
     // What is on screen without a picture that fits comes first. The scenes off screen have one ready too, for when the page gets
