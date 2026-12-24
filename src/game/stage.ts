@@ -33,7 +33,7 @@ import {
 } from "three";
 import type { Group, Object3D } from "three";
 import { glideEase } from "../lib/glide";
-import { holdPath } from "../lib/hold";
+import { heldAt, holdPath } from "../lib/hold";
 import { buildCameraTile } from "./omcamera";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
@@ -549,11 +549,20 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     if (now === held) return;
     held = now;
     for (const h of holds) h.cancel();
-    holds = which.flatMap(({ panel, y, h }) => {
+    for (const { picture, open } of panels) for (const el of [picture.canvas, open]) if (el) el.style.translate = "";
+    holds = which.flatMap(({ panel, y, h, off }) => {
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
       const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({ offset: k.offset, translate: `0 ${k.y}px` }));
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
-      return [panel.picture.canvas, panel.open].flatMap((el) => el?.animate(frames, { timeline, fill: "both" }) ?? []);
+      // (The browser only starts on this in a later frame. Until then they are put where it will have them, or they would jump there,
+      // and one that comes from another page would be sent to the wrong place: see `unpack`.)
+      const far = 0.5 + h / (2 * tall);
+      const shift = snap(rest) - rest + (Math.abs(off) < far ? heldAt(off, far) - off : 0) * tall;
+      return [panel.picture.canvas, panel.open].flatMap((el) => {
+        if (!el) return [];
+        el.style.translate = `0 ${shift}px`;
+        return el.animate(frames, { timeline, fill: "both" });
+      });
     });
   }
 
@@ -681,7 +690,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     arriving.turning = { from: off };
     transition.ready.then(
       () => {
-        // (only now is it certain where it is: the browser has had to work out how far it is held)
         const to = middle(d);
         document.documentElement.animate(
           { translate: [`${x - to.x}px ${y - to.y}px`, "0px 0px"] },
