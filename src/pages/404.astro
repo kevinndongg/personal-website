@@ -1,17 +1,30 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { Image } from "astro:assets";
+import car from "../content/projects/covers/cmu-racing.jpg";
 import { withBase } from "../lib/url";
 ---
 
 <BaseLayout title="Page not found | Kevin Dong">
   <main class="container page">
-    <h1>This page isn't here.</h1>
-    <p><a href={withBase("")}>Go to the home page</a></p>
+    <h1>You've gone off the track.</h1>
+    <p>This page isn't here. <a href={withBase("")}>Go to the home page</a></p>
+    <Image src={car} alt="A driverless racecar in a parking lot, among rows of traffic cones" width={1280} widths={[640, 1280]} sizes="(max-width: 860px) 100vw, 800px" loading="eager" />
   </main>
 </BaseLayout>
 
 <style>
   main {
     min-height: 70vh;
+    padding-bottom: var(--space-12);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    max-width: 800px;
+    height: auto;
+    margin-top: var(--space-8);
+    border-radius: 18px;
   }
 </style>

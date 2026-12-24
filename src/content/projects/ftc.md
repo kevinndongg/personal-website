@@ -2,7 +2,7 @@
 title: "FIRST Tech Challenge"
 image: "./blucrulogo.png"
 alt: "Blu Cru logo"
-summary: "Full stack software development for autonomous & teleoperated robot. "
+summary: "All the software for a competition robot, autonomous and driver-controlled."
 role: "Team Captain, Software Lead"
 dateRange: "High School"
 organization: "Team 6417, Blu Cru"
