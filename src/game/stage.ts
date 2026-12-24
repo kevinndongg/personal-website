@@ -66,8 +66,8 @@ const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window o
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
-const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
-const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
+const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen, unless it is turning
+const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each (two while the page scrolls)
 /** How far before and after a model's way through the window its hold still counts as running (in lengths of that way): past both ends
  *  of the page. See `hold`. */
 const SPARE = 20;
@@ -103,6 +103,8 @@ interface Panel {
   top: number;
   left: number;
   drawnAt: number;
+  /** Where its section was then (see `Placed.off`). */
+  drawnOff: number;
   built?: Built;
   /** Whether its scene was still being built when its section came into view: it then fades in when it is first drawn. */
   late: boolean;
@@ -293,6 +295,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     top: -1,
     left: -1,
     drawnAt: 0,
+    drawnOff: 0,
     late: false,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
@@ -459,6 +462,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   function draw(d: Placed, dt: number) {
     const { panel, pw, ph } = d;
     const built = panel.built!;
+    panel.drawnOff = d.off;
     fit(pw, ph);
     if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
     else drawTile(d, built.tile!, built.time);
@@ -479,6 +483,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
     panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
   }
+
+  /** Whether the page has scrolled a scene on since it was drawn, so that it is to be turned: that has to keep up with the page. */
+  const turns = ({ panel, off }: Placed) => !reduceMotion && !panel.fixed && panel.id !== "welcome" && off !== panel.drawnOff;
 
   let last = performance.now();
   let raf = 0;
@@ -515,10 +522,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const todo = seen.filter(stale);
     const missing = placed.find((d) => !d.seen && stale(d));
     const due = seen
-      .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
+      .filter((d) => !todo.includes(d) && (turns(d) || now - d.panel.drawnAt >= DRAW_EVERY - gap / 2))
       .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
     if (!fast) todo.push(...due);
-    else if (!todo.length && !missing) todo.push(...due.slice(0, 1));
+    else if (!todo.length && !missing) todo.push(...due.slice(0, due.some(turns) ? 2 : 1));
 
     for (const d of todo) {
       const { panel } = d;
