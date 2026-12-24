@@ -75,6 +75,8 @@ const skills = [
             <section class="split" id={id} data-scene={id} aria-labelledby={`${id}-title`}>
               <div class="frame" data-frame>
                 {data.cover && <Image src={data.cover} alt="" width={1000} loading="lazy" />}
+                {/* (the same as "Learn more", which is the one for the keyboard and for screen readers) */}
+                <a class="open" data-open href={withBase(`projects/${id}`)} tabindex="-1" aria-hidden="true" draggable="false" />
               </div>
               <div class="copy project">
                 <p class="title">{data.title}</p>
@@ -94,6 +96,11 @@ const skills = [
                     <a class="button quiet" href={data.links.paper} target="_blank" rel="noopener noreferrer">
                       Read the paper
                     </a>
+                  )}
+                  {data.lap && (
+                    <button class="button quiet lap" type="button" data-lap>
+                      Run a lap
+                    </button>
                   )}
                 </div>
               </div>

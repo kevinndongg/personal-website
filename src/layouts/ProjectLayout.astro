@@ -11,7 +11,7 @@ interface Props {
 }
 
 const { project } = Astro.props;
-const { title, summary, role, organization, location, period, techStack = [], links = {}, cover, stat } = project.data;
+const { title, summary, role, organization, location, period, techStack = [], links = {}, cover, stat, lap } = project.data;
 
 const facts = [role, organization, [location, period].filter(Boolean).join(" · ")].filter(Boolean);
 const buttons = [
@@ -45,13 +45,18 @@ const next = all[(all.findIndex((p) => p.id === project.id) + 1) % all.length];
           <ul class="facts">{facts.map((f) => <li>{f}</li>)}</ul>
           <ul class="stack">{techStack.map((t) => <li class="tag">{t}</li>)}</ul>
           {
-            buttons.length > 0 && (
+            (buttons.length > 0 || lap) && (
               <p class="actions">
                 {buttons.map((b) => (
                   <a class="button" href={b.href} target="_blank" rel="noopener noreferrer">
                     {b.label}
                   </a>
                 ))}
+                {lap && (
+                  <button class="button quiet lap" type="button" data-lap>
+                    Run a lap
+                  </button>
+                )}
               </p>
             )
           }
