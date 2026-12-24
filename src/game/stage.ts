@@ -64,7 +64,7 @@ const CAMERA_FAR = 1500;
 const SUN = new Vector3(-300, 330, 250).normalize();
 const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window of its height, however big or dense the screen
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
-const ENTER_SECONDS = 0.8;
+const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
 const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
 const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
@@ -104,8 +104,8 @@ interface Panel {
   left: number;
   drawnAt: number;
   built?: Built;
-  /** 0..1: a scene that was still being built when its section came into view slides in from the left when it is done. */
-  enter: number;
+  /** Whether its scene was still being built when its section came into view: it then fades in when it is first drawn. */
+  late: boolean;
   /** On its way here from another page: how it was turned there (see `Placed.off`), and when it set off. */
   turning?: { from: number; start?: number };
 }
@@ -293,7 +293,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     top: -1,
     left: -1,
     drawnAt: 0,
-    enter: 1,
+    late: false,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
 
@@ -473,9 +473,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     }
     if (panel.top !== d.top) to.style.top = `${(panel.top = d.top)}px`;
     if (panel.left !== d.left) to.style.left = `${(panel.left = d.left)}px`;
-    // (still sliding in: see `enter`)
-    const late = Math.pow(1 - panel.enter, 3) * (d.left + d.x + d.w * 0.75);
-    to.style.transform = late ? `translateX(${-late}px)` : "";
+    // (in its place, and by the browser: the other scenes are still being built, and anything moved from here would stutter)
+    if (panel.late) to.animate({ opacity: [0, 1] }, { duration: FADE, easing: "ease-out" });
+    panel.late = false;
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
     panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
   }
@@ -513,7 +513,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     // there before we do: they are made one a frame. Then whichever scene on screen has waited longest, or all if there is time.
     const fast = gap < FAST;
     const todo = seen.filter(stale);
-    const missing = placed.find((d) => !d.seen && (stale(d) || d.panel.enter < 1));
+    const missing = placed.find((d) => !d.seen && stale(d));
     const due = seen
       .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
       .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
@@ -524,11 +524,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       const { panel } = d;
       const dt = Math.min(MAX_STEP, Math.max(0, (now - panel.drawnAt) / 1000));
       panel.drawnAt = now;
-      panel.enter = Math.min(1, panel.enter + dt / ENTER_SECONDS);
       draw(d, dt);
     }
     if (missing && !(fast && todo.length)) {
-      missing.panel.enter = 1;
+      missing.panel.late = false;
       draw(missing, 0);
     }
   }
@@ -649,7 +648,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       await built.ready;
       if (signal.aborted) return;
       const r = panel.frame.getBoundingClientRect();
-      if (built.tile) panel.enter = r.bottom > 0 && r.top < innerHeight && !reduceMotion ? 0 : 1;
+      if (built.tile) panel.late = r.bottom > 0 && r.top < innerHeight && !reduceMotion;
       settle(panel, built);
       await idle();
       if (signal.aborted) return;
