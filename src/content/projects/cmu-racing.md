@@ -11,7 +11,7 @@ order: 1
 cover: "./covers/cmu-racing.jpg"
 lap: true
 headline: "A driverless racecar."
-hook: "I lead the localization subteam for Carnegie Mellon's student-built racecar, and work on path planning: knowing where the car is on the track, and which line to take."
+hook: "I work on path planning and lead the localization subteam for Carnegie Mellon's student-built racecar. We write the software that estimates where the car is on the track."
 stat:
   value: "2nd"
   label: "in driverless at FSAE Michigan 2026"

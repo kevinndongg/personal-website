@@ -41,7 +41,7 @@ const skills = [
         <div class="intro">
           <div class="words">
             <h1 data-large-name>Kevin Dong</h1>
-            <p>I'm a computer science student at Carnegie Mellon (class of 2028), building autonomous systems.</p>
+            <p>I'm a computer science student at Carnegie Mellon, building autonomous systems.</p>
             <ul>
               {
                 contactLinks.map((l) => {
@@ -80,7 +80,7 @@ const skills = [
               </div>
               <div class="copy project">
                 <p class="title">{data.title}</p>
-                <p class="role">{[data.role, data.organization, data.period].filter(Boolean).join(" · ")}</p>
+                {data.period && <p class="dates">{data.period}</p>}
                 <h2 id={`${id}-title`}>{data.headline}</h2>
                 <p class="hook">{data.hook}</p>
                 {data.stat && (
@@ -214,7 +214,6 @@ const skills = [
     margin-bottom: var(--space-4);
     font-size: clamp(1.05rem, 1.35vw, 1.4rem);
     line-height: 1.45;
-    text-wrap: balance;
   }
 
   .intro ul {
@@ -342,10 +341,9 @@ const skills = [
     font-weight: 600;
   }
 
-  .role {
+  .dates {
     margin-bottom: var(--space-3);
     font-size: 0.92rem;
-    text-wrap: balance;
   }
 
   .hook {
