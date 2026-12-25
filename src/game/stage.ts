@@ -67,6 +67,7 @@ const SUN = new Vector3(-300, 330, 250).normalize();
 const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window of its height, however big or dense the screen
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
+const STILL = 120; // ms: how long the page has not scrolled when it counts as standing still
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
 const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
 const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
@@ -103,8 +104,9 @@ interface Panel {
   parts: HTMLElement[];
   /** The link over its model, and the button that sends its car round a lap. */
   open: HTMLElement | null;
-  /** Whether the pointer is over that link, and the mouse held down on it. */
+  /** Whether the pointer is over that link, whether its scene is up for it (see `frame`), and whether the mouse is held down on it. */
   hovered: boolean;
+  raised: boolean;
   pressed: boolean;
   lap: HTMLElement | null;
   frame: HTMLElement;
@@ -312,6 +314,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     open: el.querySelector<HTMLElement>("[data-open]"),
     hovered: false,
+    raised: false,
     pressed: false,
     lap: el.querySelector<HTMLElement>("[data-lap]"),
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
@@ -449,9 +452,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   }
 
   /** Has a scene rise while the pointer is over its link, and settle after (also on the page the link goes to). */
-  function rise({ hovered, pressed }: Panel, { lift, tile }: Built, dt: number) {
-    if (reduceMotion) Object.assign(lift, { at: hovered ? 1 : 0, speed: 0 });
-    else stepLift(lift, hovered, pressed, dt);
+  function rise({ raised, pressed }: Panel, { lift, tile }: Built, dt: number) {
+    if (reduceMotion) Object.assign(lift, { at: raised ? 1 : 0, speed: 0 });
+    else stepLift(lift, raised, pressed, dt);
     tile?.rise?.(lift.at);
   }
 
@@ -566,6 +569,8 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
 
   let last = performance.now();
   let raf = 0;
+  let scrolled = scrollY; // how far down the page was in the last frame
+  let scrolledAt = -Infinity; // when it last moved
   let allBuilt = false;
   let gaps: number[] = []; // between the latest frames (ms)
 
@@ -587,6 +592,11 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     last = now;
     const placed = measure().filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
+
+    // (scenes that pass under the pointer as the page scrolls do not rise and fall: only the one it is over once the page stands still)
+    if (scrollY !== scrolled) scrolledAt = now;
+    scrolled = scrollY;
+    if (now - scrolledAt >= STILL) for (const panel of panels) panel.raised = panel.hovered;
 
     if (seen.length) {
       watch(gap);
