@@ -340,16 +340,25 @@ export function workerModel(): Group {
 
 // ---------------------------------------------------------------- what stands round them
 
-/** The worker's cart: a table on casters with a tablet propped up on it, its screen toward +x. */
+/** The worker's cart: a table on casters with a big tablet on a stand, turned to the south-west: to the worker (west) and to whoever looks on. */
 export function cartModel(): Group {
   const g = new Group();
   for (const x of [-3, 3])
     for (const z of [-2, 2]) g.add(box(0.8, 4.6, 0.8, "#4d555c", x, 0.4, z));
   g.add(box(8, 0.8, 5.4, "#c8ccd2", 0, 5, 0));
-  const tab = box(0.5, 2.6, 3.4, "#1b1b22", -0.4, 5.8, 0);
-  tab.rotation.z = -0.35;
+  const tab = new Group(); // its screen is toward its own +z
+  tab.position.set(0.4, 5.8, -0.2);
+  tab.rotation.order = "YXZ"; // turned, then leant back
+  tab.rotation.set(-0.4, -Math.PI / 4, 0);
+  tab.add(box(3, 0.5, 2, STEEL_XD, 0, 0, 0));
+  tab.add(box(7.4, 5.4, 0.6, "#1b1b22", 0, 0.3, 0));
+  tab.add(box(6.6, 4.6, 0.2, "#7fe8ff", 0, 0.7, 0.3));
+  // the job: the two patches on the fuselage, and how far along it is
+  tab.add(box(5.6, 1.8, 0.2, "#f4f4f4", 0, 2.8, 0.4));
+  for (const x of [-1.4, 1.4]) tab.add(box(1.5, 1, 0.2, TAPE, x, 3.2, 0.5));
+  tab.add(box(5.6, 0.7, 0.2, "#22405c", 0, 1.4, 0.4));
+  tab.add(box(3.4, 0.7, 0.2, "#3fbf9a", -1.1, 1.4, 0.5));
   g.add(tab);
-  g.add(box(0.3, 2, 2.8, "#7fe8ff", 0.1, 6.1, 0).rotateZ(-0.35));
   return g;
 }
 
@@ -387,14 +396,22 @@ export function hoseModel(): Group {
   return g;
 }
 
-/** A pallet of sanding discs: red and white stacks. */
+/** A pallet of spare sanding discs for EMMA: round piles of them, red like the pad on its arm. */
 export function palletModel(): Group {
   const g = new Group();
   g.add(box(13, 1.4, 11, "#9a7a4e", 0, 0, 0));
-  g.add(box(5.6, 3.4, 5.6, RED, -3, 1.4, -2.4));
-  g.add(box(5.6, 4.6, 5.6, "#f4f4f4", 3, 1.4, -2.4));
-  g.add(box(5.6, 2.2, 5.6, "#f4f4f4", -3, 1.4, 2.8));
-  g.add(box(5.6, 3.8, 5.6, RED, 3, 1.4, 2.8));
+  const piles: [number, number, number][] = [
+    [-3.2, -2.7, 6],
+    [3.2, -2.7, 8],
+    [-3.2, 2.7, 3],
+    [3.2, 2.7, 5],
+  ];
+  for (const [x, z, n] of piles) {
+    // (every other disc is a little smaller and darker, so that a pile shows it is made of discs)
+    for (let i = 0; i < n; i++) g.add(cyl(i % 2 ? 2.3 : 2.5, i % 2 ? 2.3 : 2.5, 0.6, i % 2 ? "#8f2626" : RED, x, 1.4 + i * 0.6, z, 18));
+    const top = 1.4 + n * 0.6;
+    g.add(cyl(2.5, 2.5, 0.3, RED, x, top, z, 18), cyl(0.7, 0.7, 0.2, "#2a2d34", x, top + 0.3, z, 12)); // the hole in the middle
+  }
   return g;
 }
 
