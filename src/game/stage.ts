@@ -385,6 +385,11 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   const center = new Vector3();
 
   function drawWelcome(d: Placed, welcome: Welcome, time: number, dt: number) {
+    if (time === 0 && d.panel.el.dataset.live === undefined) {
+      // (its blades go on from where the page has turned those of its picture)
+      const turning = d.panel.el.querySelector(".blade")?.getAnimations()[0];
+      dt = Number(turning?.currentTime ?? 0) / 1000;
+    }
     welcome.update(time, dt, reduceMotion);
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);

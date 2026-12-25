@@ -6,7 +6,7 @@ import PhotoViewer from "../components/PhotoViewer.astro";
 import Stage from "../components/Stage.astro";
 import portrait from "../assets/about-me.jpg";
 import boxes from "../assets/vehicles/boxes.json";
-import { LINKS, MOVERS, SPOTS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
+import { BLADES, LINKS, MOVERS, SPOTS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
 import type { VehicleId } from "../game/vehicles";
 import { contactLinks } from "../lib/contact";
 import { sortPhotos } from "../lib/photos";
@@ -34,6 +34,14 @@ const over = (id: VehicleId) => {
 };
 
 // their pictures (made by scripts/render-vehicles.mjs), the shadows under all of them
+const arrival = (m: (typeof MOVERS)[number]) => ({
+  "--from-x": m.from.x,
+  "--from-y": m.from.z * Math.sin(WELCOME_TILT),
+  "--past": m.past / VIEW_H,
+  "--delay": `${m.delay}s`,
+  "--seconds": `${m.seconds}s`,
+});
+
 const files = import.meta.glob<{ default: ImageMetadata }>("../assets/vehicles/*.webp", { eager: true });
 const pictures = ["-shadow", ""].flatMap((part) =>
   MOVERS.map((m) => {
@@ -41,17 +49,17 @@ const pictures = ["-shadow", ""].flatMap((part) =>
     return {
       of: m.name,
       image: files[`../assets/vehicles/${name}.webp`].default,
-      style: {
-        ...at(m.spot, boxes[name]),
-        "--from-x": m.from.x,
-        "--from-y": m.from.z * Math.sin(WELCOME_TILT),
-        "--past": m.past / VIEW_H,
-        "--delay": `${m.delay}s`,
-        "--seconds": `${m.seconds}s`,
-      },
+      style: { ...at(m.spot, boxes[name]), ...arrival(m) },
     };
   })
 );
+
+// the drone's blades, which go with its picture
+const drone = MOVERS.find((m) => m.name === "drone")!;
+const blades = BLADES.map((b) => ({
+  style: { ...at("drone", { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h }), ...arrival(drone) },
+  turn: { "--angle": `${b.angle}rad`, "--turns": b.turns },
+}));
 
 const skills = [
   { label: "Languages", items: ["Python", "C/C++", "Java", "JavaScript", "HTML/CSS"] },
@@ -67,6 +75,15 @@ const skills = [
       <header class="welcome" data-scene="welcome" data-held>
         <div class="vehicles">
           {pictures.map((p) => <img class="picture" data-of={p.of} src={p.image.src} width={p.image.width} height={p.image.height} alt="" style={p.style} />)}
+          {
+            blades.map((b) => (
+              <div class="picture" data-of="drone" aria-hidden="true" style={b.style}>
+                <div class="rotor" style={`transform: scaleY(${Math.sin(WELCOME_TILT)})`}>
+                  <div class="blade" style={b.turn} />
+                </div>
+              </div>
+            ))
+          }
           {
             vehicles.map((v) => (
               <a class="vehicle" href={`#${v.project}`} style={over(v.id)}>
@@ -433,6 +450,25 @@ const skills = [
     visibility: hidden;
   }
 
+  /* (a turn in the plane of the ground, which is seen at a slant; the color, how faint and how fast are those of the live one: `calmProps`
+     in game/uavmodels.ts) */
+  .rotor,
+  .blade {
+    height: 100%;
+  }
+
+  .blade {
+    background: rgb(27 27 34 / 0.14);
+    transform: rotate(var(--angle));
+    animation: turn 1.25664s linear infinite;
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(calc(var(--angle) + var(--turns) * 360deg));
+    }
+  }
+
   @keyframes drive-in {
     from {
       transform: translate(calc(var(--from-x) * (50cqw + var(--past) * 100cqh)), calc(var(--from-y) * (50cqw + var(--past) * 100cqh)));
@@ -538,7 +574,8 @@ const skills = [
       transition: none;
     }
 
-    .picture {
+    .picture,
+    .blade {
       animation: none;
     }
 

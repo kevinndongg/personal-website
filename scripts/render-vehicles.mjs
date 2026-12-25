@@ -63,7 +63,13 @@ const models = MOVERS.map((m) => {
   holder.rotation.y = -m.heading;
   holder.scale.setScalar(m.scale);
   holder.visible = false;
-  if (m.name === "drone") model.userData.setFlight({ alt: 0, power: 1, alert: 0, dt: 0, t: 0 });
+  if (m.name === "drone") {
+    model.userData.setFlight({ alt: 0, power: 1, alert: 0, dt: 0, t: 0 });
+    // (its blades are not in the picture: the page turns them. They are what is see-through in their color.)
+    let blades = 0;
+    model.traverse((o) => { if (o.isMesh && o.material.transparent && o.material.color.getHexString() === "1b1b22") { o.visible = false; blades++; } });
+    if (blades !== 4) throw new Error("the drone has " + blades + " blades");
+  }
   scene.add(holder);
   return holder;
 });

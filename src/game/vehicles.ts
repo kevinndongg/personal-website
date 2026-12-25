@@ -43,3 +43,26 @@ export const MOVERS = [
   { name: "center-stage", spot: "robots", dx: 9, dz: 4, scale: 3, heading: 2.1, from: { x: 1, z: 0 }, past: 60, delay: 1.2, seconds: 1.8 },
   { name: "drone", spot: "drone", dx: 0, dz: 0, scale: DRONE.scale, heading: -DRONE.yaw, from: { x: 1, z: 0 }, past: 80, delay: 0.7, seconds: 2.4 },
 ] as const;
+
+const ROTOR = { x: 6, y: 5.6, z: 6, length: 8, width: 0.9, scale: 1.1 * DRONE.scale }; // (as in droneModel: uavmodels.ts)
+
+/**
+ * The drone's blades, which are not in its picture: the page turns them itself. Each has its middle, from the drone's spot, its size, the
+ * angle it starts at (radians, clockwise) and which way it turns (1 is clockwise), all as seen from above.
+ */
+export const BLADES = [-1, 1]
+  .flatMap((sx) => [-1, 1].map((sz) => ({ sx, sz })))
+  .map(({ sx, sz }, i) => {
+    const x = sx * ROTOR.x * ROTOR.scale;
+    const z = sz * ROTOR.z * ROTOR.scale;
+    const [cos, sin] = [Math.cos(DRONE.yaw), Math.sin(DRONE.yaw)];
+    const up = DRONE.height + ROTOR.y * ROTOR.scale;
+    return {
+      x: x * cos + z * sin,
+      y: (z * cos - x * sin) * Math.sin(WELCOME_TILT) - up * Math.cos(WELCOME_TILT),
+      w: ROTOR.length * ROTOR.scale,
+      h: ROTOR.width * ROTOR.scale,
+      angle: -(DRONE.yaw + i),
+      turns: i % 3 === 0 ? -1 : 1,
+    };
+  });
