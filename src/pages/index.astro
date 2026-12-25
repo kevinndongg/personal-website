@@ -7,7 +7,7 @@ import Stage from "../components/Stage.astro";
 import portrait from "../assets/about-me.jpg";
 import boxes from "../assets/vehicles/boxes.json";
 import pickup from "../assets/vehicles/pickup.json";
-import { BLADES, LINKS, MOVERS, SPOTS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
+import { BLADES, LINKS, MOVERS, SPOTS, TRACKS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
 import type { VehicleId } from "../game/vehicles";
 import { contactLinks } from "../lib/contact";
 import { sortPhotos } from "../lib/photos";
@@ -64,6 +64,11 @@ const blades = BLADES.map((b) => ({
   turn: { "--angle": `${b.angle}rad`, "--turns": b.turns },
 }));
 
+// the car's tire tracks: flat on the ground, which is seen at a slant
+const car = MOVERS.find((m) => m.name === "car")!;
+const ground = `transform: scaleY(${Math.sin(WELCOME_TILT)}) rotate(${TRACKS.heading}rad)`;
+const tracks = [-1, 1].map((side) => ({ "--end": TRACKS.x, "--side": side * TRACKS.z - TRACKS.width / 2, "--wide": TRACKS.width }));
+
 const skills = [
   { label: "Languages", items: ["Python", "C/C++", "Java", "JavaScript", "HTML/CSS"] },
   { label: "Robotics & CV", items: ["ROS 2", "rqt", "Foxglove", "OpenCV", "Eigen", "Ultralytics"] },
@@ -77,6 +82,11 @@ const skills = [
     <Stage>
       <header class="welcome" data-scene="welcome" data-held>
         <div class="vehicles">
+          <div class="tracks" aria-hidden="true" style={{ ...at("car", { x: 0, y: 0, w: 0, h: 0 }), ...arrival(car) }}>
+            <div class="ground" style={ground}>
+              {tracks.map((t) => <div class="track" style={t} />)}
+            </div>
+          </div>
           {
             pictures.map((p) => (
               <>
@@ -550,6 +560,54 @@ const skills = [
     }
   }
 
+  /*
+    The tracks behind the car's rear wheels, which fade once it has stopped. Each is as long as the car's way in, and grows from where
+    that starts with the same easing, so that its end stays under the wheel.
+  */
+  .ground {
+    transform-origin: 0 0;
+  }
+
+  .track {
+    --way: calc(50cqw + var(--past) * 100cqh);
+    position: absolute;
+    left: calc(var(--end) * var(--unit) - var(--way));
+    top: calc(var(--side) * var(--unit));
+    width: var(--way);
+    height: calc(var(--wide) * var(--unit));
+    background: linear-gradient(transparent, rgb(27 27 34 / 0.2) 18% 42%, rgb(27 27 34 / 0.12) 50%, rgb(27 27 34 / 0.2) 58% 82%, transparent);
+    transform-origin: 0 50%;
+    opacity: 0;
+    animation:
+      lay-track var(--seconds) cubic-bezier(0.333, 1, 0.667, 1) var(--delay) backwards,
+      fade-track calc(var(--delay) + var(--seconds) + 2s) linear;
+  }
+
+  .vehicles[data-wait] .track {
+    animation-play-state: paused;
+  }
+
+  .welcome[data-there] .tracks {
+    display: none;
+  }
+
+  @keyframes lay-track {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  /* (there until 0.5 s after it has stopped, then gone in 1.5 s) */
+  @keyframes fade-track {
+    0%,
+    64% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
   @keyframes drive-in {
     from {
       transform: translate(calc(var(--from-x) * (50cqw + var(--past) * 100cqh)), calc(var(--from-y) * (50cqw + var(--past) * 100cqh)));
@@ -659,6 +717,10 @@ const skills = [
     .block,
     .blade {
       animation: none;
+    }
+
+    .tracks {
+      display: none;
     }
 
     .before,
