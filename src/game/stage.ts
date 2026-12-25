@@ -35,6 +35,8 @@ import type { Group, Object3D } from "three";
 import { glideEase } from "../lib/glide";
 import { heldAt, holdPath } from "../lib/hold";
 import { buildCameraTile } from "./omcamera";
+import { stepLift } from "./spring";
+import type { Lift } from "./spring";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
 import { VIEW_H, buildWelcome } from "./welcome";
@@ -85,6 +87,8 @@ interface Built {
   group: Group;
   /** Its own clock: it only runs while the scene is on screen, so nothing jumps while nobody is looking. */
   time: number;
+  /** How far it has risen under the pointer. */
+  lift: Lift;
   /** Done when it can be drawn without a hitch. */
   ready: Promise<void>;
   isReady: boolean;
@@ -99,6 +103,9 @@ interface Panel {
   parts: HTMLElement[];
   /** The link over its model, and the button that sends its car round a lap. */
   open: HTMLElement | null;
+  /** Whether the pointer is over that link, and the mouse held down on it. */
+  hovered: boolean;
+  pressed: boolean;
   lap: HTMLElement | null;
   frame: HTMLElement;
   /** What the page shows of it: the picture last drawn, which stays there while it is off screen. It is in its `turner`, which is in its
@@ -240,7 +247,7 @@ function createView() {
       () => {},
       () => {}
     );
-    const built: Built = { tile, welcome, group, time: 0, ready: compiled, isReady: false };
+    const built: Built = { tile, welcome, group, time: 0, lift: { at: 0, speed: 0 }, ready: compiled, isReady: false };
     built.ready = compiled.then(() => {
       if (renderer.getContext().isContextLost()) return; // (the stage was closed meanwhile)
       warm(group);
@@ -304,6 +311,8 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     open: el.querySelector<HTMLElement>("[data-open]"),
+    hovered: false,
+    pressed: false,
     lap: el.querySelector<HTMLElement>("[data-lap]"),
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
     ...hang(),
@@ -439,6 +448,13 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     picture.canvas.style.transform = by(-at(off));
   }
 
+  /** Has a scene rise while the pointer is over its link, and settle after (also on the page the link goes to). */
+  function rise({ hovered, pressed }: Panel, { lift, tile }: Built, dt: number) {
+    if (reduceMotion) Object.assign(lift, { at: hovered ? 1 : 0, speed: 0 });
+    else stepLift(lift, hovered, pressed, dt);
+    tile?.rise?.(lift.at);
+  }
+
   function drawTile(d: Placed, tile: Tile, time: number) {
     const t = reduceMotion ? 0 : time;
     const tilt = tile.tilt ?? TILT;
@@ -526,7 +542,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const built = panel.built!;
     fit(pw, ph);
     if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
-    else drawTile(d, built.tile!, built.time);
+    else {
+      rise(panel, built, dt);
+      drawTile(d, built.tile!, built.time);
+    }
     built.time += dt;
 
     const to = panel.picture.canvas;
@@ -693,6 +712,14 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   for (const panel of panels) {
     const built = scenes.get(panel.id);
     if (built?.isReady) settle(panel, built);
+  }
+
+  for (const panel of panels) {
+    // (a finger does not hover: a tap goes straight to the project)
+    panel.open?.addEventListener("pointerenter", (e) => (panel.hovered = e.pointerType !== "touch"), { signal });
+    panel.open?.addEventListener("pointerdown", (e) => (panel.pressed = e.button === 0), { signal });
+    for (const type of ["pointerup", "pointercancel"]) panel.open?.addEventListener(type, () => (panel.pressed = false), { signal });
+    panel.open?.addEventListener("pointerleave", () => (panel.hovered = panel.pressed = false), { signal });
   }
 
   // The rest are built one at a time, with a rest between them, so that the page stays quick: the one on screen first.

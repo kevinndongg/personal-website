@@ -34,7 +34,7 @@ const skills = [
         {
           vehicles.map((v) => (
             <a class="vehicle" data-vehicle={v.id} href={`#${v.project}`} hidden>
-              <span>{v.label}</span>
+              <span class="pill">{v.label}</span>
             </a>
           ))
         }
@@ -76,7 +76,9 @@ const skills = [
               <div class="frame" data-frame>
                 {data.cover && <Image src={data.cover} alt="" width={1000} loading="lazy" />}
                 {/* (the same as "Learn more", which is the one for the keyboard and for screen readers) */}
-                <a class="open" data-open href={withBase(`projects/${id}`)} tabindex="-1" aria-hidden="true" draggable="false" />
+                <a class="open" data-open href={withBase(`projects/${id}`)} tabindex="-1" aria-hidden="true" draggable="false">
+                  <span class="pill">View project</span>
+                </a>
               </div>
               <div class="copy project">
                 <p class="title">{data.title}</p>
@@ -241,7 +243,8 @@ const skills = [
     display: none;
   }
 
-  .vehicle span {
+  /* the name of what a click goes to, which comes up under the pointer */
+  .pill {
     padding: var(--space-1) var(--space-3);
     font-size: 0.85rem;
     font-weight: 600;
@@ -254,12 +257,26 @@ const skills = [
     transition: opacity var(--transition-fast), transform var(--transition-fast);
   }
 
-  .vehicle:is(:hover, :focus-visible) span {
+  .vehicle:is(:hover, :focus-visible) .pill {
     opacity: 1;
     transform: none;
   }
 
-  .vehicle:hover {
+  .open {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* (a tap goes straight to the project) */
+  @media (hover: hover) {
+    .open:hover .pill {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  :is(.vehicle, .open):hover {
     text-decoration: none;
   }
 
@@ -316,6 +333,10 @@ const skills = [
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .pill {
+      transition: none;
+    }
+
     .more {
       transition: none;
     }
