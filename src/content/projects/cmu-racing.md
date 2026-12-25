@@ -23,7 +23,7 @@ media:
     height: 720
     alt: "The autonomous racecar driving a figure-eight skidpad course marked with cones"
     caption: "A full autonomous skidpad run."
-    after: 2
+    section: "My first season"
   - type: video
     src: "/media/cmr/skidpad-foxglove.mp4"
     poster: "/media/cmr/skidpad-foxglove.jpg"
@@ -31,11 +31,33 @@ media:
     height: 1440
     alt: "A Foxglove window showing the car's position and the skidpad cones during the run"
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
-    after: 2
+    section: "My first season"
+compare:
+  - measures:
+      - name: "Position error"
+        before: 0.64
+        after: 0.37
+        unit: " m"
+      - name: "Heading error"
+        before: 6.8
+        after: 1.2
+        unit: "°"
+    caption: "Localization error (RMSE) against RTK GPS, before and after I corrected the vector."
+    section: "Finding a flipped sign"
 ---
 
 I lead the localization subteam for CMU's driverless FSAE car. I've onboarded 10+ new members and plan our projects.
 
-In my first season, I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
+## My first season
 
-Since then, I've built a tool that benchmarks our localization and association methods against RTK GPS ground truth. It helped me trace an error to a negated IMU point-of-interest. Fixing that cut position RMSE from 0.64 m to 0.37 m, and heading RMSE from 6.8° to 1.2°. I've also developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
+I built an Extended Kalman Filter that fuses LiDAR and camera detections with IMU velocity readings for real-time state estimation, running on the car at up to 10 m/s. I also wrote a simulator for testing racing lines, where minimum-curvature optimization cut simulated lap times by 20%. We finished the season 2nd in driverless and 4th overall at FSAE Michigan 2026.
+
+## Finding a flipped sign
+
+I built a tool that benchmarks our localization and association methods against RTK GPS ground truth. Using it, and reviewing our recorded data in Foxglove, I compared the car's ground speed sensor with its IMU and traced an error in our position estimates to a single setting.
+
+The IMU reports the car's motion at a chosen point, set as a vector from the sensor to that point. Ours was inverted, so it pointed the opposite way, and the readings we fed our filter were for the wrong spot on the car. I corrected the vector, which cut our position error by 42% and our heading error by 82%.
+
+## What I'm working on now
+
+I've developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).

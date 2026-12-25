@@ -3,9 +3,11 @@ import { Image } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
 import { withBase } from "../lib/url";
 
-// A project's pictures and clips, halves two to a row. The clips play (muted) while they are in view.
+// A project's pictures, clips and before-and-after charts, halves two to a row. The clips play (muted) while they are in view.
+type Project = CollectionEntry<"projects">["data"];
+
 interface Props {
-  media: NonNullable<CollectionEntry<"projects">["data"]["media"]>;
+  media: (NonNullable<Project["media"]>[number] | NonNullable<Project["compare"]>[number])[];
 }
 
 const { media } = Astro.props;
@@ -41,6 +43,29 @@ const { media } = Astro.props;
             <img src={withBase(m.poster)} alt="" loading="lazy" decoding="async" />
             <span aria-hidden="true">▶ Play</span>
           </a>
+        )}
+        {m.type === "compare" && (
+          <div class="compare">
+            {m.measures.map(({ name, before, after, unit }) => (
+              <table>
+                <caption>{name}</caption>
+                {[
+                  { when: "Before", value: before },
+                  { when: "After", value: after },
+                ].map(({ when, value }) => (
+                  <tr class={when.toLowerCase()}>
+                    <th scope="row">{when}</th>
+                    <td>
+                      <div style={`--share: ${value / Math.max(before, after)}`}>
+                        <span class="bar" />
+                        <span class="value">{`${value}${unit}`}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </table>
+            ))}
+          </div>
         )}
         {m.caption && <figcaption>{m.caption}</figcaption>}
       </figure>
@@ -85,6 +110,68 @@ const { media } = Astro.props;
     color: var(--color-text-muted);
   }
 
+  .compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-12);
+    margin-bottom: var(--space-4);
+  }
+
+  .compare table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  .compare caption {
+    padding-bottom: var(--space-2);
+    font-weight: 600;
+    text-align: left;
+    color: var(--color-text);
+  }
+
+  .compare :is(th, td) {
+    padding: var(--space-1) 0;
+  }
+
+  .compare th {
+    width: 4.2em;
+    font-weight: 500;
+    text-align: left;
+    color: var(--color-text-muted);
+  }
+
+  /* (each bar is its share of what the longest number leaves) */
+  .compare td div {
+    --number: 4em;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bar {
+    flex: none;
+    width: calc((100% - var(--number)) * var(--share));
+    height: 20px;
+    background: #8a867c;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .after .bar {
+    background: var(--color-accent);
+  }
+
+  .value {
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+
+  .after .value {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
   .youtube {
     position: relative;
     display: block;
@@ -103,7 +190,8 @@ const { media } = Astro.props;
   }
 
   @media (max-width: 640px) {
-    .media {
+    .media,
+    .compare {
       grid-template-columns: minmax(0, 1fr);
     }
   }

@@ -35,6 +35,13 @@ const projects = defineCollection({
         ...placing,
       }),
     ]);
+    // how much something changed: a pair of bars for each measure, on a scale of its own (`unit` goes right after the number). Placed
+    // as the media are, but apart from them: the workshop shows those too, and does not know this one
+    const compare = z.object({
+      type: z.literal("compare").default("compare"),
+      measures: z.array(z.object({ name: z.string(), before: z.number(), after: z.number(), unit: z.string() })),
+      ...placing,
+    });
 
     return z.object({
       title: z.string(),
@@ -62,6 +69,7 @@ const projects = defineCollection({
         .optional(),
       order: z.number(),
       media: z.array(media).optional(),
+      compare: z.array(compare).optional(),
     });
   },
 });
