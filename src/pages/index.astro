@@ -6,6 +6,7 @@ import PhotoViewer from "../components/PhotoViewer.astro";
 import Stage from "../components/Stage.astro";
 import portrait from "../assets/about-me.jpg";
 import boxes from "../assets/vehicles/boxes.json";
+import pickup from "../assets/vehicles/pickup.json";
 import { BLADES, LINKS, MOVERS, SPOTS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
 import type { VehicleId } from "../game/vehicles";
 import { contactLinks } from "../lib/contact";
@@ -43,12 +44,14 @@ const arrival = (m: (typeof MOVERS)[number]) => ({
 });
 
 const files = import.meta.glob<{ default: ImageMetadata }>("../assets/vehicles/*.webp", { eager: true });
+const file = (name: string) => files[`../assets/vehicles/${name}.webp`].default;
+const PICKER = "into-the-deep"; // (this one picks up a block once it is there: it has a picture from before, and its shadow is in them)
 const pictures = ["-shadow", ""].flatMap((part) =>
-  MOVERS.map((m) => {
+  MOVERS.filter((m) => m.name !== PICKER || !part).map((m) => {
     const name = `${m.name}${part}` as keyof typeof boxes;
     return {
       of: m.name,
-      image: files[`../assets/vehicles/${name}.webp`].default,
+      image: file(name),
       style: { ...at(m.spot, boxes[name]), ...arrival(m) },
     };
   })
@@ -74,7 +77,20 @@ const skills = [
     <Stage>
       <header class="welcome" data-scene="welcome" data-held>
         <div class="vehicles">
-          {pictures.map((p) => <img class="picture" data-of={p.of} src={p.image.src} width={p.image.width} height={p.image.height} alt="" style={p.style} />)}
+          <img class="block" src={file("block").src} alt="" style={at("robots", boxes.block)} />
+          {
+            pictures.map((p) => (
+              <>
+                {p.of === PICKER && (
+                  <>
+                    <img class="picture before" src={file(`${PICKER}-ready`).src} alt="" style={p.style} />
+                    <canvas class="pickup" aria-hidden="true" width={p.image.width} height={p.image.height} style={p.style} data-src={file("pickup").src} data-frames={JSON.stringify(pickup)} />
+                  </>
+                )}
+                <img class:list={["picture", { after: p.of === PICKER }]} data-of={p.of} src={p.image.src} alt="" style={p.style} />
+              </>
+            ))
+          }
           {
             blades.map((b) => (
               <div class="picture" data-of="drone" aria-hidden="true" style={b.style}>
@@ -250,10 +266,61 @@ const skills = [
     addEventListener("scroll", release, { passive: true });
     if (scrollY > 0) release();
     const driving = welcome.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.animationName.includes("drive-in"));
-    void Promise.allSettled(driving.map((a) => a.finished)).then(() => {
-      welcome.dataset.arrived = "";
-      release();
-    });
+    const pickup = driving.length ? loadPickup(welcome) : undefined; // (they are there already, or do not move)
+    void Promise.allSettled(driving.map((a) => a.finished))
+      .then(() => pickup)
+      .then((play) => play?.())
+      .catch(() => {}) // (without its frames, it just has the block)
+      .then(() => {
+        welcome.dataset.picked = welcome.dataset.arrived = "";
+        delete welcome.dataset.picking;
+        release();
+      });
+  }
+
+  /**
+   * Fetches the frames of the robot picking up the block (made by scripts/render-vehicles.mjs), and gives what plays them. Of each
+   * they have only the tiles that are not as in the picture from before.
+   */
+  async function loadPickup(welcome: HTMLElement) {
+    const canvas = welcome.querySelector<HTMLCanvasElement>(".pickup")!;
+    const before = welcome.querySelector<HTMLImageElement>(".before")!;
+    const { fps, tile, across, columns, tiles } = JSON.parse(canvas.dataset.frames!) as { fps: number; tile: number; across: number; columns: number; tiles: number[][] };
+    let count = 0;
+    const starts = tiles.map((t) => (count += t.length) - t.length); // where those of each frame start in the sheet
+    const response = await fetch(canvas.dataset.src!, { signal: AbortSignal.timeout(10_000) }); // (the arrow and the 3D scenes wait for this)
+    if (!response.ok) throw new Error(`no pickup: ${response.status}`);
+    const sheet = await createImageBitmap(await response.blob());
+    await before.decode();
+    const picture = canvas.getContext("2d")!;
+
+    return () =>
+      new Promise<void>((resolve) => {
+        const began = performance.now();
+        let drawn = -1;
+        const step = (now: number) => {
+          const n = Math.max(0, Math.floor(((now - began) / 1000) * fps));
+          if (n >= tiles.length || !canvas.isConnected) {
+            sheet.close();
+            resolve();
+            return;
+          }
+          if (n !== drawn) {
+            picture.clearRect(0, 0, canvas.width, canvas.height);
+            picture.drawImage(before, 0, 0);
+            tiles[n].forEach((k, i) => {
+              const from = starts[n] + i;
+              const [x, y] = [(k % across) * tile, Math.floor(k / across) * tile];
+              picture.clearRect(x, y, tile, tile);
+              picture.drawImage(sheet, (from % columns) * tile, Math.floor(from / columns) * tile, tile, tile, x, y, tile, tile);
+            });
+            welcome.dataset.picking = "";
+            drawn = n;
+          }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
   }
 
   let shown = false; // whether the welcome has been on screen since the site was opened
@@ -436,12 +503,31 @@ const skills = [
     animation: drive-in var(--seconds) cubic-bezier(0.333, 1, 0.667, 1) var(--delay) backwards;
   }
 
-  .vehicles[data-wait] .picture {
+  /* (lies there from the start, and comes in with the words) */
+  .block {
+    max-width: none;
+    animation: fade-in 900ms cubic-bezier(0.33, 0, 0.3, 1) 100ms backwards;
+  }
+
+  .vehicles[data-wait] :is(.picture, .block) {
     animation-play-state: paused;
   }
 
+  /* The robot before it picks up the block, as it does (`data-picking`: see the script), and after. */
+  .pickup,
+  .after,
+  .welcome[data-picking] :is(.before, .block),
+  .welcome:is([data-picked], [data-there]) :is(.before, .block, .pickup) {
+    visibility: hidden;
+  }
+
+  .welcome[data-picking] .pickup,
+  .welcome:is([data-picked], [data-there]) .after {
+    visibility: visible;
+  }
+
   /* (back from another page they are there already) */
-  .welcome[data-there] .picture {
+  .welcome[data-there] :is(.picture, .block) {
     animation: none;
   }
 
@@ -575,8 +661,18 @@ const skills = [
     }
 
     .picture,
+    .block,
     .blade {
       animation: none;
+    }
+
+    .before,
+    .block {
+      visibility: hidden;
+    }
+
+    .after {
+      visibility: visible;
     }
 
     .more {
