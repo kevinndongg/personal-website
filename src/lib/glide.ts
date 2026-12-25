@@ -1,4 +1,13 @@
 let stop: (() => void) | undefined;
+let step: ((now: number) => void) | undefined;
+
+/** Moves a glide on to where it is in the frame at `now`: for what is drawn by where the page is, and has to know before it is.
+ *  Says whether there is one. */
+export function stepGlide(now: number): boolean {
+  if (!step) return false;
+  step(now);
+  return true;
+}
 
 /** How long a glide takes (ms): longer the further it goes, so that what it passes can be seen, but never a wait. */
 export const glideTime = (distance: number, screen: number) => Math.min(1000, 400 + 150 * (Math.abs(distance) / screen));
@@ -23,20 +32,26 @@ export function glideTo(top: number): void {
   stop = () => {
     cancelAnimationFrame(raf);
     abort.abort();
-    stop = undefined;
+    stop = step = undefined;
   };
   for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, stop, options);
   document.addEventListener("astro:before-swap", stop, options);
 
   let start: number | undefined;
-  const step = (now: number) => {
+  let done = -1; // the frame it was last moved in
+  step = (now) => {
+    if (now === done) return;
+    done = now;
     start ??= now;
     const k = Math.min(1, (now - start) / time);
     go(from + (to - from) * glideEase(k));
-    if (k < 1) raf = requestAnimationFrame(step);
-    else stop?.();
+    if (k >= 1) stop?.();
   };
-  raf = requestAnimationFrame(step);
+  const next = (now: number) => {
+    raf = requestAnimationFrame(next);
+    step?.(now); // (which may be the end of it)
+  };
+  raf = requestAnimationFrame(next);
 }
 
 /** Makes links to a place on the page they are on glide there, and leaves the address as it is. (Without this they still jump there.) */

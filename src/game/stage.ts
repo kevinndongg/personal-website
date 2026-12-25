@@ -32,8 +32,9 @@ import {
   WebGLRenderer,
 } from "three";
 import type { Group, Object3D } from "three";
-import { glideEase } from "../lib/glide";
+import { glideEase, stepGlide } from "../lib/glide";
 import { heldAt, holdPath } from "../lib/hold";
+import { followWheel } from "../lib/wheel";
 import { buildCameraTile } from "./omcamera";
 import { stepLift } from "./spring";
 import type { Lift } from "./spring";
@@ -110,18 +111,16 @@ interface Panel {
   pressed: boolean;
   lap: HTMLElement | null;
   frame: HTMLElement;
-  /** What the page shows of it: the picture last drawn, which stays there while it is off screen. It is in its `turner`, which is in its
-   *  `place`: the browser moves the one and turns the other as it scrolls, see `hold` and `spin`. */
+  /** What the page shows of it: the picture last drawn, which stays there while it is off screen. It is in its
+   *  `place`, which the browser moves as it scrolls: see `hold`. */
   picture: CanvasRenderingContext2D;
   place: HTMLElement;
-  turner: HTMLElement;
-  /** What turns it, and what that was made for. */
-  spin?: Animation;
-  spun?: string;
   /** How far down the stage that is (css px). */
   top: number;
   left: number;
   drawnAt: number;
+  /** Where its section was then (see `Placed.off`). */
+  drawnOff: number;
   built?: Built;
   /** Whether its scene was still being built when its section came into view: it then fades in when it is first drawn. */
   late: boolean;
@@ -303,8 +302,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   /** A place in the page for a picture. */
   function hang() {
     const place = holder.appendChild(document.createElement("div"));
-    const turner = place.appendChild(document.createElement("div"));
-    return { place, turner, picture: turner.appendChild(document.createElement("canvas")).getContext("2d")! };
+    return { place, picture: place.appendChild(document.createElement("canvas")).getContext("2d")! };
   }
 
   const panels: Panel[] = [...root.querySelectorAll<HTMLElement>("[data-scene]")].map((el) => ({
@@ -322,6 +320,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     top: -1,
     left: -1,
     drawnAt: 0,
+    drawnOff: NaN,
     late: false,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
@@ -407,49 +406,8 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     return turning.from + (here - turning.from) * glideEase(Math.min(1, k));
   }
 
-  /** Whether the browser can move and turn the pictures itself as it scrolls. */
+  /** Whether the browser can move the pictures itself as it scrolls. */
   const live = () => !reduceMotion && !stacked.matches && "ViewTimeline" in window;
-
-  /**
-   * Has the browser turn a scene's picture with every bit of scroll, in step with the text, while a new one is drawn as often as there is
-   * time for. Seen from this far the ground of a scene only turns and is squashed (by the sine of `tilt`), which can be done to the
-   * picture as well as to the scene; what stands on it is off by next to nothing until the next one. Each picture is turned back by
-   * as much as the browser has it turned where it was drawn, so that it is only ever turned by the scroll since. (x, y) is the middle of
-   * the ground on it.
-   */
-  function spin({ panel, h, off }: Placed, tilt: number, x: number, y: number) {
-    const { turner, picture } = panel;
-    const by = (turn: number) => `scaleY(${Math.sin(tilt)}) rotate(${turn}rad) scaleY(${1 / Math.sin(tilt)})`;
-    const at = (o: number) => YAW_SWEEP * Math.max(-1, Math.min(1, o));
-    const can = live() && !panel.fixed && Math.abs(tall - screen) < 1;
-    const now = can ? [tall, h, tilt].join() : "";
-    if (panel.spun !== now) {
-      panel.spun = now;
-      panel.spin?.cancel();
-      panel.spin = undefined;
-      turner.style.transform = picture.canvas.style.transform = "";
-      if (can) {
-        const far = 0.5 + h / (2 * tall);
-        turner.style.transform = by(at(off)); // (until the browser starts on it: see `hold`)
-        panel.spin = turner.animate(
-          [
-            { offset: 0, transform: by(at(1)) },
-            { offset: along(0.5 - 1 / (2 * far)), transform: by(at(1)) },
-            { offset: along(0.5 + 1 / (2 * far)), transform: by(at(-1)) },
-            { offset: 1, transform: by(at(-1)) },
-          ],
-          { timeline: new ViewTimeline({ subject: panel.frame, axis: "block" }), fill: "both", ...RANGE }
-        );
-      }
-    }
-    if (!can) return;
-    const origin = `${x}px ${y}px`;
-    if (turner.dataset.origin !== origin) {
-      turner.dataset.origin = origin;
-      turner.style.transformOrigin = picture.canvas.style.transformOrigin = origin;
-    }
-    picture.canvas.style.transform = by(-at(off));
-  }
 
   /** Has a scene rise while the pointer is over its link, and settle after (also on the page the link goes to). */
   function rise({ raised, pressed }: Panel, { lift, tile }: Built, dt: number) {
@@ -466,10 +424,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
     const yaw = reduceMotion || d.panel.fixed ? YAW : YAW + YAW_SWEEP * turned(d);
     center.set(tile.w / 2, 0, tile.d / 2);
-    const x = d.x - (box.x0 + box.x1) / 2 / upp;
-    const y = d.y + (box.y0 + box.y1) / 2 / upp;
-    aim(center, yaw, tilt, upp, x, y, d.pw / ratio, d.ph / ratio);
-    spin(d, tilt, x, y);
+    aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp, d.pw / ratio, d.ph / ratio);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
     if (tile.spots) placeParts(d, tile.spots, upp);
     const { open, lap } = d.panel;
@@ -539,6 +494,13 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     return width !== pw || height !== ph || panel.top !== top || panel.left !== left;
   }
 
+  /** Whether a scene has turned since it was drawn, by the page having scrolled. */
+  function hasTurned({ panel, off }: Placed): boolean {
+    if (reduceMotion || panel.fixed || panel.built?.welcome) return false;
+    const at = (o: number) => Math.max(-1, Math.min(1, o));
+    return at(off) !== at(panel.drawnOff);
+  }
+
   /** Draws a section's scene `dt` seconds on, and puts it in the page. */
   function draw(d: Placed, dt: number) {
     const { panel, pw, ph } = d;
@@ -550,6 +512,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       drawTile(d, built.tile!, built.time);
     }
     built.time += dt;
+    panel.drawnOff = d.off;
 
     const to = panel.picture.canvas;
     if (to.width !== pw || to.height !== ph) {
@@ -566,6 +529,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
     panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
   }
+
+  // (Only where scenes turn beside their text. On a phone there is no wheel, and nobody who asked for less motion sees them turn.)
+  const turning = panels.some((p) => !p.fixed && p.id !== "welcome");
+  const wheel = followWheel(() => turning && !reduceMotion && !stacked.matches, signal);
 
   let last = performance.now();
   let raf = 0;
@@ -590,7 +557,14 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     raf = requestAnimationFrame(frame);
     const gap = now - last;
     last = now;
-    const placed = measure().filter((d) => d.panel.built && d.w > 0);
+    // The page is scrolled from here, right before the scenes are drawn as it has them turned: so the two are always in step.
+    const glides = stepGlide(now);
+    const wheels = wheel.step(Math.min(gap, 50) / 1000);
+    if (glides || wheels) drivenAt = now;
+    const all = measure();
+    if (drivenAt === now) drive(all);
+    else if (driven && now - drivenAt >= STILL) letGo();
+    const placed = all.filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
 
     // (scenes that pass under the pointer as the page scrolls do not rise and fall: only the one it is over once the page stands still)
@@ -603,16 +577,16 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
     }
 
-    // What is on screen without a picture that fits comes first. The scenes off screen have one ready too, for when the page gets
+    // What is on screen without a picture that fits comes first, and what the page has turned by scrolling. The scenes off screen have one ready too, for when the page gets
     // there before we do: they are made one a frame. Then whichever scene on screen has waited longest, or all if there is time.
     const fast = gap < FAST;
-    const todo = seen.filter(stale);
+    const todo = seen.filter((d) => stale(d) || hasTurned(d));
     const missing = placed.find((d) => !d.seen && stale(d));
     const due = seen
       .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
       .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
     if (!fast) todo.push(...due);
-    else if (!todo.length && !missing) todo.push(...due.slice(0, 1));
+    else if (!missing) todo.push(...due.slice(0, 1));
 
     for (const d of todo) {
       const { panel } = d;
@@ -628,6 +602,39 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
 
   let holds: Animation[] = [];
   let held = ""; // what they were made for
+  let driven = false; // whether the models are put in their places from here instead
+  let drivenAt = -Infinity; // when the page was last scrolled from here
+
+  /** The models that settle. (Not the last one: it goes with its section, or it would lie over what comes after the stage.) */
+  const settling = (all: Placed[]) =>
+    live() ? all.filter(({ panel, w }) => panel.id !== "welcome" && !panel.fixed && panel !== panels[panels.length - 1] && w > 0) : [];
+
+  /** How far a model is from its place in its section, as that settles (css px). */
+  function shift({ y, h, off }: Placed): number {
+    const rest = tall / 2 - y; // where its canvas starts in the window while it holds
+    const far = 0.5 + h / (2 * tall);
+    return snap(rest) - rest + (Math.abs(off) < far ? heldAt(off, far) - off : 0) * tall;
+  }
+
+  function put(d: Placed) {
+    for (const el of [d.panel.place, d.panel.open]) if (el) el.style.translate = `0 ${shift(d)}px`;
+  }
+
+  /** Puts the models where they settle while the page is scrolled from here. The browser would now and then be a frame late with it. */
+  function drive(all: Placed[]) {
+    settling(all).forEach(put);
+    if (driven) return;
+    driven = true;
+    for (const h of holds) h.cancel();
+    holds = [];
+  }
+
+  /** Leaves that to the browser again. */
+  function letGo() {
+    driven = false;
+    held = "";
+    hold();
+  }
 
   /**
    * Has each project's model settle in the middle of the window for a moment (see lib/hold.ts). The browser moves the pictures itself
@@ -635,16 +642,16 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
    * over a model goes with it.
    */
   function hold() {
-    // (not the last one: it goes with its section, or it would lie over what comes after the stage)
-    const last = panels[panels.length - 1];
-    const which = live() ? measure().filter(({ panel, w }) => panel.id !== "welcome" && !panel.fixed && panel !== last && w > 0) : [];
+    if (driven) return;
+    const which = settling(measure());
     // (made again only if they would come out different: a model can jump as its animation is replaced)
     const now = JSON.stringify([tall, ...which.map(({ panel, y, h }) => [panel.id, y, h])]);
     if (now === held) return;
     held = now;
     for (const h of holds) h.cancel();
     for (const { place, open } of panels) for (const el of [place, open]) if (el) el.style.translate = "";
-    holds = which.flatMap(({ panel, y, h, off }) => {
+    holds = which.flatMap((d) => {
+      const { panel, y, h } = d;
       const rest = tall / 2 - y; // where its canvas starts in the window while it holds
       const frames = holdPath(h, tall, snap(rest) - rest).map((k) => ({
         offset: along(k.offset),
@@ -653,11 +660,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       const timeline = new ViewTimeline({ subject: panel.frame, axis: "block" });
       // (The browser only starts on this in a later frame. Until then they are put where it will have them, or they would jump there,
       // and one that comes from another page would be sent to the wrong place: see `unpack`.)
-      const far = 0.5 + h / (2 * tall);
-      const shift = snap(rest) - rest + (Math.abs(off) < far ? heldAt(off, far) - off : 0) * tall;
+      put(d);
       return [panel.place, panel.open].flatMap((el) => {
         if (!el) return [];
-        el.style.translate = `0 ${shift}px`;
         return el.animate(frames, { timeline, fill: "both", ...RANGE });
       });
     });
@@ -820,7 +825,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     cancelAnimationFrame(raf);
     observer.disconnect();
     for (const h of holds) h.cancel();
-    for (const { spin } of panels) spin?.cancel();
     for (const { picture } of panels) picture.canvas.width = 0; // (lets go of its memory now, not whenever the page is collected)
   }
 
