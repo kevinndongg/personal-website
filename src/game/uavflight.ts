@@ -5,7 +5,7 @@
 //      camera and the ring turn red, and the drone climbs and waits;
 //   3. once the way has been clear for a moment it comes down again, lands, rests, and starts over.
 //
-// The pedestrian comes out of one building and goes into another; the cyclist and the car ride in from one edge of the block and out at
+// The pedestrian comes out of one building and goes into another, through doors that open for them (`doorsOf`); the cyclist and the car ride in from one edge of the block and out at
 // the other, cut off at the edges (`clip`), so nothing appears from nowhere. Like drive.ts and errand.ts, the walkers only
 // set the prop's x and z (and the heading); the hover lift owns its height. The drone is told how high it is (`userData.setFlight`), a
 // walker how far through its stride it is (`userData.pose`), and whether it is flagged (`userData.setAlert`).
@@ -13,9 +13,9 @@ import { Mesh, Plane, Vector3 } from "three";
 import type { Group, Material } from "three";
 import { lapCurve } from "./drive";
 import type { AnimCtx } from "./models";
-import type { UavActor } from "./scenes";
+import type { PathDoors, UavActor } from "./scenes";
 import { inView } from "./uavworld";
-import type { MoverKind, UavWorld, Walker } from "./uavworld";
+import type { Door, MoverKind, UavWorld, Walker } from "./uavworld";
 
 export interface DronePose {
   alt: number; // height above the pad, px
@@ -33,8 +33,8 @@ export interface WalkPose {
 }
 
 const MOVER = {
-  ped: { speed: 17, r: 3, stride: 0.4 }, // radians of stride per px
-  cyclist: { speed: 28, r: 6, stride: 0.33 },
+  ped: { speed: 15, r: 3, stride: 0.55 }, // radians of stride per px
+  cyclist: { speed: 28, r: 6, stride: 0.37 },
   car: { speed: 24, r: 8, stride: 0.5 },
 } as const;
 
@@ -77,9 +77,9 @@ const descentTime = (from: number, to: number) => (from <= to ? 0 : Math.log((3 
 /** Gives `model` the part it plays in the scene. */
 export function attachUav(model: Group, a: UavActor) {
   if (a.kind === "drone") attachDrone(model, a.world);
-  else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path, a.clip);
+  else if (a.kind === "walker") attachWalker(model, a.world, a.walker, a.path, a.doors, a.clip);
   else if (a.kind === "stroller") attachStroller(model, a);
-  // (the pad only reads the world: see padModel)
+  // (the pad only reads the world, and a building its door: see padModel and buildingModel)
 }
 
 function attachDrone(model: Group, w: UavWorld) {
@@ -161,11 +161,36 @@ function attachDrone(model: Group, w: UavWorld) {
   };
 }
 
-function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: number; y: number }[], clip?: [number, number]) {
+/** When somebody uses the doors at the ends of their path, in px along it: a path starts and ends 15 px inside the front of the building. */
+const DOOR = {
+  clear: 30, // on the way out it is let go once they are this far along, clear of the leaf as it swings shut
+  near: 36, // on the way in it is opened with this far to go, so that it is open before they are in its way
+  inside: 10, // and let go with this far to go, when it can shut behind them
+};
+
+/** Opens the doors at the ends of a path of length `L` for whoever walks it: call `at` every frame, and `leave` when they are gone. */
+function doorsOf(doors: PathDoors | undefined, L: number) {
+  const who = {};
+  const use = (door: Door | null | undefined, on: boolean) => (on ? door?.users.add(who) : door?.users.delete(who));
+  return {
+    /** They have come `s` along it, from the far end if `reverse`; `busy`: they have something to do before they go in. */
+    at(s: number, reverse: boolean, busy = false) {
+      const left = L - s;
+      use(doors?.[reverse ? 1 : 0], s < DOOR.clear);
+      use(doors?.[reverse ? 0 : 1], left < DOOR.near && left > DOOR.inside && !busy);
+    },
+    leave() {
+      doors?.forEach((door) => use(door, false));
+    },
+  };
+}
+
+function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: number; y: number }[], doors?: PathDoors, clip?: [number, number]) {
   const cfg = MOVER[kind];
   const followMap = clip && clipToBlock(model, clip);
   const curve = lapCurve(path);
   const L = curve.getLength();
+  const door = doorsOf(doors, L);
   const pose = model.userData.pose as (p: WalkPose) => void;
   const setAlert = model.userData.setAlert as (amount: number, t: number) => void;
 
@@ -180,6 +205,11 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
     kind,
     r: cfg.r,
     at: null,
+    ahead(secs) {
+      if (start < 0) return null;
+      const u = Math.min(1, (last + secs - start) * (cfg.speed / L));
+      return curve.getPointAt(reverse ? 1 - u : u);
+    },
     lead(rev) {
       // how far along the route it first comes into the drone's view
       const n = Math.ceil(L);
@@ -216,8 +246,10 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
       start = -1;
       walker.at = null;
       model.visible = false;
+      door.leave();
       return;
     }
+    door.at(s, reverse);
     const u = reverse ? 1 - s / L : s / L;
     const p = curve.getPointAt(u);
     const d = curve.getTangentAt(u);
@@ -235,13 +267,26 @@ function attachWalker(model: Group, w: UavWorld, kind: MoverKind, path: { x: num
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
 
+/** Whether the pedestrian will brush past somebody within the next moments, who will be at `where(secs)` in `secs` seconds. */
+function meetsPed(w: UavWorld, where: (secs: number) => { x: number; z: number }): boolean {
+  const ped = w.walkers.find((m) => m.kind === "ped");
+  if (!ped?.at) return false;
+  for (let secs = 0; secs <= 2; secs += 0.2) {
+    const p = ped.ahead(secs);
+    const q = where(secs);
+    if (p && Math.hypot(p.x - q.x, p.z - q.z) < 8) return true;
+  }
+  return false;
+}
+
 /**
  * Somebody the drone takes no notice of: walks `path` to its end at a pace that differs from trip to trip, easing to a stop at each of
- * their `stops` to stand and look about, turning smoothly; then is gone for a while (`gap`, seconds) and walks back.
+ * their `stops` to stand and look about, turning smoothly, and giving way to the pedestrian where their paths cross; then is gone for a while (`gap`, seconds) and walks back.
  */
 function attachStroller(model: Group, a: Extract<UavActor, { kind: "stroller" }>) {
   const curve = lapCurve(a.path);
   const L = curve.getLength();
+  const door = doorsOf(a.doors, L);
   const lengths = curve.getLengths(); // how far along the route each step of the curve is
   const stops = a.stops.map((st) => ({ ...st, s: lengths[Math.round((st.at / (a.path.length - 1)) * (lengths.length - 1))] }));
   const followMap = a.clip && clipToBlock(model, a.clip);
@@ -292,6 +337,9 @@ function attachStroller(model: Group, a: Extract<UavActor, { kind: "stroller" }>
         want = 0;
       } else want = Math.min(pace, 1.5 + left * 2); // slowing into it
     }
+    // if walking on would bring them up against the pedestrian they wait, unless they would be in the way where they are
+    const at = (dist: number) => curve.getPointAt(reverse ? 1 - Math.min(1, dist / L) : Math.min(1, dist / L));
+    if (want > 0 && meetsPed(a.world, (secs) => at(s + pace * secs)) && !meetsPed(a.world, () => at(s))) want = 0;
     v += (want - v) * (1 - Math.exp(-dt * 6));
     s += v * dt;
     if (s >= L) {
@@ -299,8 +347,10 @@ function attachStroller(model: Group, a: Extract<UavActor, { kind: "stroller" }>
       next = t + between(a.gap);
       reverse = !reverse;
       model.visible = false;
+      door.leave();
       return;
     }
+    door.at(s, reverse, t < waitUntil || todo.length > 0);
     const u = reverse ? 1 - s / L : s / L;
     const p = curve.getPointAt(u);
     const d = curve.getTangentAt(u);

@@ -13,11 +13,20 @@ export interface Walker {
   r: number;
   /** Where it is while it is out (world px, z being the world's y); null while it is indoors. */
   at: { x: number; z: number } | null;
+  /** Where it will be in `secs` seconds; null if it is indoors now. */
+  ahead(secs: number): { x: number; z: number } | null;
   /** Seconds from setting off until it is in the drone's view, going each way. */
   lead(reverse: boolean): number;
   /** Sets off at time `when` (seconds), from the far end if `reverse`. */
   send(when: number, reverse: boolean): void;
 }
+
+/** A building's door: it opens for as long as somebody is using it (each of them adds themselves, and leaves again once through). */
+export interface Door {
+  users: Set<object>;
+}
+
+export const createDoor = (): Door => ({ users: new Set() });
 
 export interface UavWorld {
   pad: { x: number; z: number };

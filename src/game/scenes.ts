@@ -3,7 +3,7 @@ import { constructionScene } from "./construction";
 import { ftcScene, H as FTC_H, W as FTC_W } from "./ftc";
 import { dtcScene, H as DTC_H, W as DTC_W } from "./dtc";
 import { uavScene, H as UAV_H, W as UAV_W } from "./uav";
-import type { MoverKind, UavWorld } from "./uavworld";
+import type { Door, MoverKind, UavWorld } from "./uavworld";
 import { templeAllenScene, H as TA_H, W as TA_W } from "./templeallen";
 
 export interface Rect {
@@ -59,14 +59,19 @@ export interface Prop {
 /**
  * The movers of the UAV landing area, in world px, all sharing one `world` (see uavworld.ts): a drone that lands on a pad, and whoever
  * crosses it while it is coming down (`walker`, along `path`). A path starts and ends out of sight: inside a building, or past the edges
- * of the block, outside which `clip` (an x range) cuts it off.
+ * of the block, outside which `clip` (an x range) cuts it off. One that ends inside a building
+ * has that building's door in `doors` (for the path's first and last point), and opens it to go through.
  */
 export type UavActor =
   | { kind: "pad"; world: UavWorld }
   | { kind: "drone"; world: UavWorld }
-  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; clip?: [number, number] }
+  | { kind: "walker"; world: UavWorld; walker: MoverKind; path: { x: number; y: number }[]; doors?: PathDoors; clip?: [number, number] }
+  | { kind: "building"; door: Door }
   /** Somebody the drone takes no notice of, walking `path` there and back with a while (`gap`, seconds) out of sight between. */
-  | { kind: "stroller"; path: { x: number; y: number }[]; stops: StrollStop[]; gap: [number, number]; clip?: [number, number] };
+  | { kind: "stroller"; world: UavWorld; path: { x: number; y: number }[]; stops: StrollStop[]; gap: [number, number]; doors?: PathDoors; clip?: [number, number] };
+
+/** The doors at the first and the last point of a path (null: it runs off the block there). */
+export type PathDoors = [Door | null, Door | null];
 
 /**
  * Where a stroller stands for a while: at waypoint `at` of their path, for `secs` seconds (a range), turned to `face` (radians), on the way
