@@ -282,6 +282,12 @@ const zones = [
     <canvas data-canvas aria-label="A miniature diorama of my projects. Click a building to open its summary."></canvas>
     <div data-labels class="labels" aria-hidden="true"></div>
 
+    <!-- the way out, back to the home page (hidden while a card or a photo is up: see game.css) -->
+    <a class="site-link" href={withBase("/")}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></svg>
+      Back to main site
+    </a>
+
     <!-- a page torn from a notebook, with an arrow drawn toward the racing area (see `placeHint` in src/game/main.ts) -->
     <p class="hint" data-hint>
       <span class="hint-body">
