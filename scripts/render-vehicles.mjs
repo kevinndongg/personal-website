@@ -8,11 +8,12 @@
 //
 // The Into the Deep robot is the one that does something once it is there: it picks up a block. It has a picture from before (-ready) and
 // one from after, both with its shadow, one of the block on the floor (block), and pickup.webp and .json: what changes in between, frame by frame.
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { build } from "esbuild";
 import sharp from "sharp";
 
@@ -20,8 +21,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src/assets/vehicles");
 const CHROME = process.argv[2] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const SHARP = 8; // pixels a unit in the pictures (they are drawn at twice that)
-const FPS = 30; // of the pickup
-const TILE = 32; // pixels: its frames are kept in tiles of this size
+const FPS = 60; // of the pickup
+const SECONDS = 1.65; // it takes
+const TILE = 48; // pixels: its frames are kept in tiles of this size...
+const EDGE = 4; // ...with this much of what is round them, as the compression smears what lies side by side
+const CELL = TILE + 2 * EDGE;
 
 const code = `
 import * as T from "three";
@@ -93,36 +97,46 @@ const block = box(1.6, 1.6, 3.8, YELLOW, tip, 0, 0);
 const robotAt = MOVERS.findIndex((m) => m.name === "into-the-deep");
 const robot = models[robotAt].children[0];
 models[robotAt].add(block);
-const PICKED = 0.6; // s: when the block is at the tip of the scoop
-const SECONDS = 2;
-const SHOW = { pitch: 1.05, head: 0.25 }; // how it holds the block up in the end
+const ROLL = [0.5, 0.98]; // s: when the roller takes the block in
+const SECONDS = ${SECONDS};
 const smooth = (u) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
 const during = (t, from, to) => smooth((t - from) / (to - from));
+/** The block tumbles in, half a turn: over its near edge up onto the scoop, and once more in place under the roller. */
+function roll(u) {
+  const a = Math.PI * u;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const up = 0.55 * Math.min(1, u / 0.3); // (the scoop's top)
+  block.rotation.z = a;
+  block.position.x = u < 0.5 ? tip - 0.8 + 0.8 * (cos - sin) : tip - 1.6 - 0.6 * smooth((u - 0.5) * 2);
+  block.position.y = up + 0.8 * (Math.abs(cos) + Math.abs(sin));
+}
 function pickup(t) {
-  const down = during(t, 0, 0.32) - during(t, 0.9, 1.2);
-  const extend = OUT + (REACH - OUT) * during(t, 0.28, PICKED) - REACH * during(t, 1.1, 1.6);
-  const carrying = t >= PICKED;
+  const down = during(t, 0, 0.3) - during(t, 1, 1.28);
+  const extend = OUT + (REACH - OUT) * during(t, 0.24, 0.56) - REACH * during(t, 1.15, SECONDS);
+  const carrying = t >= ROLL[1];
   robot.userData.pose({
-    pitch: low(extend) * down + SHOW.pitch * during(t, 1.4, 1.85),
+    pitch: low(extend) * down,
     extend,
-    head: STOWED.head * (1 - down) - (STOWED.head - SHOW.head) * during(t, 1.6, SECONDS),
+    head: STOWED.head * (1 - down),
     roll: 0,
-    spin: -14 * Math.min(t, 1),
+    spin: -14 * Math.min(t, 1.1),
     carrying,
     carryColor: YELLOW,
-    slide: during(t, PICKED, 0.92),
+    slide: 1,
   });
   block.visible = !carrying;
-  block.position.y = 0.8 + 0.55 * during(t, PICKED - 0.12, PICKED); // (up onto the scoop)
+  const u = Math.min(1, Math.max(0, (t - ROLL[0]) / (ROLL[1] - ROLL[0])));
+  roll(u * u * (2 - u)); // (it is slow to start, and still turning as it gets there)
 }
 pickup(0);
 block.visible = false;
 
 setTimeout(() => { // (once the pictures on them have loaded)
+  const range = location.hash.slice(1); // (the frames of the pickup to draw, "from-to"; or, without it, everything else)
   const pictures = {};
   const snap = (name) => { renderer.render(scene, camera); pictures[name] = renderer.domElement.toDataURL(); };
   models.forEach((model, i) => {
-    if (i === robotAt) return;
+    if (range || i === robotAt) return;
     model.visible = true;
     floor.visible = false;
     snap(MOVERS[i].name);
@@ -134,27 +148,24 @@ setTimeout(() => { // (once the pictures on them have loaded)
     model.visible = false;
   });
   // what is drawn of the pickup: a part of the same picture
-  const part = { x: 90 * PX, y: 40 * PX, w: 135 * PX, h: 115 * PX };
+  const part = { x: 114 * PX, y: 62 * PX, w: 96 * PX, h: 78 * PX };
   camera.setViewOffset(W * PX, H * PX, part.x, part.y, part.w, part.h);
   renderer.setSize(part.w, part.h, false);
   const holder = models[robotAt];
   holder.visible = true;
   const frames = [];
-  for (let n = 0; n <= Math.round(SECONDS * ${FPS}); n++) {
-    pickup(n / ${FPS});
-    renderer.render(scene, camera);
-    frames.push(renderer.domElement.toDataURL());
+  const take = () => { renderer.render(scene, camera); frames.push(renderer.domElement.toDataURL()); };
+  if (range) {
+    const [from, to] = range.split("-").map(Number);
+    for (let n = from; n < to; n++) { pickup(n / ${FPS}); take(); }
+  } else {
+    take(); // the robot from before...
+    for (const o of holder.children) o.visible = o === block;
+    take(); // ...and the block
   }
-  pickup(0);
-  block.visible = false;
-  renderer.render(scene, camera);
-  const ready = renderer.domElement.toDataURL();
-  for (const o of holder.children) o.visible = o === block;
-  renderer.render(scene, camera);
-  const lying = renderer.domElement.toDataURL();
   const pre = document.createElement("pre");
   pre.id = "out";
-  pre.textContent = JSON.stringify({ W, H, PX, pictures, part, frames, ready, lying });
+  pre.textContent = JSON.stringify({ W, H, PX, pictures, part, frames });
   document.body.replaceChildren(pre);
 }, 1500);
 `;
@@ -168,23 +179,32 @@ const pictures = {
 };
 const bundle = await build({ stdin: { contents: code, resolveDir: ROOT, loader: "ts" }, bundle: true, write: false, format: "iife", plugins: [pictures] });
 
+const FRAMES = Math.round(SECONDS * FPS) + 1;
 const tmp = mkdtempSync(join(tmpdir(), "vehicles-"));
-let page;
+/** What the page draws with `hash`, in a Chrome of its own. */
+async function draw(hash) {
+  const { stdout } = await promisify(execFile)(
+    CHROME,
+    ["--headless=new", `--user-data-dir=${join(tmp, `profile-${hash}`)}`, "--no-first-run", "--enable-unsafe-swiftshader", "--virtual-time-budget=8000", "--dump-dom", `${pathToFileURL(join(tmp, "page.html")).href}#${hash}`],
+    { encoding: "utf8", maxBuffer: 1 << 29, timeout: 90_000 }
+  );
+  const page = stdout.match(/<pre id="out">(.*?)<\/pre>/s)?.[1];
+  if (!page) throw new Error("nothing was drawn");
+  return JSON.parse(page);
+}
+let drawings;
 try {
   writeFileSync(join(tmp, "page.html"), `<!doctype html><meta charset="utf-8"><body><script src="page.js"></script>`);
   writeFileSync(join(tmp, "page.js"), bundle.outputFiles[0].text);
-  const run = spawnSync(
-    CHROME,
-    ["--headless=new", `--user-data-dir=${join(tmp, "profile")}`, "--no-first-run", "--enable-unsafe-swiftshader", "--virtual-time-budget=8000", "--dump-dom", pathToFileURL(join(tmp, "page.html")).href],
-    { encoding: "utf8", maxBuffer: 1 << 29, timeout: 90_000 }
-  );
-  page = run.stdout?.match(/<pre id="out">(.*?)<\/pre>/s)?.[1];
-  if (!page) throw new Error(`nothing was drawn: ${run.error ?? run.stderr}`);
+  // (a few at a time: one Chrome with all of the frames takes very long)
+  const ranges = [0, 1, 2].map((k) => [k, k + 1].map((n) => Math.round((n * FRAMES) / 3)).join("-"));
+  drawings = await Promise.all(["", ...ranges].map(draw));
 } finally {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
-const { W, H, PX, pictures: drawn, part, frames, ready, lying } = JSON.parse(page);
+const [{ W, H, PX, pictures: drawn, part, frames: [ready, lying] }, ...rest] = drawings;
+const frames = rest.flatMap((d) => d.frames);
 mkdirSync(OUT, { recursive: true });
 const boxes = {};
 const png = (url) => Buffer.from(url.split(",")[1], "base64");
@@ -230,16 +250,22 @@ async function save(name, picture, from, crop) {
 // the pickup: every picture of the robot has the same box, and its frames only what changes in that
 {
   const pngs = frames.map(png);
-  const raws = await Promise.all(pngs.map((p) => sharp(p).ensureAlpha().raw().toBuffer({ resolveWithObject: true })));
-  const { info } = raws[0];
-  const all = bounds(info, (i) => raws.some(({ data }) => data[i + 3]));
+  let info;
+  const edges = [];
+  for (const p of pngs) {
+    const raw = await sharp(p).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    info = raw.info;
+    edges.push(bounds(info, (i) => raw.data[i + 3]));
+  }
+  const [left, top] = ["left", "top"].map((k) => Math.min(...edges.map((e) => e[k])));
+  const all = { left, top, width: Math.max(...edges.map((e) => e.left + e.width)) - left, height: Math.max(...edges.map((e) => e.top + e.height)) - top };
   boxes["into-the-deep"] = await save("into-the-deep", pngs.at(-1), part, all);
   await save("into-the-deep-ready", png(ready), part, all);
   boxes.block = await save("block", png(lying), part);
 
-  // (Of each frame only the tiles that are not as in the picture from before, side by side in one picture: `tiles` has where each goes.)
+  // (Of each frame only the tiles that are not as in the one before, side by side in one picture: `tiles` has where each goes.)
   const half = (p) => sharp(p).extract(all).resize(all.width / 2).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { data: before, info: size } = await half(png(ready));
+  const { data: shown, info: size } = await half(png(ready));
   const across = Math.ceil(size.width / TILE);
   const tiles = [];
   const used = [];
@@ -248,32 +274,39 @@ async function save(name, picture, from, crop) {
     const changed = [];
     for (let k = 0; k < across * Math.ceil(size.height / TILE); k++) {
       const [left, top] = [(k % across) * TILE, Math.floor(k / across) * TILE];
-      const tile = Buffer.alloc(TILE * TILE * 4);
+      const tile = Buffer.alloc(CELL * CELL * 4);
       let other = false;
       for (let y = 0; y < Math.min(TILE, size.height - top); y++)
         for (let x = 0; x < Math.min(TILE, size.width - left); x++) {
           const i = 4 * ((top + y) * size.width + left + x);
-          data.copy(tile, 4 * (y * TILE + x), i, i + 4);
           for (let c = 0; c < 4; c++) {
-            const [a, b] = [data, before].map((d) => (c === 3 ? d[i + 3] : (d[i + c] * d[i + 3]) / 255));
+            const [a, b] = [data, shown].map((d) => (c === 3 ? d[i + 3] : (d[i + c] * d[i + 3]) / 255));
             if (Math.abs(a - b) > 3) other = true;
           }
         }
       if (!other) continue;
       changed.push(k);
+      for (let y = 0; y < CELL; y++)
+        for (let x = 0; x < CELL; x++) {
+          const [px, py] = [left + x - EDGE, top + y - EDGE];
+          if (px < 0 || py < 0 || px >= size.width || py >= size.height) continue;
+          const i = 4 * (py * size.width + px);
+          data.copy(tile, 4 * (y * CELL + x), i, i + 4);
+        }
       used.push(tile);
+      for (let y = top; y < Math.min(top + TILE, size.height); y++) data.copy(shown, 4 * (y * size.width + left), 4 * (y * size.width + left), 4 * (y * size.width + Math.min(left + TILE, size.width)));
     }
     tiles.push(changed);
   }
   const columns = Math.ceil(Math.sqrt(used.length));
-  const sheet = { width: columns * TILE, height: Math.ceil(used.length / columns) * TILE, channels: 4 };
+  const sheet = { width: columns * CELL, height: Math.ceil(used.length / columns) * CELL, channels: 4 };
   const pixels = Buffer.alloc(sheet.width * sheet.height * 4);
   used.forEach((tile, n) => {
-    for (let y = 0; y < TILE; y++) tile.copy(pixels, 4 * ((Math.floor(n / columns) * TILE + y) * sheet.width + (n % columns) * TILE), 4 * y * TILE, 4 * (y + 1) * TILE);
+    for (let y = 0; y < CELL; y++) tile.copy(pixels, 4 * ((Math.floor(n / columns) * CELL + y) * sheet.width + (n % columns) * CELL), 4 * y * CELL, 4 * (y + 1) * CELL);
   });
-  await sharp(pixels, { raw: sheet }).webp({ quality: 84, alphaQuality: 90, effort: 6 }).toFile(join(OUT, "pickup.webp"));
+  await sharp(pixels, { raw: sheet }).webp({ quality: 66, alphaQuality: 80, effort: 6, smartSubsample: true }).toFile(join(OUT, "pickup.webp"));
   console.log("pickup:", used.length, "tiles,", sheet.width, "x", sheet.height);
-  writeFileSync(join(OUT, "pickup.json"), JSON.stringify({ fps: FPS, tile: TILE, across, columns, tiles }) + "\n");
+  writeFileSync(join(OUT, "pickup.json"), JSON.stringify({ fps: FPS, tile: TILE, edge: EDGE, across, columns, tiles }) + "\n");
 }
 writeFileSync(join(OUT, "boxes.json"), JSON.stringify(boxes, null, 2) + "\n");
 console.log(boxes);

@@ -280,44 +280,39 @@ const skills = [
 
   /**
    * Fetches the frames of the robot picking up the block (made by scripts/render-vehicles.mjs), and gives what plays them. Of each
-   * they have only the tiles that are not as in the picture from before.
+   * they have only the tiles that are not as in the one before.
    */
   async function loadPickup(welcome: HTMLElement) {
     const canvas = welcome.querySelector<HTMLCanvasElement>(".pickup")!;
     const before = welcome.querySelector<HTMLImageElement>(".before")!;
-    const { fps, tile, across, columns, tiles } = JSON.parse(canvas.dataset.frames!) as { fps: number; tile: number; across: number; columns: number; tiles: number[][] };
-    let count = 0;
-    const starts = tiles.map((t) => (count += t.length) - t.length); // where those of each frame start in the sheet
+    const { fps, tile, edge, across, columns, tiles } = JSON.parse(canvas.dataset.frames!) as Record<"fps" | "tile" | "edge" | "across" | "columns", number> & { tiles: number[][] };
+    const cell = tile + 2 * edge; // (a tile in the sheet has some of what is round it at its edges, which is not drawn)
     const response = await fetch(canvas.dataset.src!, { signal: AbortSignal.timeout(10_000) }); // (the arrow and the 3D scenes wait for this)
     if (!response.ok) throw new Error(`no pickup: ${response.status}`);
     const sheet = await createImageBitmap(await response.blob());
     await before.decode();
     const picture = canvas.getContext("2d")!;
+    picture.drawImage(before, 0, 0);
 
     return () =>
       new Promise<void>((resolve) => {
         const began = performance.now();
-        let drawn = -1;
+        let drawn = 0; // frames
+        let from = 0; // where in the sheet the next tile is
         const step = (now: number) => {
-          const n = Math.max(0, Math.floor(((now - began) / 1000) * fps));
-          if (n >= tiles.length || !canvas.isConnected) {
-            sheet.close();
-            resolve();
-            return;
-          }
-          if (n !== drawn) {
-            picture.clearRect(0, 0, canvas.width, canvas.height);
-            picture.drawImage(before, 0, 0);
-            tiles[n].forEach((k, i) => {
-              const from = starts[n] + i;
+          if (!canvas.isConnected) return resolve();
+          const due = Math.min(tiles.length, 1 + Math.max(0, Math.floor(((now - began) / 1000) * fps)));
+          for (; drawn < due; drawn++) {
+            for (const k of tiles[drawn]) {
               const [x, y] = [(k % across) * tile, Math.floor(k / across) * tile];
               picture.clearRect(x, y, tile, tile);
-              picture.drawImage(sheet, (from % columns) * tile, Math.floor(from / columns) * tile, tile, tile, x, y, tile, tile);
-            });
-            welcome.dataset.picking = "";
-            drawn = n;
+              picture.drawImage(sheet, (from % columns) * cell + edge, Math.floor(from / columns) * cell + edge, tile, tile, x, y, tile, tile);
+              from++;
+            }
           }
-          requestAnimationFrame(step);
+          welcome.dataset.picking = "";
+          if (drawn < tiles.length) requestAnimationFrame(step);
+          else requestAnimationFrame(() => resolve());
         };
         requestAnimationFrame(step);
       });
