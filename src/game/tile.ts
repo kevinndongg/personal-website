@@ -71,7 +71,7 @@ export interface Tile {
   height: number;
   /** Everything in it that moves, called each frame with its own clock. */
   animators: ((c: AnimCtx) => void)[];
-  /** Raises what stands on it off the ground: `amount` 0..1, or a little more. */
+  /** Raises what stands on it off the ground: `amount` 0..1, or more as it bobs. */
   rise?: (amount: number) => void;
   /** Sends the scene's car round its lap, when it has one (false while it is already out). */
   drive?: () => boolean;
