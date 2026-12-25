@@ -143,7 +143,7 @@ const skills = [
                   const external = !l.href.startsWith("mailto:");
                   return (
                     <li>
-                      <a href={l.href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
+                      <a class="underlined" href={l.href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
                         {l.label}
                       </a>
                     </li>
@@ -777,7 +777,7 @@ const skills = [
     font-weight: 600;
     line-height: 1.15;
     letter-spacing: -0.02em;
-    color: var(--color-text);
+    color: var(--color-accent);
   }
 
   .about {
