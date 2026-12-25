@@ -42,7 +42,7 @@ compare:
         before: 6.8
         after: 1.2
         unit: "°"
-    caption: "Localization error (RMSE) against RTK GPS, before and after I corrected the vector."
+    caption: "Localization error (RMSE) against RTK GPS, before and after the fix."
     section: "Finding a flipped sign"
 ---
 
@@ -54,9 +54,9 @@ I built an Extended Kalman Filter that fuses LiDAR and camera detections with IM
 
 ## Finding a flipped sign
 
-I built a tool that benchmarks our localization and association methods against RTK GPS ground truth. Using it, and reviewing our recorded data in Foxglove, I compared the car's ground speed sensor with its IMU and traced an error in our position estimates to a single setting.
+I built a tool that benchmarks our localization against RTK GPS ground truth. Using it alongside Foxglove, I noticed that our IMU and ground speed sensor disagreed, mostly in turns.
 
-The IMU reports the car's motion at a chosen point, set as a vector from the sensor to that point. Ours was inverted, so it pointed the opposite way, and the readings we fed our filter were for the wrong spot on the car. I corrected the vector, which cut our position error by 42% and our heading error by 82%.
+The cause was one flipped sign: the IMU's offset to the point on the car it reports motion for was inverted. That one fix gave both of these drops:
 
 ## What I'm working on now
 
