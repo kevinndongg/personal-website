@@ -41,6 +41,9 @@ export const SLAB = 9;
 const CORNER = 9;
 /** Texels to a map px in the ground's texture: enough to stay crisp with the tile filling half a screen. */
 const GROUND_SCALE = 5;
+/** With the pointer over it, what stands on the tile rises this far (map px) and the ground gets this much brighter (as in the workshop). */
+const LIFT = 4;
+const GLOW = 0.12;
 
 const VISUAL_SCALE: Record<string, number> = {
   cone: 1.3,
@@ -68,6 +71,8 @@ export interface Tile {
   height: number;
   /** Everything in it that moves, called each frame with its own clock. */
   animators: ((c: AnimCtx) => void)[];
+  /** Raises what stands on it off the ground, `amount` 0..1. */
+  rise?: (amount: number) => void;
   /** Sends the scene's car round its lap, when it has one (false while it is already out). */
   drive?: () => boolean;
   /** Whether it is out on one, or about to be. */
@@ -127,6 +132,7 @@ function pageShadow(w: number, d: number): Mesh {
   return m;
 }
 
+/** Adds the slab and the ground on it. Returns the light that comes up on the ground as the scene rises. */
 function addGround(group: Group, scene: Scene) {
   const { w, h: d } = scene.area;
   const shape = outline(w, d);
@@ -152,7 +158,12 @@ function addGround(group: Group, scene: Scene) {
 
   const catcher = shadowCatcher(flat.clone(), 0.38);
   catcher.position.y = 0.05;
-  group.add(catcher, pageShadow(w, d));
+  const glow = new Mesh(flat.clone(), new MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.1; // (over the catcher, and under a floor sheet: see `shadowSheet`)
+  glow.renderOrder = 1;
+  group.add(catcher, glow, pageShadow(w, d));
+  return glow;
 }
 
 function modelOf(p: Prop): Group {
@@ -182,7 +193,8 @@ export function buildTile(projectId: string): Tile {
   const scene = buildScene(projectId, variantOf(projectId), 0, 0);
   const group = new Group();
   const tile: Tile = { group, w: scene.area.w, d: scene.area.h, height: scene.height ?? 40, animators: [] };
-  addGround(group, scene);
+  const glow = addGround(group, scene);
+  const standing: { model: Object3D; y: number }[] = []; // all that rises, and how high it is at rest
 
   const still: { model: Object3D; matrix: Matrix4 }[] = []; // props that never change, to be joined into one group (below)
   for (const p of scene.props) {
@@ -217,7 +229,17 @@ export function buildTile(projectId: string): Tile {
       if (typeof o.userData.animate === "function") tile.animators.push(o.userData.animate);
     });
     group.add(model);
+    standing.push({ model, y: model.position.y });
   }
-  if (still.length) group.add(joinAcross(still).group);
+  if (still.length) {
+    const joined = joinAcross(still).group;
+    group.add(joined);
+    standing.push({ model: joined, y: 0 });
+  }
+  tile.rise = (amount) => {
+    for (const { model, y } of standing) model.position.y = y + amount * LIFT;
+    glow.visible = amount > 0;
+    glow.material.opacity = amount * GLOW;
+  };
   return tile;
 }
