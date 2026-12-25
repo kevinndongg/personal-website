@@ -509,7 +509,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       rise(panel, built, dt);
       drawTile(d, built.tile!, built.time);
     }
-    built.time += dt;
+    if (!("held" in panel.el.dataset)) built.time += dt; // (the vehicles wait for the words: see pages/index.astro)
     panel.drawnOff = d.off;
 
     const to = panel.picture.canvas;

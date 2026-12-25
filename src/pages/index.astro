@@ -38,10 +38,24 @@ const skills = [
             </a>
           ))
         }
+        {/* The opening, only where the site is opened at the top of this page: not on the way back from another page (the router has the
+            document loaded by then), nor where the browser goes back to a place further down. */}
+        <script is:inline>
+          if (
+            document.readyState === "loading" &&
+            !location.hash &&
+            !(history.state?.scrollY > 0) &&
+            performance.getEntriesByType("navigation")[0]?.type !== "back_forward" &&
+            !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ) {
+            Object.assign(document.currentScript.parentElement.dataset, { words: "wait", photo: "wait", held: "" });
+          }
+        </script>
         <div class="intro">
           <div class="words">
             <h1 data-large-name>Kevin Dong</h1>
-            <p>I'm a computer science student at Carnegie Mellon, building autonomous systems.</p>
+            {/* (the span is what rises: the header measures where the paragraph is) */}
+            <p><span class="line">I'm a computer science student at Carnegie Mellon, building autonomous systems.</span></p>
             <ul>
               {
                 contactLinks.map((l) => {
@@ -61,6 +75,23 @@ const skills = [
             <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
           </div>
         </div>
+        {/* The words come in with their font, the photo with or after them once it has loaded, and the vehicles (`held`: game/stage.ts)
+            after the words. Nothing is waited for longer than the limits here. */}
+        <script is:inline>
+          {
+            const welcome = document.currentScript.parentElement;
+            if (welcome.dataset.words === "wait") {
+              const within = (ms, ready) => Promise.race([ready.catch(() => {}), new Promise((done) => setTimeout(done, ms))]);
+              const fonts = ['400 1em "Goudy Bookletter 1911"', "500 1em Figtree", "600 1em Figtree"];
+              const photo = within(4000, welcome.querySelector(".portrait img").decode());
+              within(800, Promise.all(fonts.map((f) => document.fonts.load(f)))).then(() => {
+                welcome.dataset.words = "in";
+                setTimeout(() => delete welcome.dataset.held, 400);
+                photo.then(() => (welcome.dataset.photo = "in"));
+              });
+            }
+          }
+        </script>
         <a class="more" href="#projects" aria-label="Scroll to projects">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m5 9 7 7 7-7" />
@@ -228,6 +259,72 @@ const skills = [
 
   .intro li a {
     font-weight: 600;
+  }
+
+  .line {
+    display: block;
+    --after: 200ms;
+  }
+
+  /*
+    The opening (see the scripts in the welcome). The name only fades, in its place, as the header measures where it is; and by a
+    filter, as the header has its opacity.
+  */
+  .welcome[data-words="wait"] h1 {
+    filter: opacity(0);
+  }
+
+  .welcome[data-words="wait"] :is(.line, ul),
+  .welcome[data-photo="wait"] .portrait {
+    opacity: 0;
+  }
+
+  .welcome[data-words="in"] h1 {
+    animation: name-in 600ms ease-out backwards;
+  }
+
+  .welcome[data-words="in"] :is(.line, ul) {
+    animation: rise-in 600ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--after) backwards;
+  }
+
+  .welcome ul {
+    --after: 300ms;
+  }
+
+  .welcome[data-photo="in"] .portrait {
+    animation: fade-in 700ms ease-out 100ms backwards;
+  }
+
+  .welcome[data-photo="in"] .portrait img {
+    animation: settle 800ms cubic-bezier(0.2, 0.8, 0.3, 1) 100ms backwards;
+  }
+
+  @keyframes name-in {
+    from {
+      filter: opacity(0);
+    }
+    to {
+      filter: opacity(1);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  @keyframes settle {
+    from {
+      transform: scale(1.03);
+    }
   }
 
   .vehicle {
