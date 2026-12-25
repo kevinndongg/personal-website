@@ -1,3 +1,5 @@
+import { scrolling } from "./scrollend";
+
 let stop: (() => void) | undefined;
 let step: ((now: number) => void) | undefined;
 
@@ -33,10 +35,16 @@ export function glideTo(top: number): void {
     cancelAnimationFrame(raf);
     abort.abort();
     stop = step = undefined;
+    scrolling(abort, false);
   };
-  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, stop, options);
-  document.addEventListener("astro:before-swap", stop, options);
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, () => stop?.(), options);
+  const leave = () => {
+    scrolling(abort, false, true);
+    stop?.();
+  };
+  document.addEventListener("astro:before-swap", leave, options);
 
+  scrolling(abort, true);
   let start: number | undefined;
   let done = -1; // the frame it was last moved in
   step = (now) => {
