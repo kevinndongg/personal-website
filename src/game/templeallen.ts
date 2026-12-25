@@ -125,15 +125,8 @@ export function templeAllenScene(ox: number, oy: number): Scene {
     { sprite: "ta-spares", ...at(180, 114), angle: 0, solid: rect(26, 14) }
   );
 
-  // ---- the floor: the ground every scene has, with the joints between the hangar's slabs, and the yellow box EMMA's base stands in
-  const joint = (x0: number, y0: number, x1: number, y1: number): Decal => ({
-    kind: "pool",
-    points: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)],
-    fill: "#2f3037",
-  });
+  // ---- the floor: the ground every scene has, and the yellow box EMMA's base stands in
   const decals: Decal[] = [
-    ...[52, 104, 156].map((x) => joint(x - 0.4, 0, x + 0.4, H)),
-    ...[48, 96].map((y) => joint(0, y - 0.4, W, y + 0.4)),
     { kind: "frame", ...at(TA.emma.x, TA.emma.z), w: 30, h: 28, angle: 0, color: "#f2c230", fill: "#4a4d57" },
   ];
 
