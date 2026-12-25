@@ -1,6 +1,6 @@
 import type { Decal, Footprint, NavShape, Prop, Scene } from "./scenes";
 
-// The DARPA Triage Challenge area: an airliner has come down. It slid in from the west across a scorched, gouged field and broke
+// The DARPA Triage Challenge area: a military transport has come down. It slid in from the west across a scorched, gouged field and broke
 // in three: the tail stopped first, the front section slid on, a wing and an engine came off (the engine is burning). Casualties
 // lie about the wreck, each with a vest that is grey until something has looked at them. A drone flies a survey over the site every
 // so often, its camera sweeping a circle on the ground, and a Spot robot walks out to one casualty, checks it over and walks back;
@@ -46,10 +46,10 @@ export function dtcScene(ox: number, oy: number): Scene {
     debris("seat", 70, 60, 0.7),
     debris("seat", 72, 84, -0.4),
     debris("seat", 24, 86, 1.9),
-    debris("case-r", 88, 50, 0.3),
-    debris("case-b", 140, 128, 1.1),
-    debris("case-g", 38, 114, 0.5),
-    debris("case-r", 42, 104, 2.4),
+    debris("crate-olive", 88, 50, 0.3),
+    debris("crate-tan", 140, 128, 1.1),
+    debris("crate-olive", 38, 114, 0.5),
+    debris("crate-tan", 42, 104, 2.4),
     debris("wheel", 138, 100, 0)
   );
 
