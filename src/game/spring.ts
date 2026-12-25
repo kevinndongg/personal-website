@@ -8,7 +8,7 @@ export interface Lift {
 }
 
 /** How stiff the spring is (radians a second), and how much it is damped (1: just enough that it never goes too far). */
-const UP = { stiff: 17, damp: 0.22 };
+const UP = { stiff: 25, damp: 0.35 };
 const DOWN = { stiff: 15, damp: 0.45 };
 const PRESS = { stiff: 32, damp: 1 };
 const PRESSED = 0.35; // how far up it is while it is pressed
