@@ -27,6 +27,19 @@
     carried = transition = undefined;
   }
 
+  /** Waits for the welcome to have come in (`data-held`: see pages/index.astro): starting WebGL and building the scenes would make that stutter. */
+  async function opened(root: HTMLElement) {
+    const held = root.querySelector("[data-held]");
+    if (!held) return;
+    await new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        watch.disconnect();
+        resolve();
+      });
+      watch.observe(held, { attributeFilter: ["data-held"] });
+    });
+  }
+
   const find = () => document.querySelector<HTMLElement>("[data-stage]");
 
   // Between a project's page and the home page its model moves from its place on the one to its place on the other. The one that is
@@ -56,6 +69,7 @@
     if (!root || running) return;
     const mine = ++visit;
     stage ??= await import("../game/stage").catch(() => undefined);
+    await opened(root);
     if (mine !== visit || running) return;
     if (stage) start(root);
     else root.classList.add("no-webgl");

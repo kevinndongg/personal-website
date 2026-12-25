@@ -25,7 +25,7 @@ import type { PowerPlayCycle, PowerPlayPick, PowerPlayPlace } from "./scenes";
 
 const CRUISE = 14; // px/s as the robot passes the middle of the tile on its way to a pole, and from there it creeps
 const LIFT_OVER = 1.5; // how much higher than its final height the arm swings out over a pole, and then lowers
-const STOW = 3.4; // the slides all the way down (the carriage's foot on the chassis)
+export const STOW = 3.4; // the slides all the way down (the carriage's foot on the chassis)
 const HALF_TILE = 10;
 const GONE = 14; // how far (px) the robot has driven from a stop before the cone it leaves there changes (a placed one shrinks, a taken one is replaced)
 

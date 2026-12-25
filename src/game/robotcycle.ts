@@ -365,7 +365,7 @@ export function attachCycle(model: Group, cfg: RobotCycle) {
     model.rotation.y = -at.h;
 
     spinning += ((ph.spin ? 1 : 0) - spinning) * (1 - Math.exp(-dt * 6));
-    spin += dt * SPIN_RATE * spinning;
+    spin -= dt * SPIN_RATE * spinning;
     const pose = model.userData.pose as ((p: RobotPose) => void) | undefined;
     pose?.({
       ...(t < INTRO ? mix(STOWED, armAt(ph, e, u, k), smooth(t / INTRO)) : armAt(ph, e, u, k)), // (the very first moments: the arm comes out from its folded pose, as it does on the way in later)

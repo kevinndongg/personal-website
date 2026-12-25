@@ -5,6 +5,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import PhotoViewer from "../components/PhotoViewer.astro";
 import Stage from "../components/Stage.astro";
 import portrait from "../assets/about-me.jpg";
+import boxes from "../assets/vehicles/boxes.json";
+import pickup from "../assets/vehicles/pickup.json";
+import { BLADES, LINKS, MOVERS, SPOTS, TRACKS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
+import type { VehicleId } from "../game/vehicles";
 import { contactLinks } from "../lib/contact";
 import { sortPhotos } from "../lib/photos";
 import { withBase } from "../lib/url";
@@ -12,12 +16,59 @@ import { withBase } from "../lib/url";
 const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
 const photos = sortPhotos(await getCollection("photos"));
 
-// the vehicles round the welcome, each a link to its project (game/stage.ts puts the links over them)
-const vehicles = [
+// the vehicles round the welcome, each a link to its project
+const vehicles: { id: VehicleId; project: string; label: string }[] = [
   { id: "car", project: "cmu-racing", label: "Carnegie Mellon Racing" },
   { id: "drone", project: "uav-obstacle-detection", label: "UAV Safe Landing" },
   { id: "robots", project: "ftc", label: "FIRST Tech Challenge" },
 ];
+
+/** The spot something goes by, and its box from there (in units), for the styles of `.vehicles`. */
+const at = (id: VehicleId, box: { x: number; y: number; w: number; h: number }) => {
+  const { wide, narrow } = SPOTS[id];
+  return { "--wide-u": wide.u, "--wide-v": wide.v, "--narrow-u": narrow.u, "--narrow-v": narrow.v, "--x": box.x, "--y": box.y, "--w": box.w, "--h": box.h };
+};
+
+const over = (id: VehicleId) => {
+  const { up, hw, hh } = LINKS[id];
+  return at(id, { x: -hw, y: -up * Math.cos(WELCOME_TILT) - hh, w: 2 * hw, h: 2 * hh });
+};
+
+// their pictures (made by scripts/render-vehicles.mjs), the shadows under all of them
+const arrival = (m: (typeof MOVERS)[number]) => ({
+  "--from-x": m.from.x,
+  "--from-y": m.from.z * Math.sin(WELCOME_TILT),
+  "--past": m.past / VIEW_H,
+  "--delay": `${m.delay}s`,
+  "--seconds": `${m.seconds}s`,
+});
+
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/vehicles/*.webp", { eager: true });
+const file = (name: string) => files[`../assets/vehicles/${name}.webp`].default;
+const PICKER = "into-the-deep"; // (this one picks up a block once it is there: it has a picture from before, and its shadow is in them)
+const pictures = ["-shadow", ""].flatMap((part) =>
+  MOVERS.filter((m) => m.name !== PICKER || !part).map((m) => {
+    const name = `${m.name}${part}` as keyof typeof boxes;
+    return {
+      of: m.name,
+      image: file(name),
+      style: { ...at(m.spot, boxes[name]), ...arrival(m) },
+    };
+  })
+);
+
+// the drone's blades, which go with its picture
+const drone = MOVERS.find((m) => m.name === "drone")!;
+const blades = BLADES.map((b) => ({
+  style: { ...at("drone", { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h }), ...arrival(drone) },
+  turn: { "--angle": `${b.angle}rad`, "--turns": b.turns },
+}));
+
+// the car's tire tracks: flat on the ground, which is seen at a slant
+const car = MOVERS.find((m) => m.name === "car")!;
+const ground = `transform: scaleY(${Math.sin(WELCOME_TILT)}) rotate(${TRACKS.heading}rad)`;
+// (one for each wheel: where the rear ones go over those of the front ones, they are twice as dark)
+const tracks = TRACKS.ends.flatMap((end) => [-1, 1].map((side) => ({ "--end": end, "--side": side * TRACKS.z - TRACKS.width / 2, "--wide": TRACKS.width })));
 
 const skills = [
   { label: "Languages", items: ["Python", "C/C++", "Java", "JavaScript", "HTML/CSS"] },
@@ -30,14 +81,44 @@ const skills = [
 <BaseLayout title="Kevin Dong">
   <main>
     <Stage>
-      <header class="welcome" data-scene="welcome">
-        {
-          vehicles.map((v) => (
-            <a class="vehicle" data-vehicle={v.id} href={`#${v.project}`} hidden>
-              <span class="pill">{v.label}</span>
-            </a>
-          ))
-        }
+      <header class="welcome" data-scene="welcome" data-held>
+        <div class="vehicles">
+          <div class="tracks" aria-hidden="true" style={{ ...at("car", { x: 0, y: 0, w: 0, h: 0 }), ...arrival(car) }}>
+            <div class="ground" style={ground}>
+              {tracks.map((t) => <div class="track" style={t} />)}
+            </div>
+          </div>
+          {
+            pictures.map((p) => (
+              <>
+                {p.of === PICKER && (
+                  <>
+                    <img class="picture before" src={file(`${PICKER}-ready`).src} alt="" style={p.style} />
+                    <canvas class="pickup" aria-hidden="true" width={p.image.width} height={p.image.height} style={p.style} data-src={file("pickup").src} data-frames={JSON.stringify(pickup)} />
+                  </>
+                )}
+                <img class:list={["picture", { after: p.of === PICKER }]} data-of={p.of} src={p.image.src} alt="" style={p.style} />
+                {p.of === PICKER && <img class="block" src={file("block").src} alt="" style={at("robots", boxes.block)} /> /* (in front of the robots) */}
+              </>
+            ))
+          }
+          {
+            blades.map((b) => (
+              <div class="picture" data-of="drone" aria-hidden="true" style={b.style}>
+                <div class="rotor" style={`transform: scaleY(${Math.sin(WELCOME_TILT)})`}>
+                  <div class="blade" style={b.turn} />
+                </div>
+              </div>
+            ))
+          }
+          {
+            vehicles.map((v) => (
+              <a class="vehicle" href={`#${v.project}`} style={over(v.id)}>
+                <span class="pill">{v.label}</span>
+              </a>
+            ))
+          }
+        </div>
         {/* The opening, only where the site is opened at the top of this page: not on the way back from another page (the router has the
             document loaded by then), nor where the browser goes back to a place further down. */}
         <script is:inline>
@@ -48,7 +129,7 @@ const skills = [
             performance.getEntriesByType("navigation")[0]?.type !== "back_forward" &&
             !matchMedia("(prefers-reduced-motion: reduce)").matches
           ) {
-            Object.assign(document.currentScript.parentElement.dataset, { words: "wait", photo: "wait", held: "" });
+            Object.assign(document.currentScript.parentElement.dataset, { words: "wait", photo: "wait" });
           }
         </script>
         <div class="intro">
@@ -75,21 +156,25 @@ const skills = [
             <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
           </div>
         </div>
-        {/* The words come in with their font, the photo with or after them once it has loaded, and the vehicles (`held`: game/stage.ts)
-            after the words. Nothing is waited for longer than the limits here. */}
+        {/* The words come in with their font, the photo with or after them once it has loaded, and the vehicles set off with the words once
+            their pictures have loaded. Nothing is waited for longer than the limits here. */}
         <script is:inline>
           {
             const welcome = document.currentScript.parentElement;
+            const vehicles = welcome.querySelector(".vehicles");
+            const within = (ms, ready) => Promise.race([Promise.allSettled(ready), new Promise((done) => setTimeout(done, ms))]);
+            let words = Promise.resolve();
             if (welcome.dataset.words === "wait") {
-              const within = (ms, ready) => Promise.race([ready.catch(() => {}), new Promise((done) => setTimeout(done, ms))]);
               const fonts = ['400 1em "Goudy Bookletter 1911"', "500 1em Figtree", "600 1em Figtree"];
-              const photo = within(4000, welcome.querySelector(".portrait img").decode());
-              within(800, Promise.all(fonts.map((f) => document.fonts.load(f)))).then(() => {
+              const photo = within(4000, [welcome.querySelector(".portrait img").decode()]);
+              words = within(800, fonts.map((f) => document.fonts.load(f))).then(() => {
                 welcome.dataset.words = "in";
-                setTimeout(() => delete welcome.dataset.held, 400);
                 photo.then(() => (welcome.dataset.photo = "in"));
               });
             }
+            vehicles.dataset.wait = "";
+            const pictures = within(4000, [...vehicles.querySelectorAll("img")].map((img) => img.decode()));
+            Promise.all([words, pictures]).then(() => delete vehicles.dataset.wait);
           }
         </script>
         <a class="more" href="#projects" aria-label="Scroll to projects">
@@ -180,17 +265,94 @@ const skills = [
     { rootMargin: "-50% 0px 0px 0px" }
   );
 
+  /**
+   * Holds the 3D scenes back (`data-held`: components/Stage.astro) while the welcome comes in, as starting them would make that stutter.
+   * Unless the page is scrolled: then they are needed. Once the vehicles are in their places (`data-arrived`) the arrow comes up.
+   */
+  function comeIn(welcome: HTMLElement) {
+    const release = () => {
+      removeEventListener("scroll", release);
+      delete welcome.dataset.held;
+    };
+    addEventListener("scroll", release, { passive: true });
+    if (scrollY > 0) release();
+    const driving = welcome.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.animationName.includes("drive-in"));
+    const pickup = driving.length ? loadPickup(welcome) : undefined; // (they are there already, or do not move)
+    void Promise.allSettled(driving.map((a) => a.finished))
+      .then(() => pickup)
+      .then((play) => play?.())
+      .catch(() => {}) // (without its frames, it just has the block)
+      .then(() => {
+        welcome.dataset.picked = welcome.dataset.arrived = "";
+        delete welcome.dataset.picking;
+        release();
+      });
+  }
+
+  /**
+   * Fetches the frames of the robot picking up the block (made by scripts/render-vehicles.mjs), and gives what plays them. Of each
+   * they have only the tiles that are not as in the one before.
+   */
+  async function loadPickup(welcome: HTMLElement) {
+    const canvas = welcome.querySelector<HTMLCanvasElement>(".pickup")!;
+    const before = welcome.querySelector<HTMLImageElement>(".before")!;
+    const { fps, tile, edge, across, columns, tiles } = JSON.parse(canvas.dataset.frames!) as Record<"fps" | "tile" | "edge" | "across" | "columns", number> & { tiles: number[][] };
+    const cell = tile + 2 * edge; // (a tile in the sheet has some of what is round it at its edges, which is not drawn)
+    const response = await fetch(canvas.dataset.src!, { signal: AbortSignal.timeout(10_000) }); // (the arrow and the 3D scenes wait for this)
+    if (!response.ok) throw new Error(`no pickup: ${response.status}`);
+    const sheet = await createImageBitmap(await response.blob());
+    await before.decode();
+    const picture = canvas.getContext("2d")!;
+    picture.drawImage(before, 0, 0);
+
+    return () =>
+      new Promise<void>((resolve) => {
+        const began = performance.now();
+        let drawn = 0; // frames
+        let from = 0; // where in the sheet the next tile is
+        const step = (now: number) => {
+          if (!canvas.isConnected) return resolve();
+          const due = Math.min(tiles.length, 1 + Math.max(0, Math.floor(((now - began) / 1000) * fps)));
+          for (; drawn < due; drawn++) {
+            for (const k of tiles[drawn]) {
+              const [x, y] = [(k % across) * tile, Math.floor(k / across) * tile];
+              picture.clearRect(x, y, tile, tile);
+              picture.drawImage(sheet, (from % columns) * cell + edge, Math.floor(from / columns) * cell + edge, tile, tile, x, y, tile, tile);
+              from++;
+            }
+          }
+          welcome.dataset.picking = "";
+          if (drawn < tiles.length) requestAnimationFrame(step);
+          else requestAnimationFrame(() => resolve());
+        };
+        requestAnimationFrame(step);
+      });
+  }
+
+  let shown = false; // whether the welcome has been on screen since the site was opened
+
   document.addEventListener("astro:page-load", () => {
     passing.disconnect();
-    const welcome = document.querySelector(".welcome");
-    if (welcome) passing.observe(welcome);
+    const welcome = document.querySelector<HTMLElement>(".welcome");
+    if (!welcome) return;
+    passing.observe(welcome);
+    shown = true;
+    comeIn(welcome);
+  });
+
+  // Back from another page, everything is there already.
+  document.addEventListener("astro:before-swap", (e) => {
+    const welcome = shown && e.newDocument.querySelector<HTMLElement>(".welcome");
+    if (!welcome) return;
+    welcome.dataset.there = welcome.dataset.arrived = "";
+    delete welcome.dataset.held;
   });
 </script>
 
 <style>
   /*
     The welcome: the name at the left with the car under it, the photo in the middle, the drone and the robots at the right. The
-    vehicles stand at shares of the window (game/welcome.ts), so what is placed between them goes by shares of it too.
+    vehicles stand at shares of the window (game/vehicles.ts), so what is placed between them goes by shares of it too.
   */
   .welcome {
     position: relative;
@@ -272,19 +434,21 @@ const skills = [
   */
   .welcome[data-words="wait"] h1 {
     filter: opacity(0);
+    will-change: filter;
   }
 
   .welcome[data-words="wait"] :is(.line, ul),
   .welcome[data-photo="wait"] .portrait {
     opacity: 0;
+    will-change: opacity, transform;
   }
 
   .welcome[data-words="in"] h1 {
-    animation: name-in 600ms ease-out backwards;
+    animation: name-in 900ms cubic-bezier(0.33, 0, 0.3, 1) backwards;
   }
 
   .welcome[data-words="in"] :is(.line, ul) {
-    animation: rise-in 600ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--after) backwards;
+    animation: rise-in 800ms cubic-bezier(0.25, 0.5, 0.3, 1) var(--after) backwards;
   }
 
   .welcome ul {
@@ -292,11 +456,7 @@ const skills = [
   }
 
   .welcome[data-photo="in"] .portrait {
-    animation: fade-in 700ms ease-out 100ms backwards;
-  }
-
-  .welcome[data-photo="in"] .portrait img {
-    animation: settle 800ms cubic-bezier(0.2, 0.8, 0.3, 1) 100ms backwards;
+    animation: fade-in 900ms cubic-bezier(0.33, 0, 0.3, 1) 100ms backwards;
   }
 
   @keyframes name-in {
@@ -321,23 +481,146 @@ const skills = [
     }
   }
 
-  @keyframes settle {
+  /*
+    The vehicles, behind the words: each picture and link stands in its box from its spot, in units (game/vehicles.ts). The pictures
+    drive in from outside the window. The browser does that by itself, with no 3D, so it runs smoothly from the start.
+  */
+  .vehicles {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    container-type: size;
+  }
+
+  .vehicles > * {
+    /* (a view unit is 1/240 of the height; everything is smaller on a small window: `k` in game/welcome.ts) */
+    --unit: min(1.1 * 100cqh / 240, max(0.42 * 100cqh / 240, 100cqw / 430));
+    --u: var(--wide-u);
+    --v: var(--wide-v);
+    position: absolute;
+    left: calc(var(--u) * 100cqw + var(--x) * var(--unit));
+    top: calc(var(--v) * 100cqh + var(--y) * var(--unit));
+    width: calc(var(--w) * var(--unit));
+    height: calc(var(--h) * var(--unit));
+  }
+
+  .picture {
+    max-width: none;
+    animation: drive-in var(--seconds) cubic-bezier(0.333, 1, 0.667, 1) var(--delay) backwards;
+  }
+
+  /* (lies there from the start, and comes in with the words) */
+  .block {
+    max-width: none;
+    animation: fade-in 900ms cubic-bezier(0.33, 0, 0.3, 1) 100ms backwards;
+  }
+
+  .vehicles[data-wait] :is(.picture, .block) {
+    animation-play-state: paused;
+  }
+
+  /* The robot before it picks up the block, as it does (`data-picking`: see the script), and after. */
+  .pickup,
+  .after,
+  .welcome[data-picking] :is(.before, .block),
+  .welcome:is([data-picked], [data-there]) :is(.before, .block, .pickup) {
+    visibility: hidden;
+  }
+
+  .welcome[data-picking] .pickup,
+  .welcome:is([data-picked], [data-there]) .after {
+    visibility: visible;
+  }
+
+  /* (back from another page they are there already) */
+  .welcome[data-there] :is(.picture, .block) {
+    animation: none;
+  }
+
+  /* (the live one has taken its place: game/stage.ts) */
+  .welcome[data-live] .picture[data-of="drone"] {
+    visibility: hidden;
+  }
+
+  /* (a turn in the plane of the ground, which is seen at a slant; the color, how faint and how fast are those of the live one: `calmProps`
+     in game/uavmodels.ts) */
+  .rotor,
+  .blade {
+    height: 100%;
+  }
+
+  .blade {
+    background: rgb(27 27 34 / 0.14);
+    transform: rotate(var(--angle));
+    animation: turn 1.25664s linear infinite;
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(calc(var(--angle) + var(--turns) * 360deg));
+    }
+  }
+
+  /*
+    The tracks behind the car's wheels, which fade once it has stopped. Each is as long as the car's way in, and grows from where
+    that starts with the same easing, so that its end stays under the wheel.
+  */
+  .ground {
+    transform-origin: 0 0;
+  }
+
+  .track {
+    --way: calc(50cqw + var(--past) * 100cqh);
+    position: absolute;
+    left: calc(var(--end) * var(--unit) - var(--way));
+    top: calc(var(--side) * var(--unit));
+    width: var(--way);
+    height: calc(var(--wide) * var(--unit));
+    background: linear-gradient(transparent, rgb(27 27 34 / 0.12) 15% 85%, transparent);
+    transform-origin: 0 50%;
+    opacity: 0;
+    animation:
+      lay-track var(--seconds) cubic-bezier(0.333, 1, 0.667, 1) var(--delay) backwards,
+      fade-track calc(var(--delay) + var(--seconds) + 2s) linear;
+  }
+
+  .vehicles[data-wait] .track {
+    animation-play-state: paused;
+  }
+
+  .welcome[data-there] .tracks {
+    display: none;
+  }
+
+  @keyframes lay-track {
     from {
-      transform: scale(1.03);
+      transform: scaleX(0);
+    }
+  }
+
+  /* (there until 0.5 s after it has stopped, then gone in 1.5 s) */
+  @keyframes fade-track {
+    0%,
+    64% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes drive-in {
+    from {
+      transform: translate(calc(var(--from-x) * (50cqw + var(--past) * 100cqh)), calc(var(--from-y) * (50cqw + var(--past) * 100cqh)));
     }
   }
 
   .vehicle {
-    position: absolute;
     display: flex;
     align-items: flex-end;
     justify-content: center;
     border-radius: 24px;
     pointer-events: auto;
-  }
-
-  .vehicle[hidden] {
-    display: none;
   }
 
   /* the name of what a click goes to, which comes up under the pointer */
@@ -375,7 +658,7 @@ const skills = [
     text-decoration: none;
   }
 
-  /* the hint that there is more below: it comes up once the vehicles are in their places (game/stage.ts), or at once if there are none */
+  /* the hint that there is more below: it comes up once the vehicles are in their places (see the script) */
   .more {
     position: absolute;
     bottom: 12px;
@@ -394,8 +677,7 @@ const skills = [
     transition: opacity 500ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.3, 1), color var(--transition-fast);
   }
 
-  .welcome[data-arrived] .more,
-  :global(.no-webgl) .more {
+  .welcome[data-arrived] .more {
     visibility: visible;
     opacity: 1;
     transform: none;
@@ -430,6 +712,25 @@ const skills = [
   @media (prefers-reduced-motion: reduce) {
     .pill {
       transition: none;
+    }
+
+    .picture,
+    .block,
+    .blade {
+      animation: none;
+    }
+
+    .tracks {
+      display: none;
+    }
+
+    .before,
+    .block {
+      visibility: hidden;
+    }
+
+    .after {
+      visibility: visible;
     }
 
     .more {
@@ -526,8 +827,13 @@ const skills = [
   }
 
   /* taller than wide: the photo beside the drone, the words under it, the car and the robots at the foot (kept in step with
-     `narrow` in game/welcome.ts) */
+     NARROW in game/vehicles.ts) */
   @media (max-width: 599px), (max-aspect-ratio: 1/1) {
+    .vehicles > * {
+      --u: var(--narrow-u);
+      --v: var(--narrow-v);
+    }
+
     .welcome {
       padding-top: calc(var(--nav-height) + 3svh);
     }

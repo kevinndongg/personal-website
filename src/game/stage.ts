@@ -11,7 +11,8 @@
 // In the page:
 //   <div data-stage>
 //     <div class="view"></div> (where the canvases go)
-//     <section data-scene="welcome"> ...links to the vehicles: <a data-vehicle="car">... </section>
+//     <section data-scene="welcome" data-arrived>...</section> (without `data-arrived` its vehicles are still coming in, as pictures;
+//       it gets `data-live` once the live drone is there in place of the drone's: see pages/index.astro)
 //     <section data-scene="(a project's id)"> <div data-frame> <a data-open>(over its model)</a> </div> ...text...
 //       <button data-lap>(sends its car round)</button> </section>
 //     <section data-scene="camera"> <div data-frame> ...buttons over its controls: <button data-part="lever">... </div> ... </section>
@@ -40,8 +41,9 @@ import { stepLift } from "./spring";
 import type { Lift } from "./spring";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
-import { VIEW_H, buildWelcome } from "./welcome";
-import type { VehicleId, Welcome } from "./welcome";
+import { VIEW_H, WELCOME_TILT } from "./vehicles";
+import { buildWelcome } from "./welcome";
+import type { Welcome } from "./welcome";
 
 // (not in every browser yet, nor in TypeScript's own types)
 declare const ViewTimeline: new (options: { subject: Element; axis: string }) => AnimationTimeline;
@@ -51,7 +53,6 @@ ColorManagement.enabled = false;
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const TILT = deg(48); // how far above the horizon a scene is seen from
-const WELCOME_TILT = deg(40);
 /** A scene is seen a little from the right, and turns as its section scrolls through the window. */
 const YAW = deg(17);
 const YAW_SWEEP = deg(20);
@@ -321,7 +322,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     drawnOff: NaN,
     late: false,
   }));
-  const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
 
   let width = 1; // the stage, in css px
   let tall = 1; // the window, without its scrollbar
@@ -385,13 +385,18 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   const center = new Vector3();
 
   function drawWelcome(d: Placed, welcome: Welcome, time: number, dt: number) {
+    if (time === 0 && d.panel.el.dataset.live === undefined) {
+      // (its blades go on from where the page has turned those of its picture)
+      const turning = d.panel.el.querySelector(".blade")?.getAnimations()[0];
+      dt = Number(turning?.currentTime ?? 0) / 1000;
+    }
     welcome.update(time, dt, reduceMotion);
-    if (reduceMotion || time >= welcome.arrived) d.panel.el.dataset.arrived = ""; // (the page then shows its arrow)
     const upp = VIEW_H / d.h;
     center.set(0, 0, 0);
     aim(center, 0, WELCOME_TILT, upp, d.x, d.y, d.pw / ratio, d.ph / ratio);
     light(center, Math.hypot(d.w * upp, VIEW_H / Math.sin(WELCOME_TILT)) / 2 + 40);
     render(welcome.group);
+    d.panel.el.dataset.live = "";
   }
 
   /** How far a scene is turned (-1..1): it goes by where its section is, but for one that is still on its way from another page. */
@@ -509,7 +514,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       rise(panel, built, dt);
       drawTile(d, built.tile!, built.time);
     }
-    if (!("held" in panel.el.dataset)) built.time += dt; // (the vehicles wait for the words: see pages/index.astro)
+    built.time += dt;
     panel.drawnOff = d.off;
 
     const to = panel.picture.canvas;
@@ -576,7 +581,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const all = measure();
     if (drivenAt === now) drive(all);
     else if (driven && now - drivenAt >= STILL) letGo();
-    const placed = all.filter((d) => d.panel.built && d.w > 0);
+    const placed = all.filter((d) => d.panel.built && d.w > 0 && !(d.panel.built.welcome && d.panel.el.dataset.arrived === undefined));
     const seen = placed.filter((d) => d.seen);
 
     // (Looked up here as the page scrolls: a browser says late, or only once it stands still, that something has come under the pointer.)
@@ -689,32 +694,15 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     screen = parseFloat(getComputedStyle(holder).minHeight) || innerHeight; // (100vh: see global.css)
     const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * screen)));
     ratio = Math.max(Math.min(1, full), full * mine.detail);
-    placeVehicles();
+    placeDrone();
     hold();
   }
 
-  /** Lays the welcome out for this window, and puts the page's links over the vehicles. */
-  function placeVehicles() {
+  /** Lays the welcome out for this window. */
+  function placeDrone() {
     const panel = panels.find((p) => p.id === "welcome");
-    const welcome = panel?.built?.welcome;
-    if (!welcome) return;
-    const w = panel.frame.clientWidth;
-    const h = panel.frame.clientHeight;
-    const ppu = h / VIEW_H; // css px a view unit
-    const sin = Math.sin(WELCOME_TILT);
-    welcome.layout(w / ppu, 1 / sin);
-    const spots = welcome.links();
-    for (const el of vehicleLinks) {
-      const s = spots[el.dataset.vehicle as VehicleId];
-      if (!s) continue;
-      Object.assign(el.style, {
-        left: `${w / 2 + (s.x - s.hw) * ppu}px`,
-        top: `${h / 2 + (s.z * sin - s.y * Math.cos(WELCOME_TILT) - s.hh) * ppu}px`,
-        width: `${2 * s.hw * ppu}px`,
-        height: `${2 * s.hh * ppu}px`,
-      });
-      el.hidden = false;
-    }
+    const { clientWidth: w, clientHeight: h } = panel?.frame ?? {};
+    if (w && h) panel?.built?.welcome?.layout((w / h) * VIEW_H, 1 / Math.sin(WELCOME_TILT));
   }
 
   const observer = new ResizeObserver(resize);
@@ -723,7 +711,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   /** Puts a scene that can be drawn in its section. */
   function settle(panel: Panel, built: Built) {
     panel.built = built;
-    if (built.welcome) placeVehicles();
+    if (built.welcome) placeDrone();
     const { tile } = built;
     if (!tile) return;
     if (panel.lap && tile.drive && !reduceMotion) {
