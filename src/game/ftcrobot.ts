@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, TorusGeometry, Vector3 } from "three";
+import { ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { markMoving } from "./bake";
 import { box, canvasOf, cyl, fillRect, mesh, nearestTexture, toon } from "./models";
 
@@ -53,7 +53,7 @@ export interface ArmPose {
 
 /** What `userData.pose` is given each frame. */
 export interface RobotPose extends ArmPose {
-  spin: number; // the paddle wheel's angle
+  spin: number; // the intake wheel's angle (it takes a sample in as this goes down)
   carrying: boolean; // a sample on the scoop
   carryColor: string; // and its colour
   /** 0..1: how far a sample that has just been picked up has rolled back along the scoop (0 at its tip, 1 in its place). */
@@ -115,6 +115,15 @@ function wheel(x: number, z: number): Group {
   g.position.set(x, 1.65, z);
   return g;
 }
+
+/** A flat plate `t` thick with this outline (x, y), its middle at `z`. */
+function plate(color: string, outline: [number, number][], t: number, z: number): Mesh {
+  const geometry = new ExtrudeGeometry(new Shape(outline.map(([x, y]) => new Vector2(x, y))), { depth: t, bevelEnabled: false });
+  return mesh(geometry, toon(color), 0, 0, z - t / 2);
+}
+
+/** Where the intake wheel is on the head (from the wrist), and how far its fingers reach. They bend over the sample under them. */
+const WHEEL = { x: 2.6, y: -0.75, reach: 1.7 } as const;
 
 export function robotModel(): Group {
   const g = new Group();
@@ -186,28 +195,60 @@ export function robotModel(): Group {
     stages.push(stage);
     parent = stage;
   }
+  for (const s of [-1, 1]) parent.add(plate(BLACK, [[ARM.base - 1.7, 0.5], [ARM.base - 0.2, 0.6], [ARM.base + 0.45, 0.3], [ARM.base + 0.45, -0.4], [ARM.base - 0.3, -0.7], [ARM.base - 1.7, -0.5]], 0.2, s * 1.05)); // what the wrist turns in
   const wrist = new Group();
   wrist.position.x = ARM.base;
   parent.add(wrist);
 
-  // the head: a blue housing, the paddle wheel with its black fingers, and the scoop (the blue plate that lies on the floor).
-  // It turns over its own length (`roll`), so that on the way over the top of the robot the scoop keeps its sample on top.
+  // The head, from photos of the real one: a pair of blue plates that go down from the wrist to the scoop, and a pair that reach forward
+  // to the intake wheel, which sits over the scoop. A sample lies across the scoop, held down by the wheel. It turns over its own
+  // length (`roll`), so that on the way over the top of the robot the scoop keeps its sample on top.
   const head = new Group();
   wrist.add(head);
-  head.add(box(2, HEAD.drop + 0.3, 2.6, BLUE, 0, -HEAD.drop + 0.3, 0)); // the housing hangs from the wrist down to the scoop
-  head.add(box(3.8, 0.35, 4.2, BLUE, 2.1, -HEAD.drop, 0)); // the scoop is as wide as a sample is long, since the sample lies across it
-  head.add(box(0.4, 0.2, 0.8, "#bfe9ff", 3.8, -HEAD.drop - 0.2, 0)); // the light under the scoop's tip
-  // The paddle wheel is on one side of the head, low down by the scoop where its fingers sweep a sample up onto it.
+  const LEG: [number, number][] = [[-0.7, 0.55], [0.6, 0.55], [0.9, -0.7], [0.5, -2.2], [1, -HEAD.drop + 0.3], [-0.5, -HEAD.drop + 0.3], [-0.95, -1.7]];
+  const slant = Math.atan2(WHEEL.y, WHEEL.x);
+  const span = Math.hypot(WHEEL.x, WHEEL.y);
+  const drive = new Group(); // along from the wrist to the wheel
+  drive.rotation.z = slant;
+  head.add(drive);
+  for (const s of [-1, 1]) {
+    head.add(plate(BLUE, LEG, 0.3, s * 0.75));
+    drive.add(plate(BLUE, [[-0.4, 0.6], [span - 0.2, 0.55], [span + 0.35, 0.2], [span + 0.35, -0.2], [span - 0.2, -0.55], [-0.4, -0.6]], 0.25, s * 0.5));
+    const ball = mesh(new SphereGeometry(0.4, 10, 8), toon(SILVER), -0.3, -HEAD.drop + 0.2, s * 0.75); // it rolls on the floor on these
+    head.add(ball);
+  }
+  head.add(box(0.9, 0.5, 1.4, BLACK, -0.1, -0.9, 0)); // what holds the plates apart
+  head.add(box(0.9, 0.5, 1.4, DARK_JOINT, 0, -2.5, 0));
+  head.add(plate(SILVER, [[-0.85, -1.2], [-0.35, -0.8], [0.1, -1.2], [0.1, -2.1], [-0.35, -2.5], [-0.85, -2.1]], 0.1, 0.95)); // the bright plate on its side
+  // the scoop: a tongue that comes to a blunt point
+  const tongue = plate(BLUE, [[-0.6, -1.1], [0.4, -1.5], [2.7, -1.5], [3.9, -0.6], [3.9, 0.6], [2.7, 1.5], [0.4, 1.5], [-0.6, 1.1]], 0.35, 0);
+  tongue.rotation.x = Math.PI / 2;
+  tongue.position.set(0, -HEAD.drop + 0.35, 0); // (its top)
+  head.add(tongue);
+  head.add(box(0.4, 0.15, 0.8, "#bfe9ff", 3.4, -HEAD.drop - 0.12, 0)); // the light under its tip
+  // the belt down the outside to the wheel's pulley
+  drive.add(plate(BLACK, [[-0.55, 0.4], [-0.2, 0.55], [span, 0.95], [span + 0.65, 0.7], [span + 0.95, 0], [span + 0.65, -0.7], [span, -0.95], [-0.2, -0.55], [-0.55, -0.4]], 0.25, 1.05));
+  const across = (r: number, len: number, color: string, x: number, y: number, z: number) => {
+    const c = cyl(r, r, len, color, 0, 0, 0, 16);
+    c.rotation.x = Math.PI / 2;
+    c.position.set(x, y, z);
+    return c;
+  };
+  head.add(across(0.38, 0.35, SILVER, 0, 0, 1.1));
+  // the wheel, with long soft fingers that end in a crossbar, between its plates; its pulley turns with it
   const paddle = new Group();
-  paddle.position.set(0.9, -HEAD.drop + 1.5, 1.6);
-  const hubMesh = cyl(0.6, 0.6, 0.6, SILVER, 0, 0, 0, 8);
-  hubMesh.rotation.x = Math.PI / 2;
-  paddle.add(hubMesh);
+  paddle.position.set(WHEEL.x, WHEEL.y, 0);
+  paddle.add(across(0.55, 0.7, BLACK, 0, 0, 0));
+  paddle.add(across(0.8, 0.35, SILVER, 0, 0, 1.12));
+  for (const a of [0, 1, 2, 3]) paddle.add(across(0.14, 0.38, DARK_JOINT, 0.45 * Math.cos((a * Math.PI) / 2), 0.45 * Math.sin((a * Math.PI) / 2), 1.12)); // (the holes in it)
+  const fingers: Group[] = [];
   for (let i = 0; i < 6; i++) {
     const finger = new Group(); // each finger points out from the hub at its own angle
     finger.rotation.z = (i * Math.PI) / 3;
-    finger.add(box(0.35, 1, 0.5, "#111114", 0, 0.3, 0));
+    finger.add(box(0.32, WHEEL.reach - 0.55, 0.6, BLACK, 0, 0.4, 0));
+    finger.add(box(0.75, 0.28, 0.6, BLACK, 0, WHEEL.reach - 0.28, 0));
     paddle.add(finger);
+    fingers.push(finger);
   }
   head.add(paddle);
   const sample = box(3.8, 1.6, 1.6, YELLOW, 2.4, -HEAD.drop + 0.35, 0); // the sample on the scoop
@@ -221,17 +262,20 @@ export function robotModel(): Group {
     wrist.rotation.z = p.head - p.pitch;
     head.rotation.x = p.roll;
     paddle.rotation.z = p.spin;
+    // (a finger over a sample gives way: it only reaches down to the top of it)
+    const room = WHEEL.y - (-HEAD.drop + 1.95);
+    fingers.forEach((finger, i) => {
+      const a = p.spin + (i * Math.PI) / 3 + Math.PI / 2;
+      const y = Math.sin(a);
+      const press = p.carrying && p.slide > 0.5 && y < -0.35;
+      finger.scale.y = press ? Math.min(1, room / -y / WHEEL.reach) : 1;
+    });
     sample.visible = p.carrying;
     sample.material = toon(p.carryColor);
-    // The sample always lies across the head (its long side along the robot's width, left to right), whether it is on the
-    // scoop being rolled up or tipped out, or carried. How folded up the head is: 1 with the scoop standing upright at the
-    // front of the arm, 0 with it level, pointing either way. With the scoop on end a sample lying on it would stand on end
-    // too, so as the head folds the sample moves across onto the top of the head's housing instead, lying flat against the
-    // scoop, as it does in the photos of the arm standing upright with a sample on top.
-    const fold = Math.max(0, 1 - Math.abs(p.head - Math.PI / 2) / (Math.PI / 2)) * Math.max(0, 1 - p.roll / Math.PI);
-    const onScoop = 4.6 - 2.2 * p.slide; // from the scoop's tip back to where it rests
-    sample.position.x = onScoop + (1.8 - onScoop) * fold;
-    sample.position.y = -HEAD.drop + 1.15 + (-2.55 - (-HEAD.drop + 1.15)) * fold;
+    // The sample always lies across the head (its long side along the robot's width, left to right), on the scoop and under the wheel,
+    // which keeps it there however the head is turned.
+    sample.position.x = 4.6 - 2.2 * p.slide; // from the scoop's tip back to where it rests
+    sample.position.y = -HEAD.drop + 1.15;
     sample.rotation.y = Math.PI / 2;
   };
   g.userData.pose = pose;
@@ -245,6 +289,6 @@ export function robotModel(): Group {
     return { pos, quat };
   };
   pose({ ...STOWED, spin: 0, carrying: false, carryColor: YELLOW, slide: 1 });
-  markMoving(g, shoulder, ...stages, wrist, head, paddle, sample);
+  markMoving(g, shoulder, ...stages, wrist, head, paddle, ...fingers, sample);
   return g;
 }
