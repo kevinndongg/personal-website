@@ -51,6 +51,7 @@ const projects = defineCollection({
       role: z.string().optional(),
       dateRange: z.string().optional(),
       organization: z.string().optional(),
+      advisor: z.string().optional(),
       // the project's screen on the home page: a headline, a sentence or two, and one result
       headline: z.string(),
       hook: z.string(),
