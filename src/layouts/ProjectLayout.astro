@@ -86,6 +86,11 @@ const next = all[(all.findIndex((p) => p.id === project.id) + 1) % all.length];
     color: var(--color-text-muted);
   }
 
+  .back:hover,
+  .next:hover {
+    color: var(--color-accent);
+  }
+
   h1 {
     font-size: clamp(2.1rem, 3.8vw, 3.5rem);
     text-wrap: balance;
@@ -96,7 +101,7 @@ const next = all[(all.findIndex((p) => p.id === project.id) + 1) % all.length];
   }
 
   .stat strong {
-    color: var(--color-text);
+    color: var(--color-accent);
   }
 
   .facts,

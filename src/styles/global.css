@@ -85,6 +85,10 @@ a.underlined:hover {
   text-decoration-thickness: 2px;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
 a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--color-accent);
