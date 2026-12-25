@@ -27,7 +27,7 @@
     carried = transition = undefined;
   }
 
-  /** Waits for the welcome to have faded in (pages/index.astro): starting WebGL and building the scenes would make that stutter. */
+  /** Waits for the welcome to have come in (`data-held`: see pages/index.astro): starting WebGL and building the scenes would make that stutter. */
   async function opened(root: HTMLElement) {
     const held = root.querySelector("[data-held]");
     if (!held) return;
