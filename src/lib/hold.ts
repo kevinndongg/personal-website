@@ -10,7 +10,7 @@ export function heldAt(off: number, far: number): number {
   return (Math.sign(off) * far * curve(Math.max(0, Math.abs(off) - HOLD))) / curve(far - HOLD);
 }
 
-const STEPS = 32; // from the edge of the window to where it holds
+const STEPS = 80; // from the edge of the window to where it holds
 
 /**
  * How a model moves against its section so that it seems to settle in the middle of the window, as keyframes over the time a frame
