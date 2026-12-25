@@ -4,8 +4,7 @@
   --color-border: #dddbd4;
   --color-text: #1b1b1f;
   --color-text-muted: #62625f;
-  --color-accent: #b3261e;
-  --color-accent-dim: #b3261e14;
+  --color-accent: #6b3f22;
 
   --font-display: "Figtree", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, sans-serif;
@@ -74,6 +73,20 @@ a {
 
 a:hover {
   text-decoration: underline;
+}
+
+/* a link that only its color would set apart from the text, which brown does not do enough */
+a.underlined {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25em;
+}
+
+a.underlined:hover {
+  text-decoration-thickness: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 a:focus-visible,

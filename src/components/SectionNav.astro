@@ -148,9 +148,14 @@ const isHome = here === home.replace(/\/$/, "");
   }
 
   .name,
-  a:hover,
-  a[aria-current] {
+  .name:hover {
     color: var(--color-text);
+    text-decoration: none;
+  }
+
+  li a:hover,
+  li a[aria-current] {
+    color: var(--color-accent);
     text-decoration: none;
   }
 </style>
