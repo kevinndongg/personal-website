@@ -50,11 +50,11 @@ const { media } = Astro.props;
               <table>
                 <caption>{name}</caption>
                 {[
-                  { when: "Before", value: before },
-                  { when: "After", value: after },
-                ].map(({ when, value }) => (
-                  <tr class={when.toLowerCase()}>
-                    <th scope="row">{when}</th>
+                  { which: "before", label: m.labels[0], value: before },
+                  { which: "after", label: m.labels[1], value: after },
+                ].map(({ which, label, value }) => (
+                  <tr class={which}>
+                    <th scope="row">{label}</th>
                     <td>
                       <div style={`--share: ${value / Math.max(before, after)}`}>
                         <span class="bar" />
@@ -136,9 +136,11 @@ const { media } = Astro.props;
   }
 
   .compare th {
-    width: 4.2em;
+    width: 1px; /* (as narrow as its words) */
+    padding-right: var(--space-4);
     font-weight: 500;
     text-align: left;
+    white-space: nowrap;
     color: var(--color-text-muted);
   }
 

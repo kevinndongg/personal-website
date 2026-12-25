@@ -11,9 +11,9 @@ interface Props {
 }
 
 const { project } = Astro.props;
-const { title, summary, role, organization, location, period, techStack = [], links = {}, cover, stat, lap } = project.data;
+const { title, summary, role, organization, advisor, location, period, techStack = [], links = {}, cover, stat, lap } = project.data;
 
-const facts = [role, organization, [location, period].filter(Boolean).join(" · ")].filter(Boolean);
+const facts = [role, organization, advisor && `Advised by ${advisor}`, [location, period].filter(Boolean).join(" · ")].filter(Boolean);
 const buttons = [
   { label: "Read the paper", href: links.paper },
   { label: "Source code", href: links.repo },

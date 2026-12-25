@@ -39,7 +39,8 @@ const projects = defineCollection({
     // as the media are, but apart from them: the workshop shows those too, and does not know this one
     const compare = z.object({
       type: z.literal("compare").default("compare"),
-      measures: z.array(z.object({ name: z.string(), before: z.number(), after: z.number(), unit: z.string() })),
+      labels: z.tuple([z.string(), z.string()]).default(["Before", "After"]), // what the two bars are
+      measures: z.array(z.object({ name: z.string(), before: z.number(), after: z.number(), unit: z.string().default("") })),
       ...placing,
     });
 
@@ -51,6 +52,7 @@ const projects = defineCollection({
       role: z.string().optional(),
       dateRange: z.string().optional(),
       organization: z.string().optional(),
+      advisor: z.string().optional(),
       // the project's screen on the home page: a headline, a sentence or two, and one result
       headline: z.string(),
       hook: z.string(),
