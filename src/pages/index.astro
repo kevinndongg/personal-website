@@ -77,7 +77,6 @@ const skills = [
     <Stage>
       <header class="welcome" data-scene="welcome" data-held>
         <div class="vehicles">
-          <img class="block" src={file("block").src} alt="" style={at("robots", boxes.block)} />
           {
             pictures.map((p) => (
               <>
@@ -88,6 +87,7 @@ const skills = [
                   </>
                 )}
                 <img class:list={["picture", { after: p.of === PICKER }]} data-of={p.of} src={p.image.src} alt="" style={p.style} />
+                {p.of === PICKER && <img class="block" src={file("block").src} alt="" style={at("robots", boxes.block)} /> /* (in front of the robots) */}
               </>
             ))
           }

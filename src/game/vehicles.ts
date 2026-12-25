@@ -39,7 +39,8 @@ const CAR_HEADING = 0.42;
 export const MOVERS = [
   { name: "car", spot: "car", dx: 0, dz: 0, scale: 2.7, heading: CAR_HEADING, from: { x: -Math.cos(CAR_HEADING), z: -Math.sin(CAR_HEADING) }, past: 60, delay: 0.2, seconds: 2 },
   { name: "power-play", spot: "robots", dx: 1, dz: -11, scale: 3, heading: 2.9, from: { x: 1, z: 0 }, past: 60, delay: 1.3, seconds: 1.8 },
-  { name: "center-stage", spot: "robots", dx: -9, dz: 4, scale: 3, heading: 1.0, from: { x: 1, z: 0 }, past: 60, delay: 1, seconds: 1.8 },
+  // (at a slant, which keeps it clear of the block on the floor; any less, and it would run into the one above)
+  { name: "center-stage", spot: "robots", dx: -9, dz: 4, scale: 3, heading: 1.0, from: { x: 1, z: -0.45 }, past: 60, delay: 1, seconds: 1.8 },
   // (the last one in, with nobody in its way: it then picks up a block, see scripts/render-vehicles.mjs)
   { name: "into-the-deep", spot: "robots", dx: 9, dz: 3, scale: 3, heading: 2.1, from: { x: 1, z: 0 }, past: 60, delay: 1.7, seconds: 1.8 },
   { name: "drone", spot: "drone", dx: 0, dz: 0, scale: DRONE.scale, heading: -DRONE.yaw, from: { x: 1, z: 0 }, past: 80, delay: 0.7, seconds: 2.4 },
