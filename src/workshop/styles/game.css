@@ -74,6 +74,48 @@ html:has(.game) body {
   visibility: visible;
 }
 
+/* back to the main site, in the top left corner: the same paper as the name tags */
+.site-link {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px 0 13px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 999px;
+  box-shadow:
+    0 6px 18px rgba(40, 24, 10, 0.28),
+    0 0 0 1px rgba(59, 42, 32, 0.12);
+  transition:
+    opacity 180ms var(--ease),
+    visibility 180ms,
+    background 120ms;
+}
+
+.site-link:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+.site-link:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+
+/* out of the way of an open card, and of a photo filling the screen */
+.game:has(.backdrop:not([hidden])) .site-link,
+.game:has(.edge-arrow.visible) .site-link {
+  opacity: 0;
+  visibility: hidden;
+}
+
 /*
  * Previous / next at the screen's left and right edges while the photography page is zoomed into one photo (the camera and
  * its controls are off screen then). At the first or last photo the one that would go past it is dimmed, and nudges.

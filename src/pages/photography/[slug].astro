@@ -7,20 +7,21 @@ import { sortPhotos } from "../../lib/photos";
 export async function getStaticPaths() {
   const photos = sortPhotos(await getCollection("photos"));
 
-  const slugs = photos.map((photo) => photo.id);
-
   return photos.map((photo, index) => ({
     params: { slug: photo.id },
     props: {
       photo,
-      slugs,
-      currentIndex: index,
+      number: index + 1,
+      count: photos.length,
+      // (round and round: after the last comes the first)
+      prev: photos.at(index - 1)!,
+      next: photos[(index + 1) % photos.length],
     },
   }));
 }
 
-const { photo, slugs, currentIndex } = Astro.props;
+const { photo, ...place } = Astro.props;
 const exif = await getPhotoExif(photo.id);
 ---
 
-<PhotoLayout photo={photo} exif={exif} slugs={slugs} currentIndex={currentIndex} />
+<PhotoLayout photo={photo} exif={exif} {...place} />
