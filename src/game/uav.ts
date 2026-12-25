@@ -12,11 +12,11 @@ import { createDoor, createUavWorld } from "./uavworld";
 // The camera looks down from the south, so anything tall is drawn further north than it stands (by 0.62 of its height). The buildings are
 // set back and kept low enough for their roofs to stay inside the area.
 //
-//   y  19 ..  37  buildings                                  x   4 .. 122  the row of three, and the pavement with the pad (80, 64)
+//   y  19 ..  37  buildings                                  x   0 .. 122  the row of three, and the pavement with the pad (80, 64)
 //      37 ..  80  pavement (the pedestrian at y = 50)          122 .. 146  the side street
-//      80 .. 124  main road: bike lane (y = 83.5), westbound   146 .. 172  the corner shop and its pavement
+//      80 .. 124  main road: bike lane (y = 83.5), westbound   146 .. 176  the corner shop and its pavement
 //                 lane (y = 94), eastbound lane, parking
-//     126 .. 142  the far pavement
+//     126 .. 144  the far pavement
 
 export const W = 176;
 export const H = 144;
@@ -43,7 +43,7 @@ export function uavScene(ox: number, oy: number): Scene {
   const stroll = route([24, 22], [24, 38], [26, 45], [40, 51], [80, 50], [88, 46], [92.5, 39], [92.5, 22]); // from door to door
   const bikeLane = route([190, 83.5], [-14, 83.5]);
   const carLane = route([192, 94], [-16, 94]);
-  const edges: [number, number] = [ox + 4, ox + W - 4];
+  const edges: [number, number] = [ox, ox + W];
   props.push(
     { sprite: "uav-ped", ...stroll[0], angle: 0, uav: { kind: "walker", world, walker: "ped", path: stroll, doors: [doors.a, doors.c] } },
     { sprite: "uav-cyclist", ...bikeLane[0], angle: 0, uav: { kind: "walker", world, walker: "cyclist", path: bikeLane, clip: edges } },
@@ -99,7 +99,7 @@ export function uavScene(ox: number, oy: number): Scene {
     { sprite: "uav-parked-blue", ...at(128, 51), angle: Math.PI / 2 }
   );
 
-  // ---- the ground: asphalt all over, then the pavements on it, each with its kerb, rounded at the corners of the junction
+  // ---- the ground: the asphalt every scene has is the road; the pavements go on it, out to the edges, each with its kerb, rounded at the corners of the junction
   const decals: Decal[] = [];
   const poly = (colour: string, pts: [number, number][], speckle?: string[]) =>
     decals.push({ kind: "pool", points: pts.map(([x, y]) => at(x, y)), fill: colour, speckle });
@@ -118,38 +118,37 @@ export function uavScene(ox: number, oy: number): Scene {
   const YELLOW = "#d9b32a";
   const BIKE = "#2f6f4a";
 
-  fill(4, 4, 172, 124, "#2b2c33", ["#24252b", "#383a43"]);
   // the near pavements: the kerb first, the paving on it
-  poly(KERB, [[4, 4], [122, 4], ...arc(114, 72, 8, 0, 90), [4, 80]]);
-  poly(PAVING, [[4, 4], [120, 4], ...arc(114, 72, 6, 0, 90), [4, 78]]);
-  poly(KERB, [[172, 4], [146, 4], ...arc(154, 72, 8, 180, 90), [172, 80]]);
-  poly(PAVING, [[172, 4], [148, 4], ...arc(154, 72, 6, 180, 90), [172, 78]]);
+  poly(KERB, [[0, 0], [122, 0], ...arc(114, 72, 8, 0, 90), [0, 80]]);
+  poly(PAVING, [[0, 0], [120, 0], ...arc(114, 72, 6, 0, 90), [0, 78]]);
+  poly(KERB, [[W, 0], [146, 0], ...arc(154, 72, 8, 180, 90), [W, 80]]);
+  poly(PAVING, [[W, 0], [148, 0], ...arc(154, 72, 6, 180, 90), [W, 78]]);
   // the far pavement
-  fill(4, 124, 172, 126, KERB);
-  fill(4, 126, 172, 142, PAVING);
+  fill(0, 124, W, 126, KERB);
+  fill(0, 126, W, H, PAVING);
   // the joints between the paving slabs
   for (let x = 14; x < 112; x += 12) fill(x, 36, x + 0.8, 78, JOINT);
-  for (let y = 48; y < 78; y += 12) fill(4, y, 119, y + 0.8, JOINT);
-  for (let x = 14; x < 170; x += 12) fill(x, 126, x + 0.8, 142, JOINT);
+  for (let y = 48; y < 78; y += 12) fill(0, y, 119, y + 0.8, JOINT);
+  for (let x = 14; x < W; x += 12) fill(x, 126, x + 0.8, H, JOINT);
 
   // the main road: the bike lane (broken where it runs across the side street's mouth), the double line down the middle, the parking bays
-  fill(4, 80, 122, 87, BIKE, ["#285f40", "#38805a"]);
-  fill(146, 80, 172, 87, BIKE, ["#285f40", "#38805a"]);
+  fill(0, 80, 122, 87, BIKE, ["#285f40", "#38805a"]);
+  fill(146, 80, W, 87, BIKE, ["#285f40", "#38805a"]);
   for (let x = 124; x < 146; x += 8) fill(x, 80, x + 4, 87, BIKE);
-  fill(4, 87, 122, 88, PAINT);
-  fill(146, 87, 172, 88, PAINT);
+  fill(0, 87, 122, 88, PAINT);
+  fill(146, 87, W, 88, PAINT);
   for (let x = 124; x < 146; x += 8) fill(x, 87, x + 4, 88, PAINT);
   for (const [x0, x1] of [
-    [4, 101],
-    [124, 172],
+    [0, 101],
+    [124, W],
   ]) {
     fill(x0, 101, x1, 102, YELLOW);
     fill(x0, 103, x1, 104, YELLOW);
   }
   for (const x of [10, 50, 92, 130, 168]) fill(x, 115, x + 1, 124, PAINT);
   // the side street: the double line down its middle
-  fill(132.5, 4, 133.5, 63, YELLOW);
-  fill(134.5, 4, 135.5, 63, YELLOW);
+  fill(132.5, 0, 133.5, 63, YELLOW);
+  fill(134.5, 0, 135.5, 63, YELLOW);
   // the two crossings, each from pavement to pavement: over the side street's mouth, and over the main road beside it
   for (let x = 124; x < 144; x += 5) fill(x, 68, x + 2.6, 79, PAINT);
   for (let y = 82; y < 123; y += 5) fill(106, y, 119, y + 2.6, PAINT);

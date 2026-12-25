@@ -230,15 +230,7 @@ export function ftcScene(ox: number, oy: number): Scene {
   // and without one its model stands 2 px behind the y given here.
   const centre = f(0, 0);
   props.push({ sprite: "ftc-floor", x: centre.x, y: centre.y + 2 });
-  const decals: Decal[] = [
-    // a dark carpet under the whole area, a little inside the box border
-    {
-      kind: "pool",
-      points: [at(6, 6), at(W - 6, 6), at(W - 6, H - 6), at(6, H - 6)],
-      fill: "#2b3040",
-      speckle: ["#353b4d", "#232733"],
-    },
-  ];
+  const decals: Decal[] = []; // (round the field is the ground every scene has)
 
   return {
     area: { x: ox, y: oy, w: W, h: H },

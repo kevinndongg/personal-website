@@ -392,7 +392,7 @@ export function hoseModel(): Group {
     false,
     "centripetal"
   );
-  g.add(mesh(new TubeGeometry(curve, 28, 0.9, 6), toon("#2a2d34")));
+  g.add(mesh(new TubeGeometry(curve, 28, 0.9, 6), toon("#8b949c")));
   return g;
 }
 
