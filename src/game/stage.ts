@@ -52,6 +52,10 @@ const WELCOME_TILT = deg(40);
 /** A scene is seen a little from the right, and turns as its section scrolls through the window. */
 const YAW = deg(17);
 const YAW_SWEEP = deg(20);
+/** How it gets to how it should be turned: this soon (s), but never faster than this (in `YAW_SWEEP`s a second). The browser moves the
+ *  page without us, so some frames show a scene as it was: were it turned in step with a fast scroll, it would jerk sideways each time. */
+const TURN_SOON = 0.12;
+const TURN_FASTEST = 0.6;
 /** How far outside the window (in windows) a scene's frame can be and still be kept moving. */
 const REACH = 0.1;
 /** How far its canvas goes past its frame, for what reaches out of it: the tallest things above, the tile's near corner and its shadow
@@ -66,16 +70,11 @@ const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window o
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
-const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen, unless it is turning
-const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each (two while the page scrolls)
+const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
+const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
 /** How far before and after a model's way through the window its hold still counts as running (in lengths of that way): past both ends
  *  of the page. See `hold`. */
 const SPARE = 20;
-/** While the page scrolls faster than this (in windows a second), and for a moment after (ms), the scenes are drawn with this much of their
- *  sharpness: each picture takes the GPU most of a frame, and then it is how smoothly they turn that shows, not how sharp they are. */
-const RUSH = 0.6;
-const RUSH_LASTS = 200;
-const RUSH_DETAIL = 0.6;
 const LEAST_DETAIL = 0.6; // how much of their sharpness the scenes can lose on a slow computer
 
 /** A scene that has been built. */
@@ -108,11 +107,11 @@ interface Panel {
   top: number;
   left: number;
   drawnAt: number;
-  /** Where its section was then (see `Placed.off`). */
-  drawnOff: number;
   built?: Built;
   /** Whether its scene was still being built when its section came into view: it then fades in when it is first drawn. */
   late: boolean;
+  /** How it is turned now (-1..1, see `turn`): nothing while it is off screen, where it need not be eased. */
+  turned?: number;
   /** On its way here from another page: how it was turned there (see `Placed.off`), and when it set off. */
   turning?: { from: number; start?: number };
 }
@@ -196,7 +195,7 @@ function createView() {
 
   /** Makes it smaller again when it is much bigger than `pw` by `ph`: every picture costs as much as all of it. */
   function trim(pw: number, ph: number) {
-    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(Math.ceil(pw), Math.ceil(ph), false);
+    if (canvas.width * canvas.height > 1.3 * pw * ph) renderer.setSize(pw, ph, false);
   }
 
   /** Draws one of the scenes, and nothing of the others. */
@@ -300,7 +299,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     top: -1,
     left: -1,
     drawnAt: 0,
-    drawnOff: 0,
     late: false,
   }));
   const vehicleLinks = [...root.querySelectorAll<HTMLElement>("[data-vehicle]")];
@@ -375,23 +373,28 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     render(welcome.group);
   }
 
-  /** How far a scene is turned (-1..1): it goes by where its section is, but for one that is still on its way from another page. */
-  function turned({ panel, off }: Placed): number {
+  /** Turns a scene (-1..1) `dt` seconds on to where its section has it, and says how far it is: one that is still on its way from another
+   *  page goes there with its slide. */
+  function turn({ panel, off, seen }: Placed, dt: number): number {
     const here = Math.max(-1, Math.min(1, off));
     const { turning } = panel;
-    if (!turning) return here;
+    if (!turning) {
+      const from = seen ? (panel.turned ?? here) : here;
+      const most = TURN_FASTEST * dt;
+      return (panel.turned = from + Math.max(-most, Math.min(most, (here - from) * (1 - Math.exp(-dt / TURN_SOON)))));
+    }
     const k = turning.start === undefined ? 0 : Math.max(0, (performance.now() - turning.start) / GLIDE);
     if (k >= 1) panel.turning = undefined;
-    return turning.from + (here - turning.from) * glideEase(Math.min(1, k));
+    return (panel.turned = turning.from + (here - turning.from) * glideEase(Math.min(1, k)));
   }
 
-  function drawTile(d: Placed, tile: Tile, time: number) {
+  function drawTile(d: Placed, tile: Tile, time: number, dt: number) {
     const t = reduceMotion ? 0 : time;
     const tilt = tile.tilt ?? TILT;
     // (the framing is worked out at the angle it rests at, so the scene does not breathe in size as it turns)
     const box = extent(tile, YAW, tilt);
     const upp = Math.max((box.x1 - box.x0) / d.w, (box.y1 - box.y0) / d.h);
-    const yaw = reduceMotion || d.panel.fixed ? YAW : YAW + YAW_SWEEP * turned(d);
+    const yaw = reduceMotion || d.panel.fixed ? YAW : YAW + YAW_SWEEP * turn(d, dt);
     center.set(tile.w / 2, 0, tile.d / 2);
     aim(center, yaw, tilt, upp, d.x - (box.x0 + box.x1) / 2 / upp, d.y + (box.y0 + box.y1) / 2 / upp, d.pw / ratio, d.ph / ratio);
     for (const animate of tile.animators) animate({ t, pixel: 0.7 });
@@ -467,12 +470,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   function draw(d: Placed, dt: number) {
     const { panel, pw, ph } = d;
     const built = panel.built!;
-    panel.drawnOff = d.off;
-    const w = Math.max(1, Math.round(pw * sharp)); // (as it is drawn: it is put in the page at its full size)
-    const h = Math.max(1, Math.round(ph * sharp));
-    fit(w, h);
+    fit(pw, ph);
     if (built.welcome) drawWelcome(d, built.welcome, built.time, dt);
-    else drawTile(d, built.tile!, built.time);
+    else drawTile(d, built.tile!, built.time, dt);
     built.time += dt;
 
     const to = panel.picture.canvas;
@@ -488,17 +488,11 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     if (panel.late) to.animate({ opacity: [0, 1] }, { duration: FADE, easing: "ease-out" });
     panel.late = false;
     panel.picture.globalCompositeOperation = "copy"; // (in place of what was there)
-    panel.picture.drawImage(canvas, 0, 0, w, h, 0, 0, pw, ph);
+    panel.picture.drawImage(canvas, 0, 0, pw, ph, 0, 0, pw, ph);
   }
-
-  /** Whether the page has scrolled a scene on since it was drawn, so that it is to be turned: that has to keep up with the page. */
-  const turns = ({ panel, off }: Placed) => !reduceMotion && !panel.fixed && panel.id !== "welcome" && off !== panel.drawnOff;
 
   let last = performance.now();
   let raf = 0;
-  let scrolled = scrollY;
-  let rushed = -Infinity; // when the page last scrolled fast
-  let sharp = 1; // see RUSH
   let allBuilt = false;
   let gaps: number[] = []; // between the latest frames (ms)
 
@@ -518,15 +512,13 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     raf = requestAnimationFrame(frame);
     const gap = now - last;
     last = now;
-    if (Math.abs(scrollY - scrolled) > (RUSH * screen * gap) / 1000 && gap > 0) rushed = now;
-    scrolled = scrollY;
-    sharp = now - rushed < RUSH_LASTS ? RUSH_DETAIL : 1;
     const placed = measure().filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
+    for (const d of placed) if (!d.seen) d.panel.turned = undefined;
 
     if (seen.length) {
       watch(gap);
-      trim(Math.max(...seen.map((d) => d.pw)) * sharp, Math.max(...seen.map((d) => d.ph)) * sharp);
+      trim(Math.max(...seen.map((d) => d.pw)), Math.max(...seen.map((d) => d.ph)));
     }
 
     // What is on screen without a picture that fits comes first. The scenes off screen have one ready too, for when the page gets
@@ -535,10 +527,10 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const todo = seen.filter(stale);
     const missing = placed.find((d) => !d.seen && stale(d));
     const due = seen
-      .filter((d) => !todo.includes(d) && (turns(d) || now - d.panel.drawnAt >= DRAW_EVERY - gap / 2))
+      .filter((d) => !todo.includes(d) && now - d.panel.drawnAt >= DRAW_EVERY - gap / 2)
       .sort((a, b) => a.panel.drawnAt - b.panel.drawnAt);
     if (!fast) todo.push(...due);
-    else if (!todo.length && !missing) todo.push(...due.slice(0, due.some(turns) ? 2 : 1));
+    else if (!todo.length && !missing) todo.push(...due.slice(0, 1));
 
     for (const d of todo) {
       const { panel } = d;
@@ -705,7 +697,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
 
   function packed(): Carried | undefined {
     const d = leaving && inWindow(leaving);
-    return d && { id: d.panel.id, ...middle(d), off: turned(d) };
+    return d && { id: d.panel.id, ...middle(d), off: d.panel.turned ?? d.off };
   }
 
   /** Has the model that came along set off from where it was on the page before. The browser moves its picture, which stays live. */
