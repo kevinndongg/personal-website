@@ -20,7 +20,6 @@ import { bakeStatic, canJoinAcross, joinAcross } from "./bake";
 import { constructionModel } from "./constructionmodels";
 import { attachCenterStage } from "./cscycle";
 import { attachLap } from "./drive";
-import { attachFlight, attachMedic, attachScout, resetDtc } from "./dtcflight";
 import { dtcModel } from "./dtcmodels";
 import { attachErrand } from "./errand";
 import { ftcModel } from "./ftcmodels";
@@ -180,16 +179,12 @@ function attach(model: Group, p: Prop): boolean {
   else if (p.cycle) attachCycle(model, p.cycle);
   else if (p.ppCycle) attachPowerPlay(model, p.ppCycle);
   else if (p.csCycle) attachCenterStage(model, p.csCycle);
-  else if (p.flight) attachFlight(model, p.flight);
-  else if (p.scout) attachScout(model, p.scout);
-  else if (p.medic) attachMedic(model, p.medic);
   else if (p.uav) attachUav(model, p.uav);
   else return false;
   return true;
 }
 
 export function buildTile(projectId: string): Tile {
-  if (variantOf(projectId) === "dtc") resetDtc();
   const scene = buildScene(projectId, variantOf(projectId), 0, 0);
   const group = new Group();
   const tile: Tile = { group, w: scene.area.w, d: scene.area.h, height: scene.height ?? 40, animators: [] };
