@@ -12,7 +12,7 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
-const media = project.data.media ?? [];
+const media = [...(project.data.media ?? []), ...(project.data.compare ?? [])];
 
 // The text, cut before each heading, so that a picture can go under the part it belongs to (its `section`; without one it goes
 // under the opening), and after the paragraphs that others go straight `after`.
