@@ -35,6 +35,8 @@ import type { Group, Object3D } from "three";
 import { glideEase } from "../lib/glide";
 import { heldAt, holdPath } from "../lib/hold";
 import { buildCameraTile } from "./omcamera";
+import { stepLift } from "./spring";
+import type { Lift } from "./spring";
 import { SLAB, buildTile } from "./tile";
 import type { Tile } from "./tile";
 import { VIEW_H, buildWelcome } from "./welcome";
@@ -66,7 +68,6 @@ const MAX_PIXELS = 4.2e6; // a canvas never has more than this for each window o
 const MAX_STEP = 1 / 30; // the animations never advance more than this a frame
 const FADE = 400; // ms: how long a scene takes to come in that was not ready when its section came into view
 const GLIDE = 500; // ms: how long a model takes from its place on one page to its place on the next
-const RISE = 10; // how quickly a project's scene rises under the pointer, and settles again (the share of the way left it goes, a second)
 const DRAW_EVERY = 1000 / 60; // ms: a scene is not drawn more often than this, however fast the screen
 const FAST = 12; // ms: a screen with less than this between its frames gets one scene drawn in each
 /** What the browser does to a model on its way through the window counts as running for this long before and after too (in lengths of that
@@ -86,8 +87,8 @@ interface Built {
   group: Group;
   /** Its own clock: it only runs while the scene is on screen, so nothing jumps while nobody is looking. */
   time: number;
-  /** How far it has risen under the pointer (0..1). */
-  risen: number;
+  /** How far it has risen under the pointer. */
+  lift: Lift;
   /** Done when it can be drawn without a hitch. */
   ready: Promise<void>;
   isReady: boolean;
@@ -102,8 +103,9 @@ interface Panel {
   parts: HTMLElement[];
   /** The link over its model, and the button that sends its car round a lap. */
   open: HTMLElement | null;
-  /** Whether the pointer is over that link. */
+  /** Whether the pointer is over that link, and the mouse held down on it. */
   hovered: boolean;
+  pressed: boolean;
   lap: HTMLElement | null;
   frame: HTMLElement;
   /** What the page shows of it: the picture last drawn, which stays there while it is off screen. It is in its `turner`, which is in its
@@ -245,7 +247,7 @@ function createView() {
       () => {},
       () => {}
     );
-    const built: Built = { tile, welcome, group, time: 0, risen: 0, ready: compiled, isReady: false };
+    const built: Built = { tile, welcome, group, time: 0, lift: { at: 0, speed: 0 }, ready: compiled, isReady: false };
     built.ready = compiled.then(() => {
       if (renderer.getContext().isContextLost()) return; // (the stage was closed meanwhile)
       warm(group);
@@ -310,6 +312,7 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     open: el.querySelector<HTMLElement>("[data-open]"),
     hovered: false,
+    pressed: false,
     lap: el.querySelector<HTMLElement>("[data-lap]"),
     frame: el.querySelector<HTMLElement>("[data-frame]") ?? el,
     ...hang(),
@@ -445,12 +448,11 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     picture.canvas.style.transform = by(-at(off));
   }
 
-  /** Eases a scene up while the pointer is over its link, and back down after (also on the page the link goes to). */
-  function rise({ hovered }: Panel, built: Built, dt: number) {
-    const to = hovered ? 1 : 0;
-    const next = reduceMotion ? to : built.risen + (to - built.risen) * (1 - Math.exp(-dt * RISE));
-    built.risen = Math.abs(to - next) < 0.002 ? to : next;
-    built.tile?.rise?.(built.risen);
+  /** Has a scene rise while the pointer is over its link, and settle after (also on the page the link goes to). */
+  function rise({ hovered, pressed }: Panel, { lift, tile }: Built, dt: number) {
+    if (reduceMotion) Object.assign(lift, { at: hovered ? 1 : 0, speed: 0 });
+    else stepLift(lift, hovered, pressed, dt);
+    tile?.rise?.(lift.at);
   }
 
   function drawTile(d: Placed, tile: Tile, time: number) {
@@ -715,7 +717,9 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   for (const panel of panels) {
     // (a finger does not hover: a tap goes straight to the project)
     panel.open?.addEventListener("pointerenter", (e) => (panel.hovered = e.pointerType !== "touch"), { signal });
-    panel.open?.addEventListener("pointerleave", () => (panel.hovered = false), { signal });
+    panel.open?.addEventListener("pointerdown", (e) => (panel.pressed = e.button === 0), { signal });
+    for (const type of ["pointerup", "pointercancel"]) panel.open?.addEventListener(type, () => (panel.pressed = false), { signal });
+    panel.open?.addEventListener("pointerleave", () => (panel.hovered = panel.pressed = false), { signal });
   }
 
   // The rest are built one at a time, with a rest between them, so that the page stays quick: the one on screen first.

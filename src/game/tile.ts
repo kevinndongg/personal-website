@@ -71,7 +71,7 @@ export interface Tile {
   height: number;
   /** Everything in it that moves, called each frame with its own clock. */
   animators: ((c: AnimCtx) => void)[];
-  /** Raises what stands on it off the ground, `amount` 0..1. */
+  /** Raises what stands on it off the ground: `amount` 0..1, or a little more. */
   rise?: (amount: number) => void;
   /** Sends the scene's car round its lap, when it has one (false while it is already out). */
   drive?: () => boolean;
@@ -239,7 +239,7 @@ export function buildTile(projectId: string): Tile {
   tile.rise = (amount) => {
     for (const { model, y } of standing) model.position.y = y + amount * LIFT;
     glow.visible = amount > 0;
-    glow.material.opacity = amount * GLOW;
+    glow.material.opacity = Math.min(1, amount) * GLOW;
   };
   return tile;
 }
