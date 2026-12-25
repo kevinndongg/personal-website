@@ -69,5 +69,5 @@ export const BLADES = [-1, 1]
     };
   });
 
-/** The tracks the car leaves, on the ground: where its rear wheels stand along it, how far out from its middle, and how wide they are. */
-export const TRACKS = { x: -10 * 2.7, z: 8.6 * 2.7, width: 3.6 * 2.7, heading: CAR_HEADING };
+/** The tracks the car leaves, on the ground: where its rear and front wheels stand along it, how far out from its middle, and how wide they are. */
+export const TRACKS = { ends: [-10 * 2.7, 13 * 2.7], z: 8.45 * 2.7, width: 3.4 * 2.7, heading: CAR_HEADING };
