@@ -2,7 +2,8 @@ import type { Decal, Footprint, Prop, Scene } from "./scenes";
 
 // The Temple Allen Industries area: a hangar floor where Smart EMMA, a sensor-guided sanding arm, works on the skin of an airliner's forward
 // fuselage, which lies on two cradles. It sands one taped patch (A), row by row, leaving a dull matte band behind the pad and a puff of dust,
-// while a worker wipes down the other patch (B) with a cloth; then they swap, and EMMA sands B while the worker wipes A. Nothing is random:
+// while a worker wipes down the other patch (B) with a cloth; then they swap, and EMMA sands B while the worker wipes A. Behind EMMA (south)
+// is a row of benches wired to its base, where the developers work; the drills and the spare parts are along the east side. Nothing is random:
 // every mover is a pure function of the clock (templeallenwork.ts), so the models only have to be told the time.
 // Positions are relative to the area's top-left corner, then shifted by (ox, oy) into world px. The size is kept in step with
 // sceneSize("templeallen") in scenes.ts.
@@ -69,6 +70,16 @@ export const TA = {
   dust: { x: 32, y: 86 },
   /** Where the dust hose leaves the dust unit, and where it joins EMMA's base. */
   hose: { from: { x: 38.5, y: 86 } as Pt, to: { x: 77.5, y: 80 } as Pt },
+  /** The benches behind EMMA (south of the worker's way round it, which passes at y = 101) and the one with the drills. */
+  bench: { w: 30, d: 9, top: 6, y: 113, x: [58, 94, 132], drills: { x: 180, y: 88 } },
+  /** The wires over the floor from the benches to the back of EMMA's base: where each leaves its bench, where it lies, where it plugs in. */
+  wires: [
+    { color: "#1b1f23", from: 62, via: [{ x: 66, y: 103 }, { x: 74, y: 97 }], to: 80 },
+    { color: "#f08a1c", from: 69, via: [{ x: 72, y: 104 }, { x: 78, y: 98 }], to: 82 },
+    { color: "#2f74e0", from: 85, via: [{ x: 86, y: 103 }, { x: 85, y: 97 }], to: 84 },
+    { color: "#1b1f23", from: 101, via: [{ x: 97, y: 104 }, { x: 89, y: 98 }], to: 86 },
+    { color: "#f2c230", from: 122, via: [{ x: 114, y: 105 }, { x: 98, y: 99 }], to: 88 },
+  ] as { color: string; from: number; via: Pt[]; to: number }[],
 };
 
 const circle = (r: number): Footprint => ({ kind: "circle", r });
@@ -93,6 +104,25 @@ export function templeAllenScene(ox: number, oy: number): Scene {
     { sprite: "ta-pallet", ...at(24, 108), angle: 0, solid: rect(13, 11) },
     { sprite: "ta-cart", ...at(134, 90), angle: 0, solid: rect(9, 7) },
     { sprite: "ta-worker", ...at(TA.worker.home.x, TA.worker.home.y), angle: 0 }
+  );
+
+  // ---- behind EMMA: three benches wired to its base, and a developer at each of the first two
+  const { bench } = TA;
+  ["calibrate", "tune", "control"].forEach((kind, i) =>
+    props.push({ sprite: `ta-bench-${kind}`, ...at(bench.x[i], bench.y), angle: 0, solid: rect(bench.w, bench.d) })
+  );
+  props.push(
+    { sprite: "ta-wires", ...at(TA.emma.x, TA.emma.z), angle: 0 },
+    { sprite: "ta-dev-a", ...at(bench.x[0], bench.y + 8), angle: -Math.PI / 2, solid: circle(3) },
+    { sprite: "ta-dev-b", ...at(bench.x[1], bench.y + 8), angle: -Math.PI / 2, solid: circle(3) }
+  );
+
+  // ---- the east side: the bench with the drills, a developer behind it drilling a bracket, the shelves and a pallet of spare parts
+  props.push(
+    { sprite: "ta-shelf", ...at(180, 42), angle: 0, solid: rect(30, 8) },
+    { sprite: "ta-driller", ...at(bench.drills.x - 8, bench.drills.y - 8), angle: Math.PI / 2, solid: circle(3) },
+    { sprite: "ta-bench-drills", ...at(bench.drills.x, bench.drills.y), angle: 0, solid: rect(bench.w, bench.d) },
+    { sprite: "ta-spares", ...at(180, 114), angle: 0, solid: rect(26, 14) }
   );
 
   // ---- the floor: the hangar's concrete, and the yellow box EMMA's base stands in
