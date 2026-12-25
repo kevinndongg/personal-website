@@ -249,7 +249,7 @@ const places = layFilm(photos.map((p) => p.shape), 0);
   .number {
     position: absolute;
     left: calc(var(--h) * var(--side));
-    bottom: calc(var(--band) * 0.4);
+    bottom: calc(var(--band) * 0.5); /* (half way between the photo and the holes) */
     font: 600 calc(var(--band) * 0.5) / 1 system-ui, sans-serif;
     color: #e8a33d;
     opacity: 0.85;
