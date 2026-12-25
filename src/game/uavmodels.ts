@@ -5,7 +5,7 @@ import type { AnimCtx } from "./models";
 import type { Prop } from "./scenes";
 import type { DronePose, WalkPose } from "./uavflight";
 import { RING } from "./uavworld";
-import type { UavWorld } from "./uavworld";
+import type { Door, UavWorld } from "./uavworld";
 
 // Models for the UAV landing area (see uav.ts and uavflight.ts): the drone with the cone of what its camera sees, the pad with its
 // keep-out ring, what crosses it (a pedestrian, a cyclist, a car), and the street corner round them. Same conventions as models.ts: 1 unit = 1
@@ -200,7 +200,7 @@ export function walkerModel(key: string, flagged = false): Group {
   const look = LOOKS[key] ?? LOOKS.a;
   const g = new Group();
   const size = new Group();
-  size.scale.setScalar(1.2);
+  size.scale.setScalar(0.9); // 12 px tall: they have to fit through the doors (DOOR_H)
   g.add(size);
   const figure = new Group(); // everything but the placement, so that the stride's bob can lift it
   size.add(figure);
@@ -214,7 +214,7 @@ export function walkerModel(key: string, flagged = false): Group {
   const armL = limb(figure, 0, 9.2, -2.6, 4, 1.1, look.top);
   const armR = limb(figure, 0, 9.2, 2.6, 4, 1.1, look.top);
 
-  const det = flagged ? detectionBox(g, 6, 6, 3.4) : null;
+  const det = flagged ? detectionBox(g, 5, 5, 3) : null;
   if (det) g.userData.setAlert = det.set;
   g.userData.pose = ({ phase, swing = 1 }: WalkPose) => {
     const step = Math.sin(phase) * 0.6 * swing;
@@ -244,21 +244,18 @@ export function cyclistModel(): Group {
   const JACKET = "#d8f23c";
   const FRAME = "#2f74e0";
   const g = new Group();
-  const size = new Group();
-  size.scale.setScalar(1.15);
-  g.add(size);
   const wheelF = wheelGroup(2.7, 0.9);
   wheelF.position.set(4.4, 2.7, 0);
   const wheelR = wheelGroup(2.7, 0.9);
   wheelR.position.set(-4.4, 2.7, 0);
-  size.add(wheelF, wheelR);
-  size.add(box(7.2, 0.6, 0.6, FRAME, -0.4, 5.2, 0)); // the frame
-  size.add(box(4, 0.5, 0.5, FRAME, -2.4, 2.5, 0));
-  size.add(box(0.6, 3.2, 0.6, FRAME, -0.8, 2.5, 0));
-  size.add(box(0.6, 3.6, 0.6, "#3d4048", 4.1, 2.5, 0)); // the fork
-  size.add(box(0.6, 1.2, 0.6, "#3d4048", 3.7, 5.2, 0));
-  size.add(box(0.6, 0.6, 3.6, "#16161d", 3.5, 6.3, 0)); // the handlebars
-  size.add(box(2, 0.6, 1.2, "#16161d", -1.4, 5.8, 0)); // the saddle
+  g.add(wheelF, wheelR);
+  g.add(box(7.2, 0.6, 0.6, FRAME, -0.4, 5.2, 0)); // the frame
+  g.add(box(4, 0.5, 0.5, FRAME, -2.4, 2.5, 0));
+  g.add(box(0.6, 3.2, 0.6, FRAME, -0.8, 2.5, 0));
+  g.add(box(0.6, 3.6, 0.6, "#3d4048", 4.1, 2.5, 0)); // the fork
+  g.add(box(0.6, 1.2, 0.6, "#3d4048", 3.7, 5.2, 0));
+  g.add(box(0.6, 0.6, 3.6, "#16161d", 3.5, 6.3, 0)); // the handlebars
+  g.add(box(2, 0.6, 1.2, "#16161d", -1.4, 5.8, 0)); // the saddle
 
   const upper = new Group(); // the rider's body, leaning into the wind
   upper.position.set(-1.2, 6, 0);
@@ -266,17 +263,17 @@ export function cyclistModel(): Group {
   upper.add(box(2.2, 4.6, 3.6, JACKET, 0, 0, 0));
   upper.add(box(2.8, 2.6, 2.8, "#e8b890", 0, 4.6, 0));
   upper.add(box(3.3, 1.5, 3.3, "#d8322c", 0, 6.8, 0)); // the helmet
-  size.add(upper);
+  g.add(upper);
   for (const z of [-1.8, 1.8]) {
     const arm = new Group();
     arm.position.set(1.66, 9.07, z);
     arm.rotation.z = 0.57; // from the shoulder to the handlebars
     arm.add(box(1, 3.4, 1, JACKET, 0, -3.4, 0));
-    size.add(arm);
+    g.add(arm);
   }
-  const legs = [-1.1, 1.1].map((z) => limb(size, -1.2, 6, z, 5.2, 1.2, "#24262e"));
+  const legs = [-1.1, 1.1].map((z) => limb(g, -1.2, 6, z, 5.2, 1.2, "#24262e"));
 
-  const det = detectionBox(g, 9, 5.5, 4);
+  const det = detectionBox(g, 8.4, 5, 3.6);
   g.userData.setAlert = det.set;
   g.userData.pose = ({ phase }: WalkPose) => {
     wheelF.rotation.z = -phase;
@@ -338,39 +335,117 @@ interface Front {
   h: number;
   awning?: [string, string]; // the two colours of its stripes
   door: string;
-  glass?: string; // the ground floor's shop window (none: a plain wall with two windows)
+  /** How the door opens: a leaf hinged at its west or east side that swings out, or two that slide apart (a door for two abreast). */
+  opens: "west" | "east" | "apart";
+  glass?: string; // the ground floor's shop windows (none: a plain wall with small ones)
 }
 
+// (a hinge is on the side away from where people come from, so that the open leaf is not in their way)
 const FRONTS: Record<string, Front> = {
-  a: { wall: "#a85a43", roof: "#4a3a34", h: 22, door: "#3b2a1e" }, // brick flats
-  b: { wall: "#e3cfa4", roof: "#6a5a44", h: 19, door: "#3f6a8a", awning: ["#d8322c", "#f4f4f4"], glass: "#9fd4e8" }, // a cafe
-  c: { wall: "#6f7f94", roof: "#3a4250", h: 25, door: "#27344d", glass: "#8fc9dc" }, // offices
-  d: { wall: "#7f9a8a", roof: "#3f524a", h: 20, door: "#3b2a1e", awning: ["#2fa84f", "#f4f4f4"], glass: "#9fd4e8" }, // the corner shop
+  a: { wall: "#a85a43", roof: "#4a3a34", h: 24, door: "#3b2a1e", opens: "west" }, // brick flats
+  b: { wall: "#e3cfa4", roof: "#6a5a44", h: 22.4, door: "#3f6a8a", opens: "east", awning: ["#d8322c", "#f4f4f4"], glass: "#9fd4e8" }, // a cafe
+  c: { wall: "#6f7f94", roof: "#3a4250", h: 28, door: "#27344d", opens: "apart", glass: "#8fc9dc" }, // offices
+  d: { wall: "#7f9a8a", roof: "#3f524a", h: 23, door: "#5a3a24", opens: "west", awning: ["#2fa84f", "#f4f4f4"], glass: "#9fd4e8" }, // the corner shop
 };
 
-/** One of the row of buildings along the back of the pavement, `w` wide and `d` deep, its front (+z) to the street. */
-export function buildingModel(key: string, w: number, d: number): Group {
+/** A doorway's height, over a pedestrian's 12 px, and its width: for one, and for two abreast. */
+const DOOR_H = 13.6;
+const DOOR_W = 8.5;
+const DOOR_W2 = 14;
+const OPENING = 0.55; // seconds a door takes to open...
+const CLOSING = 0.8; // ...and to shut
+
+/** A door leaf `w` wide standing on the ground, from x = 0 toward `dir`: a frame round a pane, and a handle at the free edge. */
+function doorLeaf(w: number, dir: 1 | -1, frame: string, glass: string, full: boolean): Group {
+  const leaf = new Group();
+  const x = (dir * w) / 2;
+  const h = DOOR_H - 0.5;
+  leaf.add(box(w, h, 0.6, frame, x, 0.3, 0));
+  // a glass door is a pane nearly all over; any other has one in its upper half
+  leaf.add(full ? box(w - 1.4, h - 1.8, 0.8, glass, x, 1.2, 0) : box(w - 3, 4.6, 0.8, glass, x, 7.4, 0));
+  leaf.add(box(0.5, full ? 4 : 1.2, 1.4, "#e2c26a", dir * (w - 1), full ? 4.4 : 5.4, 0));
+  return leaf;
+}
+
+/**
+ * One of the row of buildings along the back of the pavement, `w` wide and `d` deep, its front (+z) to the street. The doorway is a real
+ * opening into a dark hall, and the door in it opens while `door` has users.
+ */
+export function buildingModel(key: string, w: number, d: number, door: Door): Group {
   const c = FRONTS[key] ?? FRONTS.a;
   const g = new Group();
-  g.add(box(w, c.h, d, c.wall, 0, 0, 0));
+  const front = d / 2 + 0.2;
+  const slides = c.opens === "apart";
+  const dw = slides ? DOOR_W2 : DOOR_W;
+
+  // the ground floor stands round the hall (either side of it, and behind), and the floors above go over it
+  const flank = (w - dw) / 2;
+  for (const s of [-1, 1]) g.add(box(flank, DOOR_H, d, c.wall, s * (dw + flank) * 0.5, 0, 0));
+  g.add(box(dw, DOOR_H, 1, c.wall, 0, 0, -d / 2 + 0.5));
+  g.add(box(w, c.h - DOOR_H, d, c.wall, 0, DOOR_H, 0));
+  const HALL = "#2f2a2e";
+  g.add(box(dw, 0.2, d - 1, "#5a4a40", 0, 0, 0.5)); // its floor...
+  g.add(box(dw, DOOR_H, 0.2, HALL, 0, 0, -d / 2 + 1.1)); // ...and its walls
+  for (const s of [-1, 1]) g.add(box(0.2, DOOR_H, d - 1.6, HALL, s * (dw / 2 - 0.1), 0, 0.2));
+
   g.add(box(w + 0.4, 1.6, d + 1, c.roof, 0, c.h, 0)); // the roof's edge
   g.add(box(w - 5, 0.5, d - 5, "#5a5e68", 0, c.h + 1.6, 0));
   g.add(box(5, 2.2, 4, "#9aa0ab", w / 6, c.h + 2, 1)); // air conditioning
-  const front = d / 2 + 0.2;
-  g.add(box(w, 0.8, 0.8, "#c8cad2", 0, 11, front)); // the ledge over the ground floor
+  g.add(box(w, 0.8, 0.8, "#c8cad2", 0, 15.2, front)); // the ledge over the ground floor
   const cols = Math.max(2, Math.floor(w / 10));
-  for (let row = 0, y = 13; y + 3.6 <= c.h - 1.5; row++, y += 6)
+  for (let row = 0, y = 17; y + 3.6 <= c.h - 1.5; row++, y += 5.4)
     for (let i = 0; i < cols; i++)
       g.add(box(5, 3.6, 0.4, (i * 3 + row + key.charCodeAt(0)) % 4 === 0 ? "#f3d98a" : "#27344d", -w / 2 + (w / cols) * (i + 0.5), y, front));
-  g.add(box(6.4, 9.6, 0.5, "#c8cad2", 0, 0, front)); // the door's frame...
-  g.add(box(5, 9, 0.7, c.door, 0, 0, front)); // ...and the door
-  const side = w / 2 - 7; // the ground floor, either side of the door
-  for (const x of [-(side / 2 + 4), side / 2 + 4])
-    g.add(box(side - 2, c.glass ? 7 : 4.6, 0.5, c.glass ?? "#27344d", x, c.glass ? 1.4 : 3, front));
-  if (c.awning) {
-    const n = Math.round(w / 6);
-    for (let i = 0; i < n; i++) g.add(box((w - 3) / n, 0.7, 3.6, c.awning[i % 2], -(w - 3) / 2 + ((w - 3) / n) * (i + 0.5), 10, front + 1.6));
+
+  // the door's frame (over a sliding door it is the track, as long as the leaves need)
+  for (const s of [-1, 1]) g.add(box(0.7, DOOR_H, 0.5, "#c8cad2", s * (dw / 2 + 0.35), 0, front));
+  if (slides) g.add(box(dw * 2 + 0.6, 0.9, 1.4, "#c8cad2", 0, DOOR_H, front + 0.4));
+  else g.add(box(dw + 1.4, 0.8, 0.5, "#c8cad2", 0, DOOR_H, front));
+
+  // the ground floor's windows, either side of the door, each with its own awning
+  const x0 = dw / 2 + 1.2;
+  const x1 = w / 2 - 1.2;
+  const n = c.glass ? 1 : Math.max(1, Math.round((x1 - x0) / 7));
+  const bay = (x1 - x0) / n;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < n; i++)
+      g.add(box(c.glass ? bay : 4.6, c.glass ? 9.6 : 6, 0.5, c.glass ?? "#27344d", s * (x0 + bay * (i + 0.5)), c.glass ? 1.6 : 4.6, front));
+    if (!c.awning) continue;
+    const stripes = Math.max(2, Math.round((x1 - x0) / 3));
+    const sw = (x1 - x0 + 0.6) / stripes;
+    for (let i = 0; i < stripes; i++) g.add(box(sw, 0.7, 3.6, c.awning[i % 2], s * (x0 - 0.1 + sw * (i + 0.5)), 13.9, front + 1.6));
   }
+
+  // the door: `set` puts it `k` (0..1) of the way open
+  const glass = c.glass ?? "#c9a45c";
+  let leaves: Group[];
+  let set: (k: number) => void;
+  if (slides) {
+    leaves = ([-1, 1] as const).map((s) => doorLeaf(dw / 2, s === 1 ? -1 : 1, c.door, glass, true));
+    set = (k) => leaves.forEach((leaf, i) => leaf.position.set((i ? 1 : -1) * (dw / 2 + k * (dw / 2 - 0.1)), 0, front + 0.75));
+  } else {
+    const side = c.opens === "west" ? -1 : 1;
+    const leaf = doorLeaf(dw - 0.2, side === 1 ? -1 : 1, c.door, glass, false);
+    leaf.position.set(side * (dw / 2 - 0.1), 0, front);
+    leaves = [leaf];
+    // (the scene is seen from the south and east: a leaf in the west opens past square to show its face, one in the east short of it)
+    const turn = side === 1 ? 1.5 : -1.9;
+    set = (k) => (leaf.rotation.y = turn * k);
+  }
+  g.add(...leaves);
+  let open = 0;
+  let last = -1;
+  set(0);
+  g.userData.animate = ({ t }: AnimCtx) => {
+    if (t <= 0) return; // reduced motion: shut
+    const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    const to = door.users.size ? 1 : 0;
+    if (open === to) return;
+    open = to ? Math.min(1, open + dt / OPENING) : Math.max(0, open - dt / CLOSING);
+    set(open * open * (3 - 2 * open));
+  };
+  markMoving(g, ...leaves);
   return g;
 }
 
@@ -418,7 +493,10 @@ export function hydrantModel(): Group {
 export function uavModel(id: string, w: number, d: number, prop: Prop): Group | null {
   if (!id.startsWith("uav-")) return null;
   const key = id.slice(4);
-  if (key.startsWith("building-")) return buildingModel(key.slice(9), w, d);
+  if (key.startsWith("building-")) {
+    if (prop.uav?.kind !== "building") throw new Error("A building needs its door");
+    return buildingModel(key.slice(9), w, d, prop.uav.door);
+  }
   if (key.startsWith("parked-")) return carModel(key.slice(7), false);
   if (key.startsWith("stroller-")) return walkerModel(key.slice(9));
   switch (key) {

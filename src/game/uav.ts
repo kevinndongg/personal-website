@@ -1,5 +1,5 @@
-import type { Decal, Footprint, Prop, Scene, StrollStop } from "./scenes";
-import { createUavWorld } from "./uavworld";
+import type { Decal, Footprint, PathDoors, Prop, Scene, StrollStop } from "./scenes";
+import { createDoor, createUavWorld } from "./uavworld";
 
 // The UAV obstacle detection area: a drone landing on a street corner. An orange "H" pad (the paper's flight test) sits on a wide pavement
 // in front of a row of buildings, at a T junction of a main road and a side street. The drone takes off, hovers with its camera watching
@@ -13,7 +13,7 @@ import { createUavWorld } from "./uavworld";
 // set back and kept low enough for their roofs to stay inside the area.
 //
 //   y  19 ..  37  buildings                                  x   4 .. 122  the row of three, and the pavement with the pad (80, 64)
-//      37 ..  80  pavement (the pedestrian at y = 47)          122 .. 146  the side street
+//      37 ..  80  pavement (the pedestrian at y = 50)          122 .. 146  the side street
 //      80 .. 124  main road: bike lane (y = 83.5), westbound   146 .. 172  the corner shop and its pavement
 //                 lane (y = 94), eastbound lane, parking
 //     126 .. 142  the far pavement
@@ -34,14 +34,18 @@ export function uavScene(ox: number, oy: number): Scene {
   props.push({ sprite: "uav-pad", ...pad, angle: 0, uav: { kind: "pad", world } });
   props.push({ sprite: "uav-drone", ...pad, angle: 0, uav: { kind: "drone", world } });
 
+  // the buildings' doors, each opened by whoever goes through it. A path that ends indoors runs straight in, to where the floor above hides
+  // whoever is on it (y = 22); the offices' door is wide enough for two abreast, so the two paths that end there each have a half of it
+  const doors = { a: createDoor(), b: createDoor(), c: createDoor(), d: createDoor() };
+
   // ---- what comes past, all of it through the ring round the pad. The road's two go west (the near lane's way), from past the east edge
   // of the block to past the west one.
-  const stroll = route([24, 27], [24, 42], [40, 47], [80, 46], [90, 45], [96, 40], [96, 27]); // from door to door
+  const stroll = route([24, 22], [24, 38], [26, 45], [40, 51], [80, 50], [88, 46], [92.5, 39], [92.5, 22]); // from door to door
   const bikeLane = route([190, 83.5], [-14, 83.5]);
   const carLane = route([192, 94], [-16, 94]);
   const edges: [number, number] = [ox + 4, ox + W - 4];
   props.push(
-    { sprite: "uav-ped", ...stroll[0], angle: 0, uav: { kind: "walker", world, walker: "ped", path: stroll } },
+    { sprite: "uav-ped", ...stroll[0], angle: 0, uav: { kind: "walker", world, walker: "ped", path: stroll, doors: [doors.a, doors.c] } },
     { sprite: "uav-cyclist", ...bikeLane[0], angle: 0, uav: { kind: "walker", world, walker: "cyclist", path: bikeLane, clip: edges } },
     { sprite: "uav-car", ...carLane[0], angle: 0, uav: { kind: "walker", world, walker: "car", path: carLane, clip: edges } }
   );
@@ -51,30 +55,30 @@ export function uavScene(ox: number, oy: number): Scene {
   // the pavement to the cafe (who stops at its window)
   const WEST = Math.PI;
   const NORTH = -Math.PI / 2;
-  const errand = route([162, 27], [162, 42], [155, 64], [149, 73], [124, 73], [115, 69], [108, 52], [104, 42], [104, 27]);
+  const errand = route([162, 22], [162, 47], [155, 64], [149, 73], [124, 73], [115, 69], [108, 52], [99.5, 39], [99.5, 22]);
   const farSide = route([-10, 136], [40, 135], [72, 133], [120, 137], [186, 136]);
-  const toCafe = route([-10, 62], [20, 61], [34, 56], [48, 46], [58, 43], [62, 38], [62, 28]);
-  const stroller = (key: string, path: typeof errand, stops: StrollStop[], clip?: [number, number]): Prop => ({
+  const toCafe = route([-10, 62], [20, 61], [34, 56], [44, 46], [52, 42.5], [62, 38], [62, 22]);
+  const stroller = (key: string, path: typeof errand, stops: StrollStop[], ends: PathDoors, clip?: [number, number]): Prop => ({
     sprite: `uav-stroller-${key}`,
     ...path[0],
     angle: 0,
-    uav: { kind: "stroller", path, stops, gap: [0.5, 3], clip },
+    uav: { kind: "stroller", world, path, stops, gap: [0.5, 3], doors: ends, clip },
   });
   props.push(
     stroller("b", errand, [
       { at: 3, secs: [1.2, 2.6], face: WEST, way: "out" },
       { at: 4, secs: [1.2, 2.6], face: 0, way: "back" },
-    ]),
-    stroller("c", farSide, [{ at: 2, secs: [2, 4], face: NORTH }], edges),
-    stroller("d", toCafe, [{ at: 4, secs: [2, 4], face: NORTH }], edges)
+    ], [doors.d, doors.c]),
+    stroller("c", farSide, [{ at: 2, secs: [2, 4], face: NORTH }], [null, null], edges),
+    stroller("d", toCafe, [{ at: 4, secs: [2, 4], face: NORTH }], [null, doors.b], edges)
   );
 
   // ---- the buildings (with a rect or circle footprint, x/y is the bottom centre of the model)
   props.push(
-    { sprite: "uav-building-a", ...at(24, 37), solid: rect(40, 18) },
-    { sprite: "uav-building-b", ...at(62, 37), solid: rect(36, 18) },
-    { sprite: "uav-building-c", ...at(96, 37), solid: rect(32, 18) },
-    { sprite: "uav-building-d", ...at(162, 37), solid: rect(20, 18) }
+    { sprite: "uav-building-a", ...at(24, 37), solid: rect(40, 18), uav: { kind: "building", door: doors.a } },
+    { sprite: "uav-building-b", ...at(62, 37), solid: rect(36, 18), uav: { kind: "building", door: doors.b } },
+    { sprite: "uav-building-c", ...at(96, 37), solid: rect(32, 18), uav: { kind: "building", door: doors.c } },
+    { sprite: "uav-building-d", ...at(162, 37), solid: rect(20, 18), uav: { kind: "building", door: doors.d } }
   );
 
   // ---- the street furniture, and the cars that stand still: parked along the far side (the white one is the flight test's), and one
