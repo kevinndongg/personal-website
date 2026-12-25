@@ -42,7 +42,7 @@ compare:
         before: 6.8
         after: 1.2
         unit: "°"
-    caption: "Localization error (RMSE) against RTK GPS, before and after the fix."
+    caption: "Localization RMSE while moving, against RTK GPS, before and after the fix."
     section: "Finding a flipped sign"
 ---
 
