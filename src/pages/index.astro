@@ -75,8 +75,8 @@ const skills = [
             <Image src={portrait} alt="Kevin Dong" width={1100} loading="eager" />
           </div>
         </div>
-        {/* The words come in with their font, the photo with or after them once it has loaded, and the vehicles (`held`: game/stage.ts)
-            after the words. Nothing is waited for longer than the limits here. */}
+        {/* The words come in with their font, the photo with or after them once it has loaded, and the 3D scenes (`held`:
+            components/Stage.astro) are only started when that is done, as it would stutter. Nothing is waited for longer than the limits here. */}
         <script is:inline>
           {
             const welcome = document.currentScript.parentElement;
@@ -86,7 +86,7 @@ const skills = [
               const photo = within(4000, welcome.querySelector(".portrait img").decode());
               within(800, Promise.all(fonts.map((f) => document.fonts.load(f)))).then(() => {
                 welcome.dataset.words = "in";
-                setTimeout(() => delete welcome.dataset.held, 400);
+                setTimeout(() => delete welcome.dataset.held, 1150);
                 photo.then(() => (welcome.dataset.photo = "in"));
               });
             }
@@ -272,19 +272,21 @@ const skills = [
   */
   .welcome[data-words="wait"] h1 {
     filter: opacity(0);
+    will-change: filter;
   }
 
   .welcome[data-words="wait"] :is(.line, ul),
   .welcome[data-photo="wait"] .portrait {
     opacity: 0;
+    will-change: opacity, transform;
   }
 
   .welcome[data-words="in"] h1 {
-    animation: name-in 600ms ease-out backwards;
+    animation: name-in 900ms cubic-bezier(0.33, 0, 0.3, 1) backwards;
   }
 
   .welcome[data-words="in"] :is(.line, ul) {
-    animation: rise-in 600ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--after) backwards;
+    animation: rise-in 800ms cubic-bezier(0.25, 0.5, 0.3, 1) var(--after) backwards;
   }
 
   .welcome ul {
@@ -292,11 +294,7 @@ const skills = [
   }
 
   .welcome[data-photo="in"] .portrait {
-    animation: fade-in 700ms ease-out 100ms backwards;
-  }
-
-  .welcome[data-photo="in"] .portrait img {
-    animation: settle 800ms cubic-bezier(0.2, 0.8, 0.3, 1) 100ms backwards;
+    animation: fade-in 900ms cubic-bezier(0.33, 0, 0.3, 1) 100ms backwards;
   }
 
   @keyframes name-in {
@@ -318,12 +316,6 @@ const skills = [
     from {
       opacity: 0;
       transform: translateY(12px);
-    }
-  }
-
-  @keyframes settle {
-    from {
-      transform: scale(1.03);
     }
   }
 
