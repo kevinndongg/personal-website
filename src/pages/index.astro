@@ -268,12 +268,10 @@ const skills = [
     justify-content: center;
   }
 
-  /* (a tap goes straight to the project) */
-  @media (hover: hover) {
-    .open:hover .pill {
-      opacity: 1;
-      transform: none;
-    }
+  /* (while its scene is up: see game/stage.ts. Not `:hover`, which comes late as the page scrolls, and with a tap too) */
+  .open[data-raised] .pill {
+    opacity: 1;
+    transform: none;
   }
 
   :is(.vehicle, .open):hover {
