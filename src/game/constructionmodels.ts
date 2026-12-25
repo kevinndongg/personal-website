@@ -2,7 +2,8 @@ import { BoxGeometry, Group, Vector3 } from "three";
 import type { BufferGeometry, Material, Mesh } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { isMirrored, siteLayout, siteRand } from "./construction";
-import { box, cyl, mesh, toon } from "./models";
+import { box, cyl, eyes, mesh, toon } from "./models";
+import { SKINS, TROUSERS } from "./people";
 import { markMoving } from "./bake";
 import type { AnimCtx } from "./models";
 import type { Prop } from "./scenes";
@@ -458,15 +459,16 @@ function workerModel(seed: number, name: string, route: Route, look: Look): Grou
     figure.add(pivot);
     return pivot;
   };
-  const legL = limb(-1.0, 4.5, 4.5, "#2c3350");
-  const legR = limb(1.0, 4.5, 4.5, "#2c3350");
+  const legL = limb(-1.0, 4.5, 4.5, TROUSERS);
+  const legR = limb(1.0, 4.5, 4.5, TROUSERS);
   const armL = limb(-2.7, 9.2, 4, "#cfd2d8", 1.2);
   const armR = limb(2.7, 9.2, 4, "#cfd2d8", 1.2);
   const torso = new Group();
   torso.add(box(2.6, 5, 4.4, look.vest, 0, 4.5, 0));
   torso.add(box(2.7, 0.7, 4.5, "#f4f4f4", 0, 5.4, 0)); // reflective bands
   torso.add(box(2.7, 0.7, 4.5, "#f4f4f4", 0, 7.6, 0));
-  torso.add(box(3.2, 3, 3.2, "#e8b890", 0, 9.5, 0)); // head
+  torso.add(box(3.2, 3, 3.2, SKINS[name.charCodeAt(name.length - 1) % SKINS.length], 0, 9.5, 0)); // head
+  eyes(torso, 1.6, 10.7);
   torso.add(box(3.6, 1.5, 3.6, look.hat, 0, 11.9, 0));
   torso.add(box(1.8, 0.4, 3.4, look.hat, 2.4, 11.9, 0)); // brim
   figure.add(torso);

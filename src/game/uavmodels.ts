@@ -1,7 +1,9 @@
 import { BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, SphereGeometry } from "three";
 import { markMoving } from "./bake";
-import { box, cyl, mesh, toon } from "./models";
+import { quadcopter } from "./drone";
+import { box, cyl, eyes, mesh, toon } from "./models";
 import type { AnimCtx } from "./models";
+import { CLOTHES, HAIR, SKINS, TROUSERS } from "./people";
 import type { Prop } from "./scenes";
 import type { DronePose, WalkPose } from "./uavflight";
 import { RING } from "./uavworld";
@@ -13,8 +15,6 @@ import type { Door, UavWorld } from "./uavworld";
 // through `userData` (`setFlight`, `pose`, `setAlert`).
 
 const RED = "#ff3b30";
-const LIME = "#3dff8a";
-const DARK = "#2c2f38";
 
 const redMat = new MeshBasicMaterial({ color: RED });
 
@@ -46,59 +46,13 @@ function detectionBox(parent: Group, hx: number, hz: number, arm: number) {
 const DRONE_SCALE = 1.1;
 
 /**
- * A quadcopter with a camera under it, and the cone of what the camera sees, down to the ring on the ground: pale while the way is
- * clear, red while something is in it. `userData.setFlight` flies it.
- * Its blades are orange-tipped and fast; with `calmProps` they fade into a soft blur instead, for where it hovers large beside text.
+ * The drone (see drone.ts), and the cone of what its camera sees, down to the ring on the ground: pale while the way is clear, red while
+ * something is in it. `userData.setFlight` flies it. With `calmProps` its blades are a soft blur, for where it hovers large beside text.
  */
 export function droneModel({ calmProps = false } = {}): Group {
-  const BODY = "#f1f3f7";
-  const ORANGE = "#ff7a1a";
   const g = new Group();
-  const rig = new Group(); // everything that flies, lifted as one
-  rig.scale.setScalar(DRONE_SCALE);
+  const { rig, pivots, lens, turn } = quadcopter(DRONE_SCALE, calmProps);
   g.add(rig);
-
-  for (const z of [-3.6, 3.6]) {
-    rig.add(box(9, 0.6, 0.8, DARK, 0, 0, z)); // the skids
-    for (const x of [-2.8, 2.8]) rig.add(box(0.7, 2.4, 0.7, DARK, x, 0.6, z));
-  }
-  rig.add(box(7.4, 2.4, 5.4, BODY, 0, 2.8, 0));
-  rig.add(box(4.6, 0.6, 4.6, ORANGE, 0, 5.2, 0));
-  rig.add(box(2.4, 1.8, 2.4, "#16161d", 0, 1, 0)); // the camera, looking down
-  const lensMat = new MeshBasicMaterial({ color: "#7fe8ff" });
-  const lens = new Mesh(new BoxGeometry(1.2, 0.4, 1.2), lensMat);
-  lens.position.set(0, 0.85, 0);
-  rig.add(lens);
-  rig.add(box(0.9, 0.8, 0.9, LIME, 3.2, 5.6, 0)); // front light
-  rig.add(box(0.9, 0.8, 0.9, RED, -3.2, 5.6, 0)); // rear light
-  for (const rot of [Math.PI / 4, -Math.PI / 4]) {
-    const arm = box(17, 0.7, 1, "#3d4048", 0, 3.8, 0);
-    arm.rotation.y = rot;
-    rig.add(arm);
-  }
-  const pivots: Group[] = [];
-  const discs: MeshBasicMaterial[] = [];
-  // the calm props: plain dark blades that fade into the blur as they get going. At speed only a faint one is left, turning slowly, so it doesn't flicker
-  const bladeMat = new MeshBasicMaterial({ color: "#1b1b22", transparent: true, depthWrite: false });
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      rig.add(box(1.8, 1.6, 1.8, "#1b1b22", sx * 6, 3.8, sz * 6));
-      const pivot = new Group();
-      pivot.position.set(sx * 6, 5.6, sz * 6);
-      if (calmProps) {
-        const blade = box(8, 0.2, 0.9, bladeMat, 0, 0, 0);
-        blade.castShadow = false; // (a shadow doesn't fade with it)
-        pivot.add(blade);
-      } else {
-        pivot.add(box(8, 0.2, 0.9, "#1b1b22", 0, 0, 0));
-        for (const end of [-1, 1]) pivot.add(box(1.8, 0.25, 1.3, ORANGE, end * 3.1, 0, 0));
-      }
-      const mat = new MeshBasicMaterial({ color: "#16161d", transparent: true, opacity: 0.1, depthWrite: false });
-      pivot.add(new Mesh(new CylinderGeometry(4, 4, 0.1, calmProps ? 32 : 14), mat));
-      rig.add(pivot);
-      pivots.push(pivot);
-      discs.push(mat);
-    }
 
   // the cone of the camera's view: narrow end up at the camera, as wide as the ring on the ground (it is light, so it casts no shadow)
   const coneMat = new MeshBasicMaterial({ color: "#cdf3ff", transparent: true, opacity: 0, depthWrite: false, side: DoubleSide });
@@ -109,15 +63,11 @@ export function droneModel({ calmProps = false } = {}): Group {
   const lensClear = new Color("#7fe8ff");
   const red = new Color(RED);
 
-  let spin = 0;
   g.userData.setFlight = ({ alt, power, alert, dt, t }: DronePose) => {
     const y = alt + (alt > 1 ? 0.5 * Math.sin(t * 2.4) : 0);
     rig.position.y = y;
-    spin += dt * power * (calmProps ? 5 : 70);
-    pivots.forEach((p, i) => (p.rotation.y = spin * (i % 3 === 0 ? 1 : -1) + i));
-    for (const m of discs) m.opacity = 0.08 + (calmProps ? 0.14 : 0.22) * power;
-    bladeMat.opacity = 1 - 0.86 * power;
-    lensMat.color.copy(lensClear).lerp(red, alert);
+    turn(dt, power);
+    lens.color.copy(lensClear).lerp(red, alert);
     const up = Math.min(1, Math.max(0, (alt - 2) / 8));
     cone.visible = up > 0.01;
     const h = y + 0.9 * DRONE_SCALE;
@@ -187,12 +137,12 @@ function limb(parent: Group, x: number, y: number, z: number, len: number, w: nu
   return pivot;
 }
 
-const LOOKS: Record<string, { top: string; legs: string; hair: string; pack?: string }> = {
-  a: { top: "#d8322c", legs: "#2a3a6a", hair: "#3a2a1c", pack: "#f2c230" },
-  b: { top: "#2f74e0", legs: "#3a3d48", hair: "#16161d" },
-  c: { top: "#2fa84f", legs: "#2a3a6a", hair: "#8a5a2a", pack: "#4a4d57" },
-  d: { top: "#8a4fd0", legs: "#24262e", hair: "#16161d" },
-  e: { top: "#e8873c", legs: "#4a5a7a", hair: "#d8b060" },
+const LOOKS: Record<string, { top: string; legs: string; hair: string; skin: string; pack?: string }> = {
+  a: { top: CLOTHES.red, legs: TROUSERS, hair: HAIR.dark, skin: SKINS[0], pack: "#f2c230" },
+  b: { top: CLOTHES.blue, legs: "#3a3d48", hair: HAIR.black, skin: SKINS[2] },
+  c: { top: CLOTHES.green, legs: TROUSERS, hair: HAIR.brown, skin: SKINS[3], pack: "#4a4d57" },
+  d: { top: CLOTHES.purple, legs: "#24262e", hair: HAIR.black, skin: SKINS[1] },
+  e: { top: CLOTHES.orange, legs: TROUSERS, hair: HAIR.fair, skin: SKINS[3] },
 };
 
 /** A pedestrian, facing +x, in the clothes `key` picks. One the drone may flag (`flagged`) carries the detection box. */
@@ -208,9 +158,10 @@ export function walkerModel(key: string, flagged = false): Group {
   const legR = limb(figure, 0, 4.6, 1.1, 4.6, 1.5, look.legs);
   figure.add(box(2.6, 5, 4.2, look.top, 0, 4.6, 0));
   if (look.pack) figure.add(box(1.8, 3.4, 3.2, look.pack, -2.1, 5.4, 0)); // the backpack
-  figure.add(box(3, 3, 3, "#e8b890", 0, 9.6, 0));
+  figure.add(box(3, 3, 3, look.skin, 0, 9.6, 0));
   figure.add(box(3.3, 0.9, 3.3, look.hair, 0, 12.1, 0));
-  for (const z of [-0.8, 0.8]) figure.add(box(0.4, 0.5, 0.5, "#16161d", 1.55, 10.9, z)); // eyes: they show which way it faces
+  figure.add(box(0.6, 2, 3.3, look.hair, -1.4, 10.2, 0)); // down the back of the head
+  eyes(figure, 1.5, 10.8);
   const armL = limb(figure, 0, 9.2, -2.6, 4, 1.1, look.top);
   const armR = limb(figure, 0, 9.2, 2.6, 4, 1.1, look.top);
 
@@ -261,7 +212,7 @@ export function cyclistModel(): Group {
   upper.position.set(-1.2, 6, 0);
   upper.rotation.z = -0.75;
   upper.add(box(2.2, 4.6, 3.6, JACKET, 0, 0, 0));
-  upper.add(box(2.8, 2.6, 2.8, "#e8b890", 0, 4.6, 0));
+  upper.add(box(2.8, 2.6, 2.8, SKINS[1], 0, 4.6, 0));
   upper.add(box(3.3, 1.5, 3.3, "#d8322c", 0, 6.8, 0)); // the helmet
   g.add(upper);
   for (const z of [-1.8, 1.8]) {
