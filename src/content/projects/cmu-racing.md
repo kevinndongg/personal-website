@@ -56,7 +56,7 @@ I built an Extended Kalman Filter that fuses LiDAR and camera detections with IM
 
 I built a tool that benchmarks our localization against RTK GPS ground truth. Using it alongside Foxglove, I noticed that our IMU and ground speed sensor disagreed, mostly in turns.
 
-The cause was one flipped sign: the IMU's offset to the point on the car it reports motion for was inverted. That one fix gave both of these drops:
+The cause was one flipped sign. The IMU's offset to the point on the car it reports motion for was inverted, and fixing that alone gave both of these drops.
 
 ## What I'm working on now
 
