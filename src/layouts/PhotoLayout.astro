@@ -1,182 +1,217 @@
 ---
 import BaseLayout from "./BaseLayout.astro";
-import { Image } from "astro:assets";
+import { getImage, Image } from "astro:assets";
 import { withBase } from "../lib/url";
 import type { CollectionEntry } from "astro:content";
 import type { PhotoExif } from "../lib/exif";
 
+type Photo = CollectionEntry<"photos">;
+
 interface Props {
-  photo: CollectionEntry<"photos">;
+  photo: Photo;
   exif: PhotoExif;
-  slugs: string[];
-  currentIndex: number;
+  /** Which photo it is (from 1), and of how many. */
+  number: number;
+  count: number;
+  /** The photos either side of it. */
+  prev: Photo;
+  next: Photo;
 }
 
-const { photo, exif, slugs, currentIndex } = Astro.props;
+const { photo, exif, number, count, prev, next } = Astro.props;
 const { title, image, alt, caption, location } = photo.data;
 const metaParts = [exif.iso, exif.aperture, exif.shutterSpeed].filter(
   (v): v is string => Boolean(v)
 );
 
-const DOT_WINDOW = 3;
-const nearStart = Math.max(0, currentIndex - DOT_WINDOW);
-const nearEnd = Math.min(slugs.length - 1, currentIndex + DOT_WINDOW);
-const farBefore = slugs.slice(0, nearStart);
-const near = slugs.slice(nearStart, nearEnd + 1);
-const farAfter = slugs.slice(nearEnd + 1);
+const shown = { width: 1200, widths: [480, 768, 1200], quality: 70 };
+const sizes = "(max-width: 900px) 100vw, 900px";
+
+// The arrows. They take the place of this page in the browser's history, so that its back button leaves the photos, however many were
+// looked at. The pictures they go to are fetched ahead (`data-srcset`: see the script).
+const steps = await Promise.all(
+  [
+    { way: "prev", label: "Previous photo", to: prev, path: "m15 5-7 7 7 7" },
+    { way: "next", label: "Next photo", to: next, path: "m9 5 7 7-7 7" },
+  ].map(async (s) => ({ ...s, srcset: (await getImage({ src: s.to.data.image, ...shown })).srcSet.attribute }))
+);
 ---
 
 <BaseLayout title={`${title} — Kevin Dong`} description={caption ?? alt} preview={{ image, alt, crop: false }} hideNav>
   <main class="photo-page">
-    <div class="photo-stage">
-      <a class="back-arrow" href={withBase("photography")} aria-label="Back to photography">
-        ←
-      </a>
+    <a class="back" href={withBase("photography")}>← All photos</a>
 
-      <figure class="photo-frame">
-        <Image
-          src={image}
-          alt={alt}
-          width={1200}
-          widths={[480, 768, 1200]}
-          sizes="(max-width: 900px) 100vw, 900px"
-          quality={70}
-          loading="eager"
-          fetchpriority="high"
-          transition:name={`photo-${photo.id}`}
-        />
-      </figure>
-    </div>
+    <Image
+      class="photo"
+      src={image}
+      alt={alt}
+      {...shown}
+      sizes={sizes}
+      loading="eager"
+      fetchpriority="high"
+      transition:name={`photo-${photo.id}`}
+    />
 
-    <div class="container photo-footer">
-      <div class="meta">
+    <div class="words">
+      <p class="meta">
         <span class="meta-title">{title}</span>
-        {location && <span class="meta-location">{location}</span>}
-        {
-          metaParts.length > 0 && (
-            <span class="meta-exif">{metaParts.join(" · ")}</span>
-          )
-        }
-      </div>
-
-      {caption && <p class="caption-text">{caption}</p>}
-
-      <nav class="photo-dots" aria-label="Other photos">
-        {
-          farBefore.length > 0 && (
-            <div class="dots-far">
-              {farBefore.map(() => (
-                <span class="dot-far" aria-hidden="true" />
-              ))}
-            </div>
-          )
-        }
-        <div class="dots-near">
-          {
-            near.map((slug, idx) => {
-              const i = nearStart + idx;
-              return (
-                <a
-                  href={withBase(`photography/${slug}`)}
-                  class={`dot ${i === currentIndex ? "active" : ""}`}
-                  aria-label={`Photo ${i + 1} of ${slugs.length}`}
-                  aria-current={i === currentIndex ? "true" : undefined}
-                >
-                  <span class="dot-visual" />
-                </a>
-              );
-            })
-          }
-        </div>
-        {
-          farAfter.length > 0 && (
-            <div class="dots-far">
-              {farAfter.map(() => (
-                <span class="dot-far" aria-hidden="true" />
-              ))}
-            </div>
-          )
-        }
-      </nav>
+        {location && <span>{location}</span>}
+        {metaParts.length > 0 && <span class="meta-exif">{metaParts.join(" · ")}</span>}
+      </p>
+      {caption && <p class="caption">{caption}</p>}
     </div>
+
+    <nav aria-label="Photos">
+      {
+        steps.map((s) => (
+          <a
+            class={`step ${s.way}`}
+            href={withBase(`photography/${s.to.id}`)}
+            aria-label={`${s.label}: ${s.to.data.title}`}
+            data-step={s.way}
+            data-srcset={s.srcset}
+            data-sizes={sizes}
+            data-astro-history="replace"
+          >
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d={s.path} />
+            </svg>
+          </a>
+        ))
+      }
+      <p class="count"><span class="sr">Photo </span>{number} <span aria-hidden="true">/</span><span class="sr">of</span> {count}</p>
+    </nav>
   </main>
 </BaseLayout>
 
-<style>
-  .photo-page {
-    height: 100svh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
+<script>
+  const step = (way: string) => document.querySelector<HTMLAnchorElement>(`[data-step="${way}"]`);
 
-  .photo-stage {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex: 1 1 0;
-    min-height: 0;
+  document.addEventListener("keydown", (e) => {
+    const way = { ArrowLeft: "prev", ArrowRight: "next" }[e.key];
+    // (with Alt they are the browser's own back and forward)
+    if (!way || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
+    const link = step(way);
+    if (!link) return;
+    e.preventDefault();
+    link.click();
+  });
+
+  // Somebody who goes through them with an arrow of the page keeps that arrow under the keyboard on the next one.
+  let used: string | undefined;
+  document.addEventListener("astro:before-swap", () => {
+    used = (document.activeElement as HTMLElement | null)?.dataset.step;
+  });
+
+  document.addEventListener("astro:page-load", () => {
+    if (used) step(used)?.focus({ preventScroll: true });
+    used = undefined;
+    for (const { dataset } of document.querySelectorAll<HTMLElement>("[data-srcset]")) {
+      const ahead = new Image();
+      ahead.fetchPriority = "low";
+      ahead.sizes = dataset.sizes!;
+      ahead.srcset = dataset.srcset!;
+    }
+  });
+</script>
+
+<style>
+  /* all of it in the window: the photo gets what the words leave, with an arrow at either side */
+  .photo-page {
+    display: grid;
+    grid-template:
+      "back  back  count" auto
+      "prev  photo next" minmax(0, 1fr)
+      "words words words" auto
+      / auto minmax(0, 1fr) auto;
+    height: 100svh;
+    column-gap: var(--space-4);
     padding: var(--space-4) var(--space-6);
   }
 
-  .back-arrow {
-    flex: none;
-    align-self: flex-start;
-    font-size: 1.1rem;
-    line-height: 1;
+  .back {
+    grid-area: back;
+    justify-self: start;
+    padding-block: var(--space-2);
     color: var(--color-text);
-    padding: var(--space-2);
-    margin-top: var(--space-4);
   }
 
-  .back-arrow:hover {
+  .back:hover {
     color: var(--color-accent);
-    text-decoration: none;
   }
 
-  /*
-    display: contents removes this wrapper from the box tree entirely, so the
-    <img> below becomes a direct flex item of .photo-stage instead of a flex
-    item of an intermediate box. That matters because a nested flex box here
-    would apply ITS OWN default align-items: stretch to the image, forcing it
-    to fill the wrapper's full height regardless of aspect ratio (independently
-    of whatever width the flex algorithm assigns) - which is what was
-    distorting portrait photos. As a direct child of .photo-stage (which sets
-    align-items: center, not stretch, and has a genuinely definite height),
-    the image sizes itself using the ordinary two-axis max-width/max-height
-    replaced-element algorithm, which shrinks it to fit while preserving its
-    aspect ratio on both axes at once - no manual aspect-ratio math needed.
-  */
-  .photo-frame {
-    display: contents;
-  }
-
-  .photo-frame :global(img) {
+  /* (as large as fits both ways, in its own shape) */
+  .photo {
+    grid-area: photo;
+    place-self: center;
     display: block;
-    margin: 0 auto;
-    min-width: 0;
-    min-height: 0;
-    max-width: 100%;
-    max-height: 100%;
     width: auto;
     height: auto;
-    object-fit: contain;
+    max-width: 100%;
+    max-height: 100%;
     background: var(--color-surface);
   }
 
-  .photo-footer {
-    padding-bottom: var(--space-4);
+  nav {
+    display: contents;
+  }
+
+  .step {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    width: 48px;
+    height: 48px;
+    color: var(--color-text);
+    border-radius: 999px;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .step:hover {
+    color: var(--color-accent);
+    background: var(--color-surface);
+  }
+
+  .prev {
+    grid-area: prev;
+  }
+
+  .next {
+    grid-area: next;
+  }
+
+  .count {
+    grid-area: count;
+    align-self: center;
+    margin: 0;
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .words {
+    grid-area: words;
+    width: 100%;
+    max-width: var(--content-width);
+    margin-inline: auto;
+    padding-top: var(--space-4);
   }
 
   .meta {
     display: flex;
-    gap: var(--space-4);
-    align-items: baseline;
     flex-wrap: wrap;
-    margin-bottom: var(--space-2);
-    font-family: var(--font-body);
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
     font-size: 0.85rem;
-    color: var(--color-text-muted);
   }
 
   .meta-title {
@@ -189,87 +224,43 @@ const farAfter = slugs.slice(nearEnd + 1);
     font-variant-numeric: tabular-nums;
   }
 
-  .caption-text {
-    margin-top: 0;
-    margin-bottom: var(--space-4);
+  .caption {
     max-width: 640px;
+    margin: var(--space-2) 0 0;
   }
 
-  .photo-dots {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .dots-near {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  .dots-far {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .dot-far {
-    display: block;
-    flex: none;
-    width: 4px;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--color-border);
-  }
-
-  .dot {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-  }
-
-  .dot-visual {
-    display: block;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--color-border);
-    transition: height var(--transition-fast), background-color var(--transition-fast),
-      transform var(--transition-fast);
-  }
-
-  .dot:hover .dot-visual {
-    background: var(--color-text-muted);
-    transform: scale(2.5);
-  }
-
-  .dot.active .dot-visual {
-    height: 16px;
-    background: var(--color-accent);
-  }
-
-  .dot.active:hover .dot-visual {
-    background: var(--color-accent);
-    transform: scale(1.25);
-  }
-
+  /* On a phone the photo goes from edge to edge, and the arrows are at the foot of the window: in the same place for every photo, under
+     the thumb. (One too tall for that makes the page longer.) */
   @media (max-width: 640px) {
-    .photo-stage {
-      align-items: flex-start;
-      padding: var(--space-3) var(--space-4);
+    .photo-page {
+      grid-template:
+        "back  back  back" auto
+        "photo photo photo" 1fr
+        "words words words" auto
+        "prev  count next" auto
+        / auto 1fr auto;
+      height: auto;
+      min-height: 100svh;
+      padding: var(--space-2) var(--space-4);
     }
 
-    .meta {
-      gap: var(--space-2) var(--space-4);
+    .photo {
+      width: 100vw;
+      max-width: none;
+      max-height: none;
+      margin-inline: calc(-1 * var(--space-4));
+    }
+
+    .words {
+      padding-block: var(--space-3) var(--space-2);
     }
 
     .meta-exif {
       margin-left: 0;
+    }
+
+    .count {
+      justify-self: center;
     }
   }
 </style>
