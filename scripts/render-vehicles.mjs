@@ -22,7 +22,7 @@ const OUT = join(ROOT, "src/assets/vehicles");
 const CHROME = process.argv[2] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const SHARP = 8; // pixels a unit in the pictures (they are drawn at twice that)
 const FPS = 60; // of the pickup
-const SECONDS = 1.65; // it takes
+const SECONDS = 1.95; // it takes
 const TILE = 48; // pixels: its frames are kept in tiles of this size...
 const EDGE = 4; // ...with this much of what is round them, as the compression smears what lies side by side
 const CELL = TILE + 2 * EDGE;
@@ -88,7 +88,7 @@ const models = MOVERS.map((m) => {
 });
 // ---- the pickup, in the robot's own frame (px: see ftcrobot.ts)
 const YELLOW = "#f2c230";
-const OUT = 6; // how far the slide is out as it drives in, with the head clear of the bumper to come down...
+const OUT = 6; // how far the slide goes out (it drives in with it retracted) for the head to come down clear of the bumper...
 const REACH = 8.2; // ...and to push the scoop under the block
 const WRIST = HEAD.drop + 0.2; // how high the wrist is with the scoop on the floor
 const low = (extend) => Math.asin((WRIST - ARM.y) / (ARM.base + extend));
@@ -97,7 +97,7 @@ const block = box(1.6, 1.6, 3.8, YELLOW, tip, 0, 0);
 const robotAt = MOVERS.findIndex((m) => m.name === "into-the-deep");
 const robot = models[robotAt].children[0];
 models[robotAt].add(block);
-const ROLL = [0.5, 0.98]; // s: when the roller takes the block in
+const ROLL = [0.8, 1.28]; // s: when the roller takes the block in
 const SECONDS = ${SECONDS};
 const smooth = (u) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
 const during = (t, from, to) => smooth((t - from) / (to - from));
@@ -111,15 +111,15 @@ function roll(u) {
   block.position.y = up + 0.8 * (Math.abs(cos) + Math.abs(sin));
 }
 function pickup(t) {
-  const down = during(t, 0, 0.3) - during(t, 1, 1.28);
-  const extend = OUT + (REACH - OUT) * during(t, 0.24, 0.56) - REACH * during(t, 1.15, SECONDS);
+  const down = during(t, 0.32, 0.62) - during(t, 1.3, 1.58);
+  const extend = OUT * during(t, 0, 0.4) + (REACH - OUT) * during(t, 0.54, 0.86) - REACH * during(t, 1.45, SECONDS);
   const carrying = t >= ROLL[1];
   robot.userData.pose({
     pitch: low(extend) * down,
     extend,
     head: STOWED.head * (1 - down),
     roll: 0,
-    spin: -14 * Math.min(t, 1.1),
+    spin: -14 * Math.min(t, 1.4),
     carrying,
     carryColor: YELLOW,
     slide: 1,
