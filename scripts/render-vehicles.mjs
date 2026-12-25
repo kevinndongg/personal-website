@@ -114,12 +114,13 @@ function pickup(t) {
   const down = during(t, 0.32, 0.62) - during(t, 1.3, 1.58);
   const extend = OUT * during(t, 0, 0.4) + (REACH - OUT) * during(t, 0.54, 0.86) - REACH * during(t, 1.45, SECONDS);
   const carrying = t >= ROLL[1];
+  const on = Math.max(0, Math.min(t, 1.4) - (ROLL[0] - 0.14)); // how long the wheel has been running: from just before it gets to the block
   robot.userData.pose({
     pitch: low(extend) * down,
     extend,
     head: STOWED.head * (1 - down),
     roll: 0,
-    spin: -14 * Math.min(t, 1.4),
+    spin: -14 * (on < 0.12 ? (on * on) / 0.24 : on - 0.06), // (it takes 0.12 s to get up to speed)
     carrying,
     carryColor: YELLOW,
     slide: 1,
