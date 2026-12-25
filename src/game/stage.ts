@@ -105,8 +105,7 @@ interface Panel {
   parts: HTMLElement[];
   /** The link over its model, and the button that sends its car round a lap. */
   open: HTMLElement | null;
-  /** Whether the pointer is over that link, whether its scene is up for it (see `frame`), and whether the mouse is held down on it. */
-  hovered: boolean;
+  /** Whether the pointer is over that link, so that its scene is up (see `point`), and whether the mouse is held down on it. */
   raised: boolean;
   pressed: boolean;
   lap: HTMLElement | null;
@@ -311,7 +310,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     el,
     parts: [...el.querySelectorAll<HTMLElement>("[data-part]")],
     open: el.querySelector<HTMLElement>("[data-open]"),
-    hovered: false,
     raised: false,
     pressed: false,
     lap: el.querySelector<HTMLElement>("[data-lap]"),
@@ -536,6 +534,8 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
 
   let last = performance.now();
   let raf = 0;
+  let pointer: { x: number; y: number } | undefined; // where it is in the window (not a finger, which does not hover)
+  let pointed = false; // whether it has moved, or something under it has, since the last frame
   let scrolled = scrollY; // how far down the page was in the last frame
   let scrolledAt = -Infinity; // when it last moved
   let allBuilt = false;
@@ -553,6 +553,18 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     resize();
   }
 
+  /** Raises the scene whose link is under the pointer, and lets the others down. */
+  function point() {
+    const under = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest("[data-open]");
+    for (const panel of panels) {
+      const on = !!under && panel.open === under;
+      if (on === panel.raised) continue;
+      panel.raised = on;
+      if (!on) panel.pressed = false;
+      panel.open?.toggleAttribute("data-raised", on); // (the page then shows its label)
+    }
+  }
+
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     const gap = now - last;
@@ -567,10 +579,11 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
     const placed = all.filter((d) => d.panel.built && d.w > 0);
     const seen = placed.filter((d) => d.seen);
 
-    // (scenes that pass under the pointer as the page scrolls do not rise and fall: only the one it is over once the page stands still)
+    // (Looked up here as the page scrolls: a browser says late, or only once it stands still, that something has come under the pointer.)
     if (scrollY !== scrolled) scrolledAt = now;
     scrolled = scrollY;
-    if (now - scrolledAt >= STILL) for (const panel of panels) panel.raised = panel.hovered;
+    if (pointed || now - scrolledAt < STILL) point();
+    pointed = false;
 
     if (seen.length) {
       watch(gap);
@@ -730,12 +743,25 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
   }
 
   for (const panel of panels) {
-    // (a finger does not hover: a tap goes straight to the project)
-    panel.open?.addEventListener("pointerenter", (e) => (panel.hovered = e.pointerType !== "touch"), { signal });
     panel.open?.addEventListener("pointerdown", (e) => (panel.pressed = e.button === 0), { signal });
     for (const type of ["pointerup", "pointercancel"]) panel.open?.addEventListener(type, () => (panel.pressed = false), { signal });
-    panel.open?.addEventListener("pointerleave", () => (panel.hovered = panel.pressed = false), { signal });
   }
+
+  // (a finger does not hover: a tap goes straight to the project)
+  const track = (e: PointerEvent) => {
+    pointer = e.pointerType === "touch" ? undefined : { x: e.clientX, y: e.clientY };
+    pointed = true;
+  };
+  // ("over" also comes when it is something under the pointer that has moved, or a new page)
+  for (const type of ["pointermove", "pointerover"] as const) addEventListener(type, track, { signal, passive: true });
+  document.documentElement.addEventListener(
+    "pointerleave",
+    () => {
+      pointer = undefined;
+      pointed = true;
+    },
+    { signal }
+  );
 
   // The rest are built one at a time, with a rest between them, so that the page stays quick: the one on screen first.
   void (async () => {
