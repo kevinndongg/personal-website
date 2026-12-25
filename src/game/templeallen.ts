@@ -74,10 +74,10 @@ export const TA = {
   bench: { w: 30, d: 9, top: 6, y: 113, x: [58, 94, 132], drills: { x: 180, y: 88 } },
   /** The wires over the floor from the benches to the back of EMMA's base: where each leaves its bench, where it lies, where it plugs in. */
   wires: [
-    { color: "#1b1f23", from: 62, via: [{ x: 66, y: 103 }, { x: 74, y: 97 }], to: 80 },
+    { color: "#c8ccd2", from: 62, via: [{ x: 66, y: 103 }, { x: 74, y: 97 }], to: 80 },
     { color: "#f08a1c", from: 69, via: [{ x: 72, y: 104 }, { x: 78, y: 98 }], to: 82 },
     { color: "#2f74e0", from: 85, via: [{ x: 86, y: 103 }, { x: 85, y: 97 }], to: 84 },
-    { color: "#1b1f23", from: 101, via: [{ x: 97, y: 104 }, { x: 89, y: 98 }], to: 86 },
+    { color: "#3fbf9a", from: 101, via: [{ x: 97, y: 104 }, { x: 89, y: 98 }], to: 86 },
     { color: "#f2c230", from: 122, via: [{ x: 114, y: 105 }, { x: 98, y: 99 }], to: 88 },
   ] as { color: string; from: number; via: Pt[]; to: number }[],
 };
@@ -125,16 +125,9 @@ export function templeAllenScene(ox: number, oy: number): Scene {
     { sprite: "ta-spares", ...at(180, 114), angle: 0, solid: rect(26, 14) }
   );
 
-  // ---- the floor: the hangar's concrete, and the yellow box EMMA's base stands in
+  // ---- the floor: the ground every scene has, and the yellow box EMMA's base stands in
   const decals: Decal[] = [
-    {
-      kind: "pool",
-      points: [at(8, 14), at(200, 14), at(200, 132), at(8, 132)],
-      fill: "#7e848b",
-      border: "#aeb3b9",
-      speckle: ["#8a9097", "#737980"],
-    },
-    { kind: "frame", ...at(TA.emma.x, TA.emma.z), w: 30, h: 28, angle: 0, color: "#f2c230", fill: "#6a7078" },
+    { kind: "frame", ...at(TA.emma.x, TA.emma.z), w: 30, h: 28, angle: 0, color: "#f2c230", fill: "#4a4d57" },
   ];
 
   return {

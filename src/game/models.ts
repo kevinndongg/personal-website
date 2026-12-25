@@ -21,6 +21,7 @@ import { crewDoor } from "./errand";
 import { markMoving } from "./bake";
 import type { WalkerPose } from "./errand";
 import { shade } from "./ground";
+import { CLOTHES, SKINS, TROUSERS } from "./people";
 import { GARAGE_DOOR } from "./scenes";
 import type { Footprint } from "./scenes";
 
@@ -71,6 +72,11 @@ function rbox(w: number, h: number, d: number, color: string, x: number, y: numb
 
 export function cyl(rTop: number, rBottom: number, h: number, color: string, x: number, y: number, z: number, seg = 10): Mesh {
   return mesh(new CylinderGeometry(rTop, rBottom, h, seg), toon(color), x, y + h / 2, z);
+}
+
+/** A person's eyes, on the front (+x) of a head whose face is at `x`, `y` up: they show which way it faces. */
+export function eyes(parent: Group, x: number, y: number): void {
+  for (const z of [-0.8, 0.8]) parent.add(box(0.3, 0.6, 0.6, "#16161d", x, y, z));
 }
 
 /** Wheel with its axle along Z. */
@@ -369,20 +375,23 @@ export function coneModel(key: string): Group {
   return g;
 }
 
+/** The racing team's crew: shirt, cap, skin. */
+const CREW: Record<string, [string, string, string]> = {
+  r: [CLOTHES.red, CLOTHES.white, SKINS[0]],
+  w: [CLOTHES.white, CLOTHES.red, SKINS[2]],
+  b: [CLOTHES.blue, CLOTHES.dark, SKINS[1]],
+};
+
 export function personModel(key: string): Group {
-  const looks: Record<string, [string, string]> = {
-    r: ["#d8322c", "#f4f4f4"],
-    w: ["#f4f4f4", "#d8322c"],
-    b: ["#2f74e0", "#16161d"],
-  };
-  const [shirt, cap] = looks[key] ?? looks.r;
+  const [shirt, cap, skin] = CREW[key] ?? CREW.r;
   const g = new Group();
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", -1.1, 0, 0));
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", 1.1, 0, 0));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, -1.1, 0, 0));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 1.1, 0, 0));
   g.add(box(4.4, 5, 2.6, shirt, 0, 4.5, 0));
   g.add(box(1, 4, 1.2, shirt, -2.7, 5, 0));
   g.add(box(1, 4, 1.2, shirt, 2.7, 5, 0));
-  g.add(box(3.2, 3, 3.2, "#e8b890", 0, 9.5, 0));
+  g.add(box(3.2, 3, 3.2, skin, 0, 9.5, 0));
+  for (const x of [-0.8, 0.8]) g.add(box(0.6, 0.6, 0.3, "#16161d", x, 10.8, 1.6)); // eyes (they face south)
   g.add(box(3.6, 1.2, 3.6, cap, 0, 12, 0));
   return g;
 }
@@ -394,8 +403,8 @@ export function personModel(key: string): Group {
 export function typistModel(): Group {
   const SHIRT = "#d8322c";
   const g = new Group();
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", 0, 0, -1.1));
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", 0, 0, 1.1));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 0, 0, -1.1));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 0, 0, 1.1));
   g.add(box(2.6, 5, 4.4, SHIRT, 0, 4.5, 0));
 
   // two arms (side -1 is his left, the far one from the camera), each with an elbow: the upper arm hangs from the shoulder
@@ -409,7 +418,7 @@ export function typistModel(): Group {
     forearm.name = side < 0 ? "forearm-left" : "forearm-right";
     forearm.position.set(0, -2.4, 0);
     forearm.add(box(1.2, 1.8, 1, SHIRT, 0, -1.8, 0));
-    forearm.add(box(1.2, 0.8, 1, "#e8b890", 0, -2.6, 0)); // hand
+    forearm.add(box(1.2, 0.8, 1, SKINS[3], 0, -2.6, 0)); // hand
     upper.add(forearm);
     g.add(upper);
     return { side, upper, forearm };
@@ -417,10 +426,10 @@ export function typistModel(): Group {
 
   const head = new Group(); // pivots at the neck; rotation.z nods it forward
   head.position.set(0, 9.5, 0);
-  head.add(box(3.2, 3, 3.2, "#e8b890", 0, 0, 0));
+  head.add(box(3.2, 3, 3.2, SKINS[3], 0, 0, 0));
   head.add(box(3.6, 1.2, 3.6, "#f4f4f4", 0, 2.5, 0)); // cap
   head.add(box(1.6, 0.4, 3.2, "#f4f4f4", 2.4, 2.5, 0)); // its brim, which shows which way he faces
-  for (const z of [-0.8, 0.8]) head.add(box(0.3, 0.6, 0.6, "#16161d", 1.6, 1.3, z));
+  eyes(head, 1.6, 1.3);
   g.add(head);
 
   const REST = 0.06; // arms down at his sides
@@ -477,15 +486,15 @@ export function walkerModel(): Group {
     figure.add(pivot);
     return pivot;
   };
-  const legL = limb(-1.1, 4.5, 4.5, "#2a3a6a", 1.5);
-  const legR = limb(1.1, 4.5, 4.5, "#2a3a6a", 1.5);
+  const legL = limb(-1.1, 4.5, 4.5, TROUSERS, 1.5);
+  const legR = limb(1.1, 4.5, 4.5, TROUSERS, 1.5);
   const armL = limb(-2.7, 9.2, 4, SHIRT, 1.1);
   const armR = limb(2.7, 9.2, 4, SHIRT, 1.1);
   figure.add(box(2.6, 5, 4.4, SHIRT, 0, 4.5, 0));
-  figure.add(box(3.2, 3, 3.2, "#e8b890", 0, 9.5, 0));
+  figure.add(box(3.2, 3, 3.2, SKINS[1], 0, 9.5, 0));
   figure.add(box(3.6, 1.2, 3.6, DARK_CAP, 0, 12, 0));
   figure.add(box(1.6, 0.4, 3.2, DARK_CAP, 2.4, 12, 0)); // brim: shows which way he faces
-  for (const z of [-0.8, 0.8]) figure.add(box(0.3, 0.6, 0.6, "#16161d", 1.6, 10.8, z));
+  eyes(figure, 1.6, 10.8);
 
   const burger = new Group(); // in his right hand
   burger.position.set(3.9, 7.2, 2.7);
@@ -672,17 +681,13 @@ export function tireRackModel(w: number, d: number): Group {
 
 /** Someone sitting on the ground, facing +x. */
 export function sittingPersonModel(key: string): Group {
-  const looks: Record<string, [string, string]> = {
-    r: ["#d8322c", "#f4f4f4"],
-    w: ["#f4f4f4", "#d8322c"],
-    b: ["#2f74e0", "#16161d"],
-  };
-  const [shirt, cap] = looks[key] ?? looks.r;
+  const [shirt, cap, skin] = CREW[key] ?? CREW.r;
   const g = new Group();
   g.add(box(4.4, 4.6, 2.8, shirt, -1, 0.8, 0)); // torso
-  g.add(box(3.2, 3, 3.2, "#e8b890", -1, 5.4, 0)); // head
+  g.add(box(3.2, 3, 3.2, skin, -1, 5.4, 0)); // head
+  eyes(g, 0.6, 6.7);
   g.add(box(3.6, 1.2, 3.6, cap, -1, 7.9, 0)); // cap
-  for (const z of [-1.2, 1.2]) g.add(box(5.6, 1.6, 1.6, "#2a3a6a", 3, 0, z)); // legs out front
+  for (const z of [-1.2, 1.2]) g.add(box(5.6, 1.6, 1.6, TROUSERS, 3, 0, z)); // legs out front
   for (const z of [-2.6, 2.6]) g.add(box(2.6, 1.2, 1, shirt, 1, 2.4, z)); // arms
   return g;
 }
@@ -807,11 +812,12 @@ export function grillModel(): Group {
 /** Cook in a white apron and chef hat; faces +x (toward the grill) and flips the patty in front of them. */
 export function cookModel(): Group {
   const g = new Group();
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", -1.1, 0, 0));
-  g.add(box(1.5, 4.5, 1.5, "#2a3a6a", 1.1, 0, 0)); // legs
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, -1.1, 0, 0));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 1.1, 0, 0)); // legs
   g.add(box(4.4, 5, 2.8, "#d8322c", 0, 4.5, 0)); // shirt
   g.add(box(0.5, 4.6, 2.4, "#f4f4f4", 2.3, 4.2, 0)); // apron
-  g.add(box(3.2, 3, 3.2, "#e8b890", 0, 9.5, 0)); // head
+  g.add(box(3.2, 3, 3.2, SKINS[0], 0, 9.5, 0)); // head
+  eyes(g, 1.6, 10.8);
   g.add(box(3.8, 1.2, 3.8, "#f4f4f4", 0, 12.4, 0)); // hat band
   g.add(box(3.4, 2.8, 3.4, "#f4f4f4", 0, 13.6, 0)); // hat top
   g.add(box(1, 4, 1.2, "#d8322c", 0, 4.8, -2.7)); // idle arm

@@ -61,10 +61,10 @@ export function constructionScene(ox: number, oy: number, id: string): Scene {
   const quad = (x0: number, y0: number, x1: number, y1: number) => [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
 
   const decals: Decal[] = [
-    // bare dirt over the asphalt, a little inside the box border
+    // bare dirt over the asphalt, out to the edges
     {
       kind: "pool",
-      points: quad(6, 20, W - 6, H - 6),
+      points: quad(0, 0, W, H),
       fill: "#8a6d47",
       speckle: ["#9c7d52", "#76593a", "#a88a5e"],
     },

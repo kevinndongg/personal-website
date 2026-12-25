@@ -46,7 +46,7 @@ export const MOVERS = [
   { name: "drone", spot: "drone", dx: 0, dz: 0, scale: DRONE.scale, heading: -DRONE.yaw, from: { x: 1, z: 0 }, past: 80, delay: 0.7, seconds: 2.4 },
 ] as const;
 
-const ROTOR = { x: 6, y: 5.6, z: 6, length: 8, width: 0.9, scale: 1.1 * DRONE.scale }; // (as in droneModel: uavmodels.ts)
+const ROTOR = { x: 6, y: 5.6, z: 6, length: 8, width: 0.9, scale: 1.1 * DRONE.scale }; // (as in quadcopter: drone.ts)
 
 /**
  * The drone's blades, which are not in its picture: the page turns them itself. Each has its middle, from the drone's spot, its size, the

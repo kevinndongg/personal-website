@@ -18,8 +18,10 @@ import {
 import { markMoving } from "./bake";
 import { DRONE, SPOT, dtcScan } from "./dtcflight";
 import type { CasualtyState, FlightPose, MedicPose, SpotPose } from "./dtcflight";
-import { box, cyl, mesh, toon } from "./models";
+import { LENS_Y, quadcopter } from "./drone";
+import { box, cyl, eyes, mesh, toon } from "./models";
 import type { AnimCtx } from "./models";
+import { CLOTHES, HAIR, SKINS, TROUSERS } from "./people";
 
 // Models for the DARPA Triage Challenge area (see dtc.ts): the wrecked airliner and what fell from it, the casualties,
 // the drone and the Spot robot that look for them. Same conventions as models.ts: 1 unit = 1 world px, origin at the
@@ -33,7 +35,6 @@ const BLUE_DK = "#243a6e";
 const YELLOW = "#f2c230";
 const LIME = "#3dff8a";
 const GLASS = "#1b2a4a"; // cockpit glass
-const TIP_GREEN = "#00a846"; // darker than the lime of the detection, so that it shows over the white fuselage
 
 export const R = 10; // the airliner's radius
 const tagGrey = new Color("#9aa0ab");
@@ -347,8 +348,7 @@ export function debrisModel(key: string): Group {
 
 // ---------------------------------------------------------------- the casualties
 
-const SHIRTS = ["#d8322c", "#2f74e0", "#f4f4f4", "#3fae5a", "#8a4fd0", "#e8873c"];
-const SKINS = ["#e8b890", "#c98f68", "#8d5a3b", "#f0c8a0"];
+const SHIRTS = [CLOTHES.red, CLOTHES.blue, CLOTHES.white, CLOTHES.green, CLOTHES.purple, CLOTHES.orange];
 const BREATH: Record<string, number> = { g: 1.9, y: 2.6, r: 5.2, k: 0 }; // radians a second: the casualty's breathing rate (the dead do not)
 
 const limeMat = new MeshBasicMaterial({ color: LIME });
@@ -365,11 +365,11 @@ export function casualtyModel(key: string): Group {
   const skin = SKINS[(v + "gyrk".indexOf(tag)) % SKINS.length];
   const g = new Group();
 
-  for (const z of [-1.1, 1.1]) g.add(box(4.8, 1.6, 1.5, "#2a3a6a", -4.9, 0, z));
+  for (const z of [-1.1, 1.1]) g.add(box(4.8, 1.6, 1.5, TROUSERS, -4.9, 0, z));
   g.add(box(5, 2.6, 4.4, shirt, 0, 0, 0));
   const head = new Group();
   head.add(box(3, 2.8, 3, skin, 0, 0, 0));
-  head.add(box(3.2, 0.7, 3.2, v % 2 ? "#2a2d38" : "#6a4a2a", 0, 2.6, 0));
+  head.add(box(3.2, 0.7, 3.2, v % 2 ? HAIR.black : HAIR.brown, 0, 2.6, 0));
   head.position.set(4.1, 0, 0);
   g.add(head);
   g.add(box(4, 1.2, 1.2, shirt, -0.2, 0.3, -2.9)); // the arm that lies at their side
@@ -468,9 +468,9 @@ export function casualtyModel(key: string): Group {
  * A medic, white helmet with a red cross, red pack on the back, facing +x. `attachMedic` moves it and calls `userData.pose` with the
  * stride and how far it has knelt (`kneel`, 0 .. 1) to treat someone: it puts its bag down beside it and works with both hands.
  */
-export function medicModel(): Group {
-  const SCRUBS = "#2f7fd0";
-  const RED = "#d8322c";
+export function medicModel(key = "a"): Group {
+  const SCRUBS = CLOTHES.blue;
+  const RED = CLOTHES.red;
   const g = new Group();
   const figure = new Group(); // everything but the placement, so that the stride's bob and the kneel can move it
   g.add(figure);
@@ -481,13 +481,14 @@ export function medicModel(): Group {
     figure.add(pivot);
     return pivot;
   };
-  const legL = limb(-1.1, 4.5, 4.5, "#1f2a4a", 1.5);
-  const legR = limb(1.1, 4.5, 4.5, "#1f2a4a", 1.5);
+  const legL = limb(-1.1, 4.5, 4.5, TROUSERS, 1.5);
+  const legR = limb(1.1, 4.5, 4.5, TROUSERS, 1.5);
   const armL = limb(-2.7, 9.2, 4, SCRUBS, 1.1);
   const armR = limb(2.7, 9.2, 4, SCRUBS, 1.1);
   figure.add(box(2.6, 5, 4.4, SCRUBS, 0, 4.5, 0));
   figure.add(box(1.8, 3.6, 3.6, RED, -2.2, 5, 0)); // the pack on the back
-  figure.add(box(3.2, 3, 3.2, "#e8b890", 0, 9.5, 0));
+  figure.add(box(3.2, 3, 3.2, SKINS[key === "b" ? 2 : 0], 0, 9.5, 0));
+  eyes(figure, 1.6, 10.8);
   figure.add(box(3.6, 1.3, 3.6, "#f4f4f4", 0, 12, 0)); // the helmet, with a red cross on top
   figure.add(box(2.6, 0.2, 0.8, RED, 0, 13.3, 0));
   figure.add(box(0.8, 0.2, 2.6, RED, 0, 13.3, 0));
@@ -519,45 +520,13 @@ export function medicModel(): Group {
 
 // ---------------------------------------------------------------- the drone
 
-/** The survey drone: four rotors, a camera under it, and (when it flies) the cone of what the camera sees. See `attachFlight`. */
+const DRONE_SCALE = 0.9; // (the wreck is big: it has to look down on more ground than the UAV scene's)
+
+/** The survey drone (see drone.ts) and (when it is locked on to a casualty) the beam from its camera. See `attachFlight`. */
 export function droneModel(): Group {
   const g = new Group();
-  const rig = new Group(); // everything that flies, lifted as one
+  const { rig, pivots, lens, turn } = quadcopter(DRONE_SCALE); // `rig`: everything that flies, lifted as one
   g.add(rig);
-
-  // skids, body, a top plate, indicator lights, the camera
-  for (const z of [-2.2, 2.2]) rig.add(box(6.4, 0.5, 0.6, "#1b1b22", 0, 0, z));
-  rig.add(box(5.4, 2, 5.4, "#2c2f38", 0, 0.8, 0));
-  rig.add(box(3.6, 0.6, 3.6, YELLOW, 0, 2.8, 0)); // (not white: it flies over the white fuselage)
-  rig.add(box(0.8, 0.7, 0.8, LIME, 2.5, 1.8, 0)); // front light
-  rig.add(box(0.8, 0.7, 0.8, "#ff3b30", -2.5, 1.8, 0)); // rear light
-  rig.add(mesh(new SphereGeometry(1.3, 10, 8), toon("#16161d"), 1.4, 0.4, 0));
-  const lensMat = new MeshBasicMaterial({ color: "#7fe8ff" }); // lights up lime while it is locked on
-  const lens = new Mesh(new BoxGeometry(0.5, 0.8, 0.8), lensMat);
-  lens.position.set(2.55, 0.8, 0);
-  rig.add(lens);
-  // the arms and the rotors at their ends
-  for (const rot of [Math.PI / 4, -Math.PI / 4]) {
-    const arm = box(15, 0.7, 0.9, "#3d4048", 0, 1.4, 0);
-    arm.rotation.y = rot;
-    rig.add(arm);
-  }
-  const pivots: Group[] = [];
-  const discs: MeshBasicMaterial[] = [];
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      const pivot = new Group();
-      pivot.position.set(sx * 5.3, 2.4, sz * 5.3);
-      rig.add(box(1.6, 1.2, 1.6, "#1b1b22", sx * 5.3, 1, sz * 5.3));
-      pivot.add(box(7, 0.2, 0.7, "#1b1b22", 0, 0, 0)); // dark blades, deep green at the tips, so they show over the white fuselage
-      for (const end of [-1, 1]) pivot.add(box(1.8, 0.25, 1.2, TIP_GREEN, end * 2.8, 0, 0));
-      const mat = new MeshBasicMaterial({ color: "#16161d", transparent: true, opacity: 0.1, depthWrite: false });
-      const disc = new Mesh(new CylinderGeometry(3.6, 3.6, 0.1, 14), mat);
-      pivot.add(disc);
-      rig.add(pivot);
-      pivots.push(pivot);
-      discs.push(mat);
-    }
 
   // the lock-on: while it looks at a casualty, a narrow beam of light runs from its camera down to them (no shadows: it is light)
   const beamMat = new MeshBasicMaterial({ color: LIME, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
@@ -566,21 +535,18 @@ export function droneModel(): Group {
   g.add(beam);
   const lime = new Color(LIME);
   const lensOff = new Color("#7fe8ff");
-  const camera = new Vector3(1.4, 0, 0);
+  const camera = new Vector3();
   const target = new Vector3();
   const along = new Vector3();
 
-  let spin = 0;
   const flight = ({ alt, focus, power, dt, t, aim }: FlightPose) => {
     rig.position.y = alt + (alt > 1 ? 0.6 * Math.sin(t * 2.4) : 0);
-    spin += dt * power * 70;
-    pivots.forEach((p, i) => (p.rotation.y = spin * (i % 3 === 0 ? 1 : -1) + i));
-    for (const m of discs) m.opacity = 0.08 + 0.22 * power;
+    turn(dt, power);
     const k = smooth((focus - 0.6) / 0.4); // locked on only once it is nearly over them
-    lensMat.color.copy(lensOff).lerp(lime, k);
+    lens.color.copy(lensOff).lerp(lime, k);
     beam.visible = k > 0.02;
     if (beam.visible) {
-      camera.y = rig.position.y + 0.4;
+      camera.y = rig.position.y + LENS_Y * DRONE_SCALE;
       target.set(aim.dx, 0.4, aim.dz);
       along.subVectors(camera, target); // from the casualty up to the camera
       const len = along.length();
@@ -671,6 +637,8 @@ export function dtcModel(id: string): Group | null {
       return spotModel();
     case "medic":
       return medicModel();
+    case "medic-b":
+      return medicModel("b");
   }
   throw new Error(`Unknown DTC model: ${id}`);
 }

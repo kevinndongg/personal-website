@@ -15,8 +15,9 @@ import {
 import type { MeshToonMaterial } from "three";
 import { markMoving } from "./bake";
 import { DARK, GREY, R, WHITE, nosePane, reshapeNose, tube } from "./dtcmodels";
-import { box, cyl, mesh, toon } from "./models";
+import { box, cyl, eyes, mesh, toon } from "./models";
 import type { AnimCtx } from "./models";
+import { CLOTHES, HAIR, SKINS, TROUSERS } from "./people";
 import { TA } from "./templeallen";
 import { emmaAt, patchRows, workerAt } from "./templeallenwork";
 
@@ -283,7 +284,7 @@ export function emmaModel(): Group {
  * tablet at the cart, and wipe the skin with a cloth. The model's origin is where they start, which the animation measures from.
  */
 export function workerModel(): Group {
-  const SUIT = "#2f58a8";
+  const SUIT = CLOTHES.blue;
   const g = new Group();
   const figure = new Group();
   g.add(figure);
@@ -294,12 +295,13 @@ export function workerModel(): Group {
     figure.add(pivot);
     return pivot;
   };
-  const legL = limb(-1.1, 4.5, 4.5, "#1f2a4a", 1.5);
-  const legR = limb(1.1, 4.5, 4.5, "#1f2a4a", 1.5);
+  const legL = limb(-1.1, 4.5, 4.5, TROUSERS, 1.5);
+  const legR = limb(1.1, 4.5, 4.5, TROUSERS, 1.5);
   const armL = limb(-2.7, 9.2, 4, SUIT, 1.2);
   const armR = limb(2.7, 9.2, 4, SUIT, 1.2);
   figure.add(box(2.6, 5, 4.4, SUIT, 0, 4.5, 0));
-  figure.add(box(3.2, 3, 3.2, "#e0b48c", 0, 9.5, 0));
+  figure.add(box(3.2, 3, 3.2, SKINS[1], 0, 9.5, 0));
+  eyes(figure, 1.6, 11);
   figure.add(box(1, 1.2, 2.6, "#f3f3f3", 1.7, 9.6, 0)); // the mask
   figure.add(box(3.6, 1.3, 3.6, "#f2c230", 0, 12, 0)); // the hard hat
   figure.add(box(1.6, 0.4, 3.2, "#f2c230", 2.4, 12, 0)); // its brim: shows which way they face
@@ -392,7 +394,7 @@ export function hoseModel(): Group {
     false,
     "centripetal"
   );
-  g.add(mesh(new TubeGeometry(curve, 28, 0.9, 6), toon("#2a2d34")));
+  g.add(mesh(new TubeGeometry(curve, 28, 0.9, 6), toon("#8b949c")));
   return g;
 }
 
@@ -570,6 +572,7 @@ function developer(shirt: string, skin: string, hair: string) {
   const figure = new Group();
   figure.add(box(2.6, 5, 4.2, shirt, 0, 4.4, 0));
   figure.add(box(3.2, 3, 3.2, skin, 0, 9.4, 0));
+  eyes(figure, 1.6, 10.8);
   figure.add(box(3.6, 1, 3.6, hair, -0.1, 12, 0));
   figure.add(box(0.7, 2.2, 3.6, hair, -1.6, 10, 0));
   const arm = (z: number) => {
@@ -586,12 +589,12 @@ function developer(shirt: string, skin: string, hair: string) {
 export function devModel(key: string): Group {
   const second = key === "b";
   const g = new Group();
-  const { figure, armL, armR } = second ? developer("#a8452f", "#8a5a3c", "#1b1512") : developer(TEAL, "#e0b48c", "#5a3a22");
+  const { figure, armL, armR } = second ? developer(CLOTHES.orange, SKINS[2], HAIR.black) : developer(CLOTHES.green, SKINS[0], HAIR.brown);
   g.add(figure);
   g.add(cyl(1.9, 1.9, 0.7, "#1f2227", -0.2, 3, 0, 14), cyl(0.5, 0.5, 2.6, STEEL_DK, -0.2, 0.4, 0), cyl(1.8, 2, 0.4, STEEL_DK, -0.2, 0, 0, 14));
   for (const z of [-1.1, 1.1]) {
-    g.add(box(4.4, 1.4, 1.5, "#2b3550", 1.5, 3.7, z));
-    g.add(box(1.3, 3.8, 1.3, "#2b3550", 3, 0, z));
+    g.add(box(4.4, 1.4, 1.5, TROUSERS, 1.5, 3.7, z));
+    g.add(box(1.3, 3.8, 1.3, TROUSERS, 3, 0, z));
   }
   const ph = second ? 2.4 : 0;
   g.userData.animate = ({ t }: AnimCtx) => {
@@ -607,10 +610,10 @@ export function devModel(key: string): Group {
 /** A developer standing at the drill bench, facing +x, leaning a drill into the bracket and easing off. */
 export function drillerModel(): Group {
   const g = new Group();
-  const { figure, armL, armR } = developer("#4b5563", "#c98f66", "#2a1c14");
+  const { figure, armL, armR } = developer(CLOTHES.purple, SKINS[3], HAIR.dark);
   g.add(figure);
-  for (const z of [-1.1, 1.1]) g.add(box(1.5, 4.4, 1.5, "#2b3550", 0, 0, z));
-  figure.add(box(0.5, 0.9, 3.3, "#f2c230", 1.6, 10.7, 0)); // safety glasses
+  for (const z of [-1.1, 1.1]) g.add(box(1.5, 4.4, 1.5, TROUSERS, 0, 0, z));
+  figure.add(box(0.5, 0.4, 3.4, "#f2c230", 1.7, 11.4, 0)); // safety glasses, pushed up
   const tool = drill("#f2c230", 4, TOP, 2.7);
   figure.add(tool);
   armL.rotation.z = 0.95; // steadying themself on the bench

@@ -120,7 +120,7 @@ export function dtcScene(ox: number, oy: number): Scene {
   const plan = (home: string) => ({ home, nodes, area: { x: ox, y: oy, w: W, h: H }, obstacles, calls });
   props.push(
     { sprite: "dtc-medic", ...at(160, 62), angle: 2.4, medic: plan("postA") },
-    { sprite: "dtc-medic", ...at(170, 66), angle: 2.0, medic: plan("postB") }
+    { sprite: "dtc-medic-b", ...at(170, 66), angle: 2.0, medic: plan("postB") }
   );
 
   // ---- the drone, parked on its pad in the south-east. It flies slowly from casualty to casualty and stops over each one, locking its camera
