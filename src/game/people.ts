@@ -1,6 +1,6 @@
 // What the people of every scene are drawn in, so that they look like one crowd from scene to scene: the skin and hair they may have,
 // the clothes, and the work trousers they share. (Their eyes are `eyes` in models.ts.) What says who somebody is stays with their own model:
-// a medic's helmet, a worker's hard hat, a racing team's caps.
+// a worker's hard hat, a racing team's caps.
 
 export const SKINS = ["#e8b890", "#c98f68", "#8d5a3b", "#f0c8a0"] as const;
 
