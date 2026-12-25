@@ -18,6 +18,16 @@ stat:
   label: "overall at the DARPA Triage Challenge finals"
 ---
 
-Our team placed 3rd overall at the DARPA Triage Challenge finals. I researched how well vision transformers can triage casualties from UAV images, and got our DINOv3 model running inside the triage pipeline as a Docker inference server.
+Our team placed 3rd overall at the DARPA Triage Challenge finals, where drones and ground vehicles assess casualties in a simulated disaster. I researched how well vision transformers can triage casualties from their images.
 
-I also built a Bayesian network that fuses multiple observations into an injury estimate, with an influence diagram that picks the decisions that maximize the competition score. In Monte Carlo simulations, it scored 13% higher than the vision model alone, and we ran it at the finals.
+## Vision model
+
+I trained a small classifier on frozen DINOv3 features for each triage question, such as whether a person is standing or missing a limb. I also calibrated its confidence scores for our Bayesian network, and got the model running inside the triage pipeline as a Docker inference server.
+
+## Validation
+
+When I masked out the casualty in a test image, the classifier's answer barely changed, which suggested it was relying on the background. Cropping each image to the person improved its scores on every question. I also found near-duplicate images in both the training and validation sets, and regrouped the data so that related images stayed together.
+
+## Bayesian network
+
+I prototyped a Bayesian network that fuses multiple observations into an injury estimate, with an influence diagram that picks the decisions that maximize the competition score. In Monte Carlo simulations, the prototype scored 13% higher than the vision model alone. The team then built and integrated the full version, which was deployed at the finals.
