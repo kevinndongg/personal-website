@@ -72,7 +72,16 @@ export function dtcScene(ox: number, oy: number): Scene {
   // green), kneel to treat them and, if somebody else is waiting, go straight on to them; they only come back to the tent when nobody is.
   props.push({ sprite: "tent", ...at(178, 48), solid: rect(24, 24) });
 
-  // ---- the map the robot and the medics walk by: the ground, the things in their way (the wreck, the tent: the casualties' bodies
+  // ---- the emergency services, parked along the runway to the north, clear of everybody's way: a fire engine, a floodlight, and an ambulance
+  // with its back to the tent and a stretcher out behind it
+  props.push(
+    { sprite: "dtc-firetruck", ...at(44, 20), angle: 0.05, solid: rect(36, 13) },
+    { sprite: "dtc-floodlight", ...at(92, 20), angle: 0, solid: rect(9, 7) },
+    { sprite: "dtc-ambulance", ...at(128, 20), angle: Math.PI - 0.06, solid: rect(27, 12) },
+    { sprite: "dtc-stretcher", ...at(152, 22), angle: 0.15, solid: rect(12, 5) }
+  );
+
+  // ---- the map the robot and the medics walk by: the ground, the things in their way (the wreck, the tent, what is parked: the casualties' bodies
   // they know already), and the points they are parked at and go to. They find their own way between them, round everything.
   const ring = (x: number, y: number, r: number): NavShape => ({ kind: "circle", ...at(x, y), r });
   const slab = (x: number, y: number, w: number, h: number, angle = 0): NavShape => ({ kind: "rect", ...at(x, y), w, h, angle });
@@ -89,6 +98,10 @@ export function dtcScene(ox: number, oy: number): Scene {
     slab(40, 72, 40, 20, 0.45), // the tail...
     slab(26, 65.3, 10, 28, 0.45), // ...and its tailplane
     slab(178, 36, 24, 24), // the tent
+    slab(44, 20, 36, 13, 0.05), // the fire engine
+    slab(92, 20, 9, 7), // the floodlight
+    slab(128, 20, 27, 12, -0.06), // the ambulance
+    slab(152, 22, 12, 5, 0.15), // the stretcher
   ];
   const named: Record<string, [number, number]> = { postA: [160, 62], postB: [170, 66], homeSpot: [152, 92] };
   for (const c of CASUALTIES) {
@@ -141,8 +154,15 @@ export function dtcScene(ox: number, oy: number): Scene {
     scout: plan("homeSpot"),
   });
 
-  // ---- the ground: the burnt field round the wreck, the furrow the plane cut as it came in from the west, and the drone's pad
+  // ---- the ground: the runway along the north (its edge line, and the dashes down its middle), the burnt field round the wreck, the furrow the plane cut as it came in from the west, and the drone's pad
+  const paint = (x0: number, y0: number, x1: number, y1: number): Decal => ({
+    kind: "pool",
+    points: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)],
+    fill: "#c9ccd2",
+  });
   const decals: Decal[] = [
+    paint(0, 32, W, 33.2),
+    ...Array.from({ length: 8 }, (_, i) => paint(6 + i * 26, 14, 20 + i * 26, 16)),
     {
       kind: "pool",
       points: [at(10, 48), at(70, 36), at(150, 42), at(170, 70), at(162, 112), at(100, 128), at(40, 118), at(12, 90)],

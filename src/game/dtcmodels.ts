@@ -36,6 +36,7 @@ const OLIVE_LT = "#a5ae86";
 const OLIVE_DK = "#626c49";
 const MARKING = "#d9dccb"; // the star and the number
 const CANVAS = "#b59a68";
+const STEEL = "#8b909a";
 const YELLOW = "#f2c230";
 const LIME = "#3dff8a";
 const GLASS = "#1b2a4a"; // cockpit glass
@@ -385,6 +386,94 @@ export function debrisModel(key: string): Group {
   return g;
 }
 
+// ---------------------------------------------------------------- the emergency services
+
+const ENGINE_RED = "#b5322c"; // deeper than the red of a triage vest, which has to be what stands out
+
+/** The four wheels of a vehicle: axles at `xs`, `half` from the middle to the outside of a tyre. */
+function wheels(g: Group, xs: number[], half: number, r: number): void {
+  for (const x of xs)
+    for (const side of [-1, 1]) {
+      const tyre = mesh(new CylinderGeometry(r, r, 2, 14), toon("#1a1a20"), x, r, side * (half - 1));
+      const hub = mesh(new CylinderGeometry(r * 0.45, r * 0.45, 2.3, 10), toon(GREY), x, r, side * (half - 1));
+      tyre.rotation.x = hub.rotation.x = Math.PI / 2;
+      g.add(tyre, hub);
+    }
+}
+
+/** A fire engine, facing +x: a crew cab, lockers along its sides, a ladder on the roof. Length 36. */
+export function firetruckModel(): Group {
+  const g = new Group();
+  wheels(g, [-10, 11], 6.4, 2.6);
+  g.add(box(35, 1.6, 10, "#2c2f38", 0, 2, 0));
+  g.add(box(22, 9, 12, ENGINE_RED, -6.5, 3.4, 0)); // the body
+  g.add(box(11.5, 10, 12, ENGINE_RED, 11, 3.4, 0)); // the cab
+  g.add(box(35, 1.1, 12.3, "#f4f4f4", -0.4, 5.6, 0)); // the stripe
+  for (const side of [-1, 1]) {
+    for (const x of [-13.5, -6.5, 0.5]) g.add(box(5.6, 4.2, 0.4, GREY, x, 7.4, side * 6)); // the lockers' shutters
+    for (const x of [8.6, 13.4]) g.add(box(3.6, 3.2, 0.4, GLASS, x, 8.8, side * 6));
+  }
+  g.add(box(0.4, 4, 10, GLASS, 16.7, 8, 0)); // the windscreen
+  g.add(box(1.2, 1.8, 11, GREY, 17, 2.6, 0)); // the bumper
+  g.add(box(2, 1.2, 9, "#2f74e0", 10, 13.4, 0)); // the light bar
+  for (const z of [-1.8, 1.8]) g.add(box(24, 0.8, 0.8, "#d5dae0", -5, 13.2, z)); // the ladder, on its rests
+  for (let x = -15.5; x <= 6; x += 3) g.add(box(0.7, 0.6, 3.6, "#d5dae0", x, 13.3, 0));
+  for (const x of [-14, 1]) g.add(box(1, 0.8, 5, "#4a4d57", x, 12.4, 0));
+  return g;
+}
+
+/** An ambulance, facing +x, its back doors open. Length 27. */
+export function ambulanceModel(): Group {
+  const RED = CLOTHES.red;
+  const g = new Group();
+  wheels(g, [-7, 8], 5.9, 2.3);
+  g.add(box(25, 1.4, 9.4, "#2c2f38", 0, 1.8, 0));
+  g.add(box(16.5, 10, 11, "#f4f4f4", -4.2, 3, 0)); // the box
+  g.add(box(5.6, 7.6, 10.4, "#f4f4f4", 6.8, 3, 0)); // the cab
+  g.add(box(4, 3.8, 10, "#f4f4f4", 11, 3, 0)); // the bonnet
+  g.add(box(0.4, 3, 8.8, GLASS, 9.7, 7, 0)); // the windscreen
+  for (const side of [-1, 1]) {
+    g.add(box(16.6, 1.4, 0.4, RED, -4.2, 5, side * 5.5)); // the stripe, and the cross over it
+    g.add(box(4.2, 1.4, 0.4, RED, -4.2, 9, side * 5.5));
+    g.add(box(1.4, 4.2, 0.4, RED, -4.2, 7.6, side * 5.5));
+    g.add(box(3.4, 2.8, 0.4, GLASS, 7, 7, side * 5.2));
+    g.add(box(0.5, 8.6, 5, "#f4f4f4", -12.8, 3.6, side * 7.8)); // a back door, swung wide
+  }
+  g.add(box(4.4, 0.2, 1.4, RED, -4.2, 13, 0), box(1.4, 0.2, 4.4, RED, -4.2, 13, 0)); // the cross on the roof, seen from the air
+  g.add(box(0.3, 8.4, 9.4, DARK, -12.5, 3.8, 0)); // the dark inside
+  g.add(box(1.6, 1.1, 7.6, "#2f74e0", 6, 10.6, 0)); // the light bar
+  return g;
+}
+
+/** A stretcher on its wheels, made up and waiting, its pillow toward +x. */
+export function stretcherModel(): Group {
+  const g = new Group();
+  for (const x of [-4, 4]) for (const z of [-1.8, 1.8]) g.add(box(0.6, 3.4, 0.6, GREY, x, 0.4, z), box(1, 0.9, 0.7, "#1a1a20", x, 0, z));
+  g.add(box(12, 0.6, 5, GREY, 0, 3.8, 0));
+  g.add(box(11.4, 1, 4.4, "#f4f4f4", 0, 4.4, 0));
+  g.add(box(6.4, 0.4, 4.7, CLOTHES.blue, -2.4, 5.3, 0)); // the blanket
+  g.add(box(2.4, 0.8, 3.4, "#d5dae0", 4.2, 5.4, 0));
+  return g;
+}
+
+/** A floodlight on a mast, on its generator, its lamps turned south to the wreck. */
+export function floodlightModel(): Group {
+  const g = new Group();
+  for (const z of [-2.6, 2.6]) g.add(box(9, 0.8, 1, "#2c2f38", 0, 0, z));
+  g.add(box(7.4, 4.4, 5.4, YELLOW, 0, 0.8, 0));
+  g.add(box(3, 2.4, 0.3, "#2c2f38", 1.4, 1.8, 2.7)); // its grille
+  g.add(box(1, 18, 1, STEEL, 0, 5.2, 0));
+  g.add(box(10, 0.8, 0.8, STEEL, 0, 22.4, 0));
+  for (const x of [-3.4, 0, 3.4]) {
+    const lamp = new Group();
+    lamp.position.set(x, 22.6, 0.8);
+    lamp.rotation.x = 0.5; // looking down at the site
+    lamp.add(box(2.8, 2.6, 1.2, "#2c2f38", 0, -1.3, 0), box(2.2, 2, 0.3, "#fff3c4", 0, -1, 0.65));
+    g.add(lamp);
+  }
+  return g;
+}
+
 // ---------------------------------------------------------------- the casualties
 
 const SHIRTS = [CLOTHES.red, CLOTHES.blue, CLOTHES.white, CLOTHES.green, CLOTHES.purple, CLOTHES.orange];
@@ -676,6 +765,14 @@ export function dtcModel(id: string): Group | null {
       return spotModel();
     case "medic":
       return medicModel();
+    case "firetruck":
+      return firetruckModel();
+    case "ambulance":
+      return ambulanceModel();
+    case "stretcher":
+      return stretcherModel();
+    case "floodlight":
+      return floodlightModel();
     case "medic-b":
       return medicModel("b");
   }
