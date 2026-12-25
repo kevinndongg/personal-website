@@ -24,6 +24,8 @@ import { bakeStatic } from "./src/game/bake";
 import { csRobotModel } from "./src/game/ftccsrobot";
 import { ppRobotModel } from "./src/game/ftcpprobot";
 import { robotModel } from "./src/game/ftcrobot";
+import { PP } from "./src/game/ftcfield";
+import { STOW } from "./src/game/ppcycle";
 import { formulaModel } from "./src/game/models";
 import { shadowCatcher } from "./src/game/tile";
 import { droneModel } from "./src/game/uavmodels";
@@ -63,6 +65,8 @@ const models = MOVERS.map((m) => {
   holder.rotation.y = -m.heading;
   holder.scale.setScalar(m.scale);
   holder.visible = false;
+  // (its arm put away with a cone, as it drives with one in its own scene)
+  if (m.name === "power-play") model.userData.pose({ lift: STOW, yaw: 0, tilt: PP.tilt, twist: 0, claw: 0, carrying: true });
   if (m.name === "drone") {
     model.userData.setFlight({ alt: 0, power: 1, alert: 0, dt: 0, t: 0 });
     // (its blades are not in the picture: the page turns them. They are what is see-through in their color.)
