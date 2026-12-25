@@ -1,5 +1,5 @@
 // Walking round things, for the people and robots of the DARPA Triage Challenge area (see dtcflight.ts): a grid of the site, a path
-// across it that keeps clear of the wreck, the tent, the cones and every casualty's body (A*, then pulled straight wherever it can be), and
+// across it that keeps clear of the wreck, the tent and every casualty's body (A*, then pulled straight wherever it can be), and
 // a safety net that pushes a walker out of anything it has been nudged into. Plain numbers only, no three.
 import type { NavShape } from "./scenes";
 
@@ -75,7 +75,7 @@ export class Nav {
   private fixedCell: Uint8Array; // the cells that the fixed things block, worked out once
 
   /**
-   * `area` is the ground that can be walked; `fixed` the things that stay where they are (the wreck, the tent, the cones); `bodies` the
+   * `area` is the ground that can be walked; `fixed` the things that stay where they are (the wreck, the tent); `bodies` the
    * casualties, which are the same but are told apart so that a walker can go right up to the one it is going to.
    */
   constructor(

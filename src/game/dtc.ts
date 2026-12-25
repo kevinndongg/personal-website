@@ -14,7 +14,6 @@ import type { Decal, Footprint, NavShape, Prop, Scene } from "./scenes";
 export const W = 208;
 export const H = 144;
 
-const circle = (r: number): Footprint => ({ kind: "circle", r });
 const rect = (w: number, h: number): Footprint => ({ kind: "rect", w, h });
 
 /** Seconds the drone spends over each casualty. */
@@ -71,23 +70,9 @@ export function dtcScene(ox: number, oy: number): Scene {
 
   // ---- the medical tent, in the north-east, and its two medics. They go out to whoever the robot has confirmed (red first, then yellow, then
   // green), kneel to treat them and, if somebody else is waiting, go straight on to them; they only come back to the tent when nobody is.
-  // The cones stand round the site.
-  const CONES = [
-    [150, 22],
-    [170, 84],
-    [156, 128],
-    [120, 141],
-    [84, 141],
-    [48, 132],
-    [16, 120],
-    [16, 40],
-    [60, 30],
-    [112, 18],
-  ];
   props.push({ sprite: "tent", ...at(178, 48), solid: rect(24, 24) });
-  for (const [x, y] of CONES) props.push({ sprite: "cone-o", ...at(x, y), solid: circle(3) });
 
-  // ---- the map the robot and the medics walk by: the ground, the things in their way (the wreck, the tent, the cones: the casualties' bodies
+  // ---- the map the robot and the medics walk by: the ground, the things in their way (the wreck, the tent: the casualties' bodies
   // they know already), and the points they are parked at and go to. They find their own way between them, round everything.
   const ring = (x: number, y: number, r: number): NavShape => ({ kind: "circle", ...at(x, y), r });
   const slab = (x: number, y: number, w: number, h: number, angle = 0): NavShape => ({ kind: "rect", ...at(x, y), w, h, angle });
@@ -104,7 +89,6 @@ export function dtcScene(ox: number, oy: number): Scene {
     slab(40, 72, 40, 20, 0.45), // the tail...
     slab(26, 65.3, 10, 28, 0.45), // ...and its tailplane
     slab(178, 36, 24, 24), // the tent
-    ...CONES.map(([x, y]) => ring(x, y, 3)),
   ];
   const named: Record<string, [number, number]> = { postA: [160, 62], postB: [170, 66], homeSpot: [152, 92] };
   for (const c of CASUALTIES) {
