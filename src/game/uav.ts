@@ -95,7 +95,7 @@ export function uavScene(ox: number, oy: number): Scene {
     { sprite: "uav-hydrant", ...at(53, 77), solid: circle(2) },
     { sprite: "uav-parked-taxi", ...at(30, 119.5), angle: 0 },
     { sprite: "uav-parked-white", ...at(72, 119.5), angle: 0 },
-    { sprite: "uav-parked-red", ...at(148, 119.5), angle: 0 },
+    { sprite: "uav-parked-red", ...at(163, 119.5), angle: 0 },
     { sprite: "uav-parked-blue", ...at(128, 51), angle: Math.PI / 2 }
   );
 
@@ -131,7 +131,7 @@ export function uavScene(ox: number, oy: number): Scene {
   for (let y = 48; y < 78; y += 12) fill(0, y, 119, y + 0.8, JOINT);
   for (let x = 14; x < W; x += 12) fill(x, 126, x + 0.8, H, JOINT);
 
-  // the main road: the bike lane (broken where it runs across the side street's mouth), the double line down the middle, the parking bays
+  // the main road: the bike lane (broken where it runs across the side street's mouth), the double line down the middle, the parking bays (none opposite the side street)
   fill(0, 80, 122, 87, BIKE, ["#285f40", "#38805a"]);
   fill(146, 80, W, 87, BIKE, ["#285f40", "#38805a"]);
   for (let x = 124; x < 146; x += 8) fill(x, 80, x + 4, 87, BIKE);
@@ -140,21 +140,21 @@ export function uavScene(ox: number, oy: number): Scene {
   for (let x = 124; x < 146; x += 8) fill(x, 87, x + 4, 88, PAINT);
   for (const [x0, x1] of [
     [0, 101],
-    [124, W],
+    [150, W],
   ]) {
     fill(x0, 101, x1, 102, YELLOW);
     fill(x0, 103, x1, 104, YELLOW);
   }
-  for (const x of [10, 50, 92, 130, 168]) fill(x, 115, x + 1, 124, PAINT);
+  for (const x of [10, 50, 92, 150]) fill(x, 115, x + 1, 124, PAINT);
   // the side street: the double line down its middle
   fill(132.5, 0, 133.5, 63, YELLOW);
   fill(134.5, 0, 135.5, 63, YELLOW);
   // the two crossings, each from pavement to pavement: over the side street's mouth, and over the main road beside it
   for (let x = 124; x < 144; x += 5) fill(x, 68, x + 2.6, 79, PAINT);
   for (let y = 82; y < 123; y += 5) fill(106, y, 119, y + 2.6, PAINT);
-  // a stop line before each, across the lane that comes up to it
+  // a stop line on each way into the junction, across the lane that comes up to it (the westbound one is east of the side street's mouth)
   fill(122, 64, 132.5, 66, PAINT);
-  fill(122, 88, 124, 101, PAINT);
+  fill(148, 88, 150, 101, PAINT);
   fill(101, 104, 103, 115, PAINT);
 
   return {
