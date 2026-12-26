@@ -1,11 +1,9 @@
 ---
 import { withBase } from "../lib/url";
 
-// A project's clip with the site's own controls. The clips have no sound, so there is no volume. Three designs to choose from (see
-// pages/players.astro): "under" keeps the picture clear and puts everything below it, "pill" is a button on the picture that opens
-// out, "film" scrubs along a strip of film. What they do is the same, and is in lib/clip.ts.
+// A project's clip with the site's own controls. The clips have no sound, so there is no volume. It is all one
+// button in the corner of the picture, which opens out to the rest. What it does is in lib/clip.ts.
 interface Props {
-  design: "under" | "pill" | "film";
   src: string;
   poster: string;
   width: number;
@@ -15,11 +13,10 @@ interface Props {
   size?: "half" | "full";
 }
 
-const { design, src, poster, width, height, alt, caption, size = "full" } = Astro.props;
-const FRAMES = 10; // in the strip beside each clip, name-film.jpg
+const { src, poster, width, height, alt, caption, size = "full" } = Astro.props;
 ---
 
-<figure class:list={["player", design, size]} data-player>
+<figure class:list={["player", size]} data-player>
   <video
     src={withBase(src)}
     poster={withBase(poster)}
@@ -38,22 +35,7 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
         <path class="when-playing" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"></path>
       </svg>
     </button>
-    <div class="seek">
-      {
-        design === "film" && (
-          <div class:list={["strip", width > height && "wide"]} style={`--strip: url("${withBase(src.replace(/\.mp4$/, "-film.jpg"))}")`}>
-            {["ahead", "played"].map((layer) => (
-              <div class:list={["frames", layer]}>
-                {Array.from({ length: FRAMES }, (_, i) => (
-                  <span style={`--i: ${i / (FRAMES - 1)}`} />
-                ))}
-              </div>
-            ))}
-          </div>
-        )
-      }
-      <input type="range" min="0" max="1" step="any" value="0" aria-label="Position in the video" data-seek />
-    </div>
+    <input type="range" min="0" max="1" step="any" value="0" aria-label="Position in the video" data-seek />
     <span class="time"><span data-now>0:00</span> / <span data-total>0:00</span></span>
     <button class="full-screen" type="button" data-full-screen aria-label="Full screen">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -69,21 +51,18 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
   .player {
     --at: 0; /* how far through it is, 0 to 1: set by lib/clip.ts */
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    column-gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
   }
 
-  /* (what .media in ProjectMedia.astro does) */
+  /* (a row to itself in ProjectMedia.astro) */
   .player.full {
     grid-column: 1 / -1;
   }
 
   video {
     display: block;
-    grid-column: 1 / -1;
-    grid-row: 1;
+    grid-area: 1 / 1;
     width: 100%;
     height: auto;
     background: var(--color-surface);
@@ -94,50 +73,81 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
     cursor: pointer;
   }
 
-  .controls {
-    display: contents;
-  }
-
-  .controls[hidden] {
-    display: none;
-  }
-
-  figcaption,
-  .time {
+  figcaption {
+    margin-top: var(--space-2);
     font-size: 0.9rem;
-    line-height: 1.4;
     color: var(--color-text-muted);
   }
 
-  .time {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  /* the buttons: the photo viewer's arrows */
-  button {
-    display: grid;
-    place-items: center;
+  /* one button in the corner, with a ring that fills as it plays; it opens out to the rest when it is paused or pointed at */
+  .controls {
+    --open: 0;
+    --dim: #55555c;
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    align-self: end;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     width: 44px;
     height: 44px;
-    padding: 0;
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: 0;
-    border-radius: 50%;
-    cursor: pointer;
-    transition: background-color var(--transition-fast), color var(--transition-fast);
+    margin: var(--space-3);
+    overflow: clip; /* (`hidden` would scroll sideways to what is tabbed to) */
+    color: var(--color-bg);
+    background: var(--color-text);
+    border-radius: 999px;
+    transition: width var(--transition-medium);
   }
 
+  .controls[hidden],
   button[hidden] {
     display: none;
   }
 
+  .player:is(:not([data-playing]), :has(:focus-visible)) .controls {
+    --open: 1;
+    width: min(100% - 2 * var(--space-3), 460px);
+  }
+
+  /* (a touch screen leaves what was tapped last hovered) */
+  @media (hover: hover) {
+    .player:hover .controls {
+      --open: 1;
+      width: min(100% - 2 * var(--space-3), 460px);
+    }
+  }
+
+  .controls > :not(.toggle) {
+    opacity: var(--open);
+    transition: opacity var(--transition-medium);
+  }
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
   @media (hover: hover) {
     button:hover {
-      color: var(--color-bg);
-      background: var(--color-text);
+      background: #3a3a40;
     }
+  }
+
+  :is(button, input):focus-visible {
+    outline: 2px solid var(--color-bg);
+    outline-offset: -4px;
+    border-radius: 999px;
   }
 
   svg {
@@ -161,44 +171,53 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
     display: none;
   }
 
-  /* the line it is scrubbed along, for all but the film */
-  .seek {
-    --thumb: 14px;
-    --line: var(--color-border);
-    --done: var(--color-text);
-    display: grid;
+  /* the ring */
+  .toggle {
+    position: relative;
   }
 
-  .seek > * {
-    grid-area: 1 / 1;
+  .toggle::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    background: conic-gradient(currentColor calc(var(--at) * 1turn), var(--dim) 0);
+    border-radius: 50%;
+    mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    opacity: calc(1 - var(--open));
+    transition: opacity var(--transition-medium);
   }
 
+  .time {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* the line it is scrubbed along */
   input {
+    --thumb: 12px;
+    /* (filled up to the middle of the thumb, which stays inside the ends of the line) */
+    --track: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))) 100% no-repeat var(--dim);
     appearance: none;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     height: 24px;
     margin: 0;
+    color: inherit;
     background: none;
     cursor: pointer;
     touch-action: pan-y;
   }
 
-  input:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
-
-  /* (filled up to the middle of the thumb, which stays inside the ends of the line) */
   input::-webkit-slider-runnable-track {
     height: 4px;
-    background: linear-gradient(var(--done), var(--done)) 0 0 / calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))) 100% no-repeat var(--line);
+    background: var(--track);
     border-radius: 2px;
   }
 
   input::-moz-range-track {
     height: 4px;
-    background: linear-gradient(var(--done), var(--done)) 0 0 / calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))) 100% no-repeat var(--line);
+    background: var(--track);
     border-radius: 2px;
   }
 
@@ -207,271 +226,24 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
     width: var(--thumb);
     height: var(--thumb);
     margin-top: calc(2px - var(--thumb) / 2);
-    background: var(--done);
+    background: currentColor;
     border: 0;
     border-radius: 50%;
-    transition: transform var(--transition-fast);
   }
 
   input::-moz-range-thumb {
     width: var(--thumb);
     height: var(--thumb);
-    background: var(--done);
+    background: currentColor;
     border: 0;
     border-radius: 50%;
-    transition: transform var(--transition-fast);
   }
 
-  /* Under: the line right below the picture, then the button, the caption and the time in a row */
-  .under .seek {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-block: var(--space-1);
-  }
-
-  .under .toggle {
-    grid-area: 3 / 1;
-  }
-
-  .under figcaption {
-    grid-area: 3 / 2;
-  }
-
-  .under .time {
-    grid-area: 3 / 3;
-  }
-
-  .under .full-screen {
-    grid-area: 3 / 4;
-  }
-
-  /* (the thumb is there once there is something to take hold of it with; a touch screen always shows it) */
-  @media (hover: hover) {
-    .under:not(:hover, :has(:focus-visible)) input::-webkit-slider-thumb {
-      transform: scale(0);
-    }
-
-    .under:not(:hover, :has(:focus-visible)) input::-moz-range-thumb {
-      transform: scale(0);
-    }
-  }
-
-  /* Pill: one button in the corner with a ring that fills as it plays; it opens out to the rest when it is paused or pointed at */
-  .pill .controls:not([hidden]) {
-    --open: 0;
-    position: relative;
-    z-index: 1;
-    grid-column: 1 / -1;
-    grid-row: 1;
-    align-self: end;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    width: 44px;
-    height: 44px;
-    margin: var(--space-3);
-    overflow: hidden;
-    color: var(--color-bg);
-    background: var(--color-text);
-    border-radius: 999px;
-    transition: width var(--transition-medium);
-  }
-
-  .pill:is(:not([data-playing]), :has(:focus-visible)) .controls:not([hidden]) {
-    --open: 1;
-    width: min(100% - 2 * var(--space-3), 460px);
-  }
-
-  /* (a touch screen leaves what was tapped last hovered) */
-  @media (hover: hover) {
-    .pill:hover .controls:not([hidden]) {
-      --open: 1;
-      width: min(100% - 2 * var(--space-3), 460px);
-    }
-  }
-
-  .pill .controls > :not(.toggle) {
-    opacity: var(--open);
-    transition: opacity var(--transition-medium);
-  }
-
-  .pill button {
-    flex: none;
-    color: inherit;
-    background: none;
-  }
-
-  .pill button:focus-visible,
-  .pill input:focus-visible {
-    outline-color: var(--color-bg);
-    outline-offset: -4px;
-  }
-
-  @media (hover: hover) {
-    .pill button:hover {
-      background: #3a3a40;
-    }
-  }
-
-  .pill .toggle {
-    position: relative;
-  }
-
-  .pill .toggle::before {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    background: conic-gradient(currentColor calc(var(--at) * 1turn), #55555c 0);
-    border-radius: 50%;
-    mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-    opacity: calc(1 - var(--open));
-    transition: opacity var(--transition-medium);
-  }
-
-  .pill .seek {
-    --thumb: 12px;
-    --line: #55555c;
-    --done: var(--color-bg);
-    flex: 1;
-    min-width: 0;
-  }
-
-  .pill .time {
-    color: inherit;
-  }
-
-  .pill figcaption {
-    grid-column: 1 / -1;
-    margin-top: var(--space-2);
-  }
-
-  /* Film: the whole clip as a strip of the photo viewer's film. What has played is lit, what is to come is dark */
-  .film .seek {
-    --thumb: 3px;
-    grid-column: 2 / -1;
-    margin-block: var(--space-2);
-  }
-
-  .film .toggle {
-    grid-area: 2 / 1;
-  }
-
-  .film .seek {
-    grid-row: 2;
-  }
-
-  .film figcaption {
-    grid-column: 1 / 3;
-    grid-row: 3;
-  }
-
-  .film .time {
-    grid-area: 3 / 3;
-  }
-
-  .film .full-screen {
-    grid-area: 3 / 4;
-  }
-
-  .strip {
-    --band: 9px;
-    --base: #0c0a09;
-    position: relative;
-    --solid: linear-gradient(var(--base), var(--base));
-    --holes: linear-gradient(90deg, var(--base) 25%, transparent 25% 75%, var(--base) 75%);
-    display: grid;
-    padding-block: var(--band);
-    /* (the holes are openings, the page shows through) */
-    background:
-      var(--solid) 0 0 / 100% 2px no-repeat,
-      var(--holes) 0 2px / 8px 4px round no-repeat,
-      var(--solid) 0 50% / 100% calc(100% - 12px) no-repeat,
-      var(--holes) 0 calc(100% - 2px) / 8px 4px round no-repeat,
-      var(--solid) 0 100% / 100% 2px no-repeat;
-    border-radius: 2px;
-  }
-
-  .frames {
-    grid-area: 1 / 1;
-    display: flex;
-    gap: 2px;
-  }
-
-  .frames span {
-    flex: 1;
-    aspect-ratio: 3 / 4;
-    background: var(--strip) calc(var(--i) * 100%) 0 / 1000% 100%;
-  }
-
-  .wide .frames span {
-    aspect-ratio: 16 / 9;
-  }
-
-  .ahead {
-    filter: grayscale(1) brightness(0.42);
-  }
-
-  .played {
-    clip-path: inset(0 calc((1 - var(--at)) * 100%) 0 0);
-  }
-
-  .film input {
-    position: relative; /* (over the strip) */
-    z-index: 1;
-    height: 100%;
-  }
-
-  /* (the playhead is drawn on the strip, over both layers, in place of the browser's thumb) */
-  .film input::-webkit-slider-runnable-track {
-    background: none;
-  }
-
-  .film input::-moz-range-track {
-    background: none;
-  }
-
-  .film input::-webkit-slider-thumb {
-    opacity: 0;
-  }
-
-  .film input::-moz-range-thumb {
-    opacity: 0;
-  }
-
-  .strip::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    left: calc(var(--at) * (100% - var(--thumb)));
-    width: var(--thumb);
-    background: #e8a33d;
-  }
-
-  /* on a phone every other frame, so that they can be made out */
-  @media (max-width: 640px) {
-    .wide .frames span:nth-child(even) {
-      display: none;
-    }
-  }
-
-  /* the whole screen: the same, on black */
+  /* the whole screen */
   .player:fullscreen {
     grid-template-rows: minmax(0, 1fr);
     padding: var(--space-4);
     background: #0c0a09;
-  }
-
-  .player:fullscreen:not(.pill) {
-    --color-text: #f7f6f3;
-    --color-text-muted: #b5b3ac;
-    --color-bg: #1b1b1f;
-    --color-surface: #2a2a2e;
-    --color-border: #4a4a50;
-    --color-accent: #e8a33d;
-  }
-
-  .player:fullscreen figcaption {
-    color: #b5b3ac;
   }
 
   .player:fullscreen video {
@@ -480,13 +252,8 @@ const FRAMES = 10; // in the strip beside each clip, name-film.jpg
     background: none;
   }
 
-  /* (no taller than on the page, however wide the screen is) */
-  .film:fullscreen .seek {
-    max-width: 480px;
-  }
-
-  .film:fullscreen .seek:has(.wide) {
-    max-width: 1000px;
+  .player:fullscreen figcaption {
+    color: #b5b3ac;
   }
 
   @media (prefers-reduced-motion: reduce) {
