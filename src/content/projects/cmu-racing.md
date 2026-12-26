@@ -10,11 +10,11 @@ techStack: ["C++", "Python", "Docker", "ROS 2"]
 order: 1
 cover: "./covers/cmu-racing.jpg"
 lap: true
-headline: "A driverless racecar."
-hook: "I work on path planning and lead the localization subteam for Carnegie Mellon's student-built racecar. We write the software that estimates where the car is on the track."
+headline: "Localizing an autonomous racecar."
+hook: "I lead the localization subteam for Carnegie Mellon's student-built racecar. We write the software that tells the car where it is on the track."
 stat:
-  value: "2nd"
-  label: "in driverless at FSAE Michigan 2026"
+  value: "2nd place"
+  label: "driverless team at FSAE Michigan 2026"
 media:
   - type: video
     src: "/media/cmr/skidpad-run.mp4"
@@ -46,7 +46,7 @@ compare:
     section: "Finding a flipped sign"
 ---
 
-I lead the localization subteam for CMU's driverless FSAE car. I've onboarded 10+ new members and plan our projects.
+I lead the localization subteam for CMU's autonomous FSAE car, and we're currently building an online factor-graph SLAM pipeline. I've onboarded 10+ new members and plan our projects.
 
 ## My first season
 

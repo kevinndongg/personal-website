@@ -16,7 +16,7 @@ headline: "Medical triage from drone images."
 hook: "Our team's drones look over a disaster scene, and a vision model estimates how badly each person is hurt. I researched vision transformers for that step and got our DINOv3 model running in the triage pipeline."
 stat:
   value: "3rd place"
-  label: "overall at the DARPA Triage Challenge finals"
+  label: "team at the DARPA Triage Challenge finals"
 compare:
   - labels: ["Full image", "Cropped"]
     measures:

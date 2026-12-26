@@ -2,7 +2,7 @@
 title: "FIRST Tech Challenge"
 image: "./blucrulogo.png"
 alt: "Blu Cru logo"
-summary: "All the software for a competition robot, autonomous and driver-controlled."
+summary: "The full software stack for a competition robot, autonomous and driver-controlled."
 role: "Team Captain, Software Lead"
 dateRange: "High School"
 organization: "Team 6417, Blu Cru"
@@ -11,7 +11,7 @@ techStack: ["Java", "OpenCV", "Python"]
 order: 4
 cover: "./covers/ftc.jpg"
 headline: "Three seasons of high school robotics."
-hook: "I was team captain and wrote the robot's software. It was my introduction to vision, arm kinematics, localization and autonomous routines."
+hook: "I was team captain and wrote the robot's full software stack. It was my introduction to vision, arm kinematics, localization and autonomous routines."
 stat:
   value: "7th of 7,000+"
   label: "teams worldwide, at our highest"
@@ -29,15 +29,6 @@ media:
     caption: "Detections, warped to a top-down projection"
     section: "Vision"
   - type: video
-    src: "/media/ftc/object-detection.mp4"
-    poster: "/media/ftc/object-detection.jpg"
-    width: 538
-    height: 960
-    alt: "The robot finds a sample with OpenCV, then reaches out with its arm and picks it up"
-    size: half
-    caption: "Finding and picking up a sample"
-    section: "Arm"
-  - type: video
     src: "/media/ftc/hang.mp4"
     poster: "/media/ftc/hang.jpg"
     width: 720
@@ -49,8 +40,18 @@ media:
   - type: image
     src: "./ftc-arm-kinematics.jpg"
     alt: "Diagram of the robot's telescoping arm on its chassis, with the arm angle and the position of the arm's base marked"
+    size: half
     caption: "The arm's geometry"
     section: "Arm"
+  - type: video
+    src: "/media/ftc/auto.mp4"
+    poster: "/media/ftc/auto.jpg"
+    width: 720
+    height: 1280
+    alt: "The robot drives itself between the pit of samples and the basket, picking up a sample and scoring it, twice"
+    size: half
+    caption: "Two autonomous scoring cycles"
+    section: "Autonomy"
   - type: youtube
     id: "jKsmP8jkICs"
     title: "A full practice match with robot 6417"
@@ -59,7 +60,7 @@ media:
     caption: "A full practice match"
 ---
 
-I wrote all of the software for our robot and captained the team. We ranked as high as 7th of 7,000+ teams worldwide, and were a playoff captain at the World Championship.
+I captained the team and wrote our robot's full software stack. We ranked as high as 7th of 7,000+ teams worldwide, and were a playoff captain at the World Championship.
 
 ## 2024–25
 

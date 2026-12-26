@@ -230,15 +230,17 @@ const skills = [
     </Stage>
 
     <section class="container about" id="about">
+      <h2>About</h2>
       <div>
-        <h2>Education</h2>
-        <h3>Carnegie Mellon University</h3>
+        <h3>Education</h3>
+        <h4>Carnegie Mellon University · Pittsburgh, PA</h4>
         <p>B.S. in Computer Science, Concentration in Machine Learning</p>
-        <p>GPA 3.90/4.00 · May 2028 · Pittsburgh, PA</p>
+        <p>Expected May 2028</p>
+        <p class="courses">Relevant courses</p>
         <p>Computer Vision, Probability, Data Structures & Algorithms in C, Computer Systems</p>
       </div>
       <div>
-        <h2>Skills</h2>
+        <h3>Skills</h3>
         <dl>
           {
             skills.map((s) => (
@@ -769,22 +771,33 @@ const skills = [
   .about {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-12);
+    gap: var(--space-8) var(--space-12);
     padding-block: var(--space-16);
     scroll-margin-top: var(--nav-height);
   }
 
   .about h2 {
-    font-size: 1.7rem;
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+    font-size: 2.2rem;
   }
 
   .about h3 {
+    font-size: 1.5rem;
+  }
+
+  .about h4 {
     margin-bottom: var(--space-2);
     font-size: 1.1rem;
   }
 
   .about p {
     margin-bottom: var(--space-2);
+  }
+
+  .about .courses {
+    margin: var(--space-4) 0 0;
+    font-weight: 600;
   }
 
   dl {
