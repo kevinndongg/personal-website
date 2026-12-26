@@ -27,9 +27,9 @@ media:
   - type: video
     src: "/media/cmr/skidpad-foxglove.mp4"
     poster: "/media/cmr/skidpad-foxglove.jpg"
-    width: 2448
-    height: 1440
-    alt: "A Foxglove window showing the car's position and the skidpad cones during the run"
+    width: 1896
+    height: 1062
+    alt: "Two 3D views in Foxglove showing the car's position and the skidpad cones during the run"
     caption: "The same run in Foxglove, which I used to check localization against recorded data."
     section: "My first season"
 compare:

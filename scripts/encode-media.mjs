@@ -21,18 +21,20 @@ const STILLS = resolve(ROOT, "src/content/projects");
 const videos = [
   { from: "blucru/hang.MOV", to: "ftc/hang", filter: "scale=-2:1280", at: 1 }, // (ffmpeg applies the phone's rotation)
   { from: "blucru/IMG_8270.MP4", to: "ftc/auto", filter: "scale=-2:1280", at: 15, start: 15, seconds: 14 },
+  { from: "blucru/IMG_8268.MP4", to: "ftc/specimen-auto", filter: "scale=-2:1280", at: 2 },
+  { from: "blucru/Telescoping Arm Kinematics in FTC.mp4", to: "ftc/heart", filter: "scale=-2:720", at: 101.8, start: 100.85, seconds: 3 },
+  { from: "blucru/Telescoping Arm Kinematics in FTC.mp4", to: "ftc/arm-kinematics", filter: "crop=1120:630:30:60", at: 54, start: 45.15, seconds: 9.15 },
   { from: "cmr/skidpad_full_run_1.MOV", to: "cmr/skidpad-run", filter: "scale=-2:720", at: 3 },
-  { from: "cmr/skidpad_full_run_vis.mp4", to: "cmr/skidpad-foxglove", filter: "fps=30", at: 2 }, // (a 120 fps screen recording)
+  { from: "cmr/skidpad_full_run_vis.mp4", to: "cmr/skidpad-foxglove", filter: "fps=30,crop=1896:1062:548:242", at: 2 }, // (a 120 fps screen recording, cropped to its two 3D panes)
 ];
 
 /** Not encoded (the match plays from YouTube): only the frame its click-to-play facade shows. */
 const posters = [{ from: "blucru/mti_submission.mp4", to: "ftc/match-poster.jpg", filter: "scale=1280:-2", at: 6 }];
 
-/** `filter` for a still; the sketch's right half is empty black, so it is cropped to the drawing. */
+/** `filter` for a still, as for a video. */
 const stills = [
   { from: "blucru/obj_det_camera.jpg", to: "ftc-object-detection-camera.jpg" },
   { from: "blucru/obj_det_topdown.png", to: "ftc-object-detection-topdown.jpg" },
-  { from: "blucru/kinematics_sketch.jpg", to: "ftc-arm-kinematics.jpg", filter: "crop=1100:1080:0:0" },
 ];
 
 function ffmpeg(args) {

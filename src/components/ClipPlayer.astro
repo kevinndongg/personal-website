@@ -1,0 +1,287 @@
+---
+import { withBase } from "../lib/url";
+
+// A project's clip with the site's own controls. The clips have no sound, so there is no volume. It is all one
+// button in the corner of the picture, which opens out to the rest. What it does is in lib/clip.ts.
+interface Props {
+  src: string;
+  poster: string;
+  width: number;
+  height: number;
+  alt: string;
+  caption?: string;
+  size?: "half" | "full";
+  gif?: boolean;
+}
+
+const { src, poster, width, height, alt, caption, size = "full", gif = false } = Astro.props;
+---
+
+<figure class:list={["player", size, { gif }]} data-player>
+  <video
+    src={withBase(src)}
+    poster={withBase(poster)}
+    width={width}
+    height={height}
+    aria-label={alt}
+    controls
+    muted
+    loop
+    playsinline
+    preload="metadata"></video>
+  <div class="controls" data-controls hidden>
+    <button class="toggle" type="button" data-toggle aria-label="Play">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="when-paused" d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.9-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"></path>
+        <path class="when-playing" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"></path>
+      </svg>
+    </button>
+    <input type="range" min="0" max="1" step="any" value="0" aria-label="Position in the video" data-seek />
+    <span class="time"><span data-now>0:00</span> / <span data-total>0:00</span></span>
+    <button class="full-screen" type="button" data-full-screen aria-label="Full screen">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="when-small" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"></path>
+        <path class="when-large" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"></path>
+      </svg>
+    </button>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .player {
+    --at: 0; /* how far through it is, 0 to 1: set by lib/clip.ts */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+  }
+
+  /* (a row to itself in ProjectMedia.astro) */
+  .player.full {
+    grid-column: 1 / -1;
+  }
+
+  video {
+    display: block;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    background: var(--color-surface);
+    border-radius: var(--radius);
+  }
+
+  .player[data-ready] video {
+    cursor: pointer;
+  }
+
+  figcaption {
+    margin-top: var(--space-2);
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+  }
+
+  /* one button in the corner, with a ring that fills as it plays; it opens out to the rest when it is paused or pointed at */
+  .controls {
+    --open: 0;
+    --dim: #55555c;
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    align-self: end;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 44px;
+    height: 44px;
+    margin: var(--space-3);
+    overflow: clip; /* (`hidden` would scroll sideways to what is tabbed to) */
+    color: var(--color-bg);
+    background: var(--color-text);
+    border-radius: 999px;
+    transition: width var(--transition-medium);
+  }
+
+  .controls[hidden],
+  button[hidden] {
+    display: none;
+  }
+
+  .player:is(:not([data-playing]), :has(:focus-visible)) .controls {
+    --open: 1;
+    width: min(100% - 2 * var(--space-3), 460px);
+  }
+
+  /* one that goes round like a gif: nothing on it, but for a play button when it is stopped (by a click on it, or reduced motion) */
+  .gif[data-playing] .controls {
+    display: none;
+  }
+
+  .gif:not([data-playing]) .controls {
+    --open: 0;
+    width: 44px;
+  }
+
+  .gif .controls > :not(.toggle) {
+    display: none;
+  }
+
+  /* (a touch screen leaves what was tapped last hovered) */
+  @media (hover: hover) {
+    .player:not(.gif) :is(video:hover ~ .controls, .controls:hover) {
+      --open: 1;
+      width: min(100% - 2 * var(--space-3), 460px);
+    }
+  }
+
+  .controls > :not(.toggle) {
+    opacity: var(--open);
+    transition: opacity var(--transition-medium);
+  }
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+  }
+
+  @media (hover: hover) {
+    button:hover {
+      background: #3a3a40;
+    }
+  }
+
+  :is(button, input):focus-visible {
+    outline: 2px solid var(--color-bg);
+    outline-offset: -4px;
+    border-radius: 999px;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+  .full-screen svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .player:not([data-playing]) .when-playing,
+  .player[data-playing] .when-paused,
+  .player:not(:fullscreen) .when-large,
+  .player:fullscreen .when-small {
+    display: none;
+  }
+
+  /* the ring */
+  .toggle {
+    position: relative;
+  }
+
+  .toggle::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    background: conic-gradient(currentColor calc(var(--at) * 1turn), var(--dim) 0);
+    border-radius: 50%;
+    mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    opacity: calc(1 - var(--open));
+    transition: opacity var(--transition-medium);
+  }
+
+  .time {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* the line it is scrubbed along */
+  input {
+    --thumb: 12px;
+    /* (filled up to the middle of the thumb, which stays inside the ends of the line) */
+    --track: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))) 100% no-repeat var(--dim);
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    margin: 0;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+
+  input::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--track);
+    border-radius: 2px;
+  }
+
+  input::-moz-range-track {
+    height: 4px;
+    background: var(--track);
+    border-radius: 2px;
+  }
+
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc(2px - var(--thumb) / 2);
+    background: currentColor;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  input::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    background: currentColor;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  /* the whole screen */
+  .player:fullscreen {
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--space-4);
+    background: #0c0a09;
+  }
+
+  .player:fullscreen video {
+    height: 100%;
+    object-fit: contain;
+    background: none;
+  }
+
+  .player:fullscreen figcaption {
+    color: #b5b3ac;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .controls,
+    .controls *,
+    .controls ::before {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { startClips } from "../lib/clip";
+
+  document.addEventListener("astro:page-load", startClips);
+</script>

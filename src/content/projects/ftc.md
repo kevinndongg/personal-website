@@ -29,6 +29,24 @@ media:
     caption: "Detections, warped to a top-down projection"
     section: "Vision"
   - type: video
+    src: "/media/ftc/arm-kinematics.mp4"
+    poster: "/media/ftc/arm-kinematics.jpg"
+    width: 1120
+    height: 630
+    alt: "An animated diagram of the telescoping arm on its chassis, with its lengths and angles marked and the matrix for each joint appearing beside it"
+    gif: true
+    caption: "The arm's geometry, joint by joint"
+    section: "Arm"
+  - type: video
+    src: "/media/ftc/heart.mp4"
+    poster: "/media/ftc/heart.jpg"
+    width: 1280
+    height: 720
+    alt: "The robot's arm moves its claw along the outline of a heart"
+    size: half
+    caption: "Tracing a heart with inverse kinematics"
+    section: "Arm"
+  - type: video
     src: "/media/ftc/hang.mp4"
     poster: "/media/ftc/hang.jpg"
     width: 720
@@ -36,12 +54,6 @@ media:
     alt: "The robot extends its arm and hangs from the rig"
     size: half
     caption: "The climb"
-    section: "Arm"
-  - type: image
-    src: "./ftc-arm-kinematics.jpg"
-    alt: "Diagram of the robot's telescoping arm on its chassis, with the arm angle and the position of the arm's base marked"
-    size: half
-    caption: "The arm's geometry"
     section: "Arm"
   - type: video
     src: "/media/ftc/auto.mp4"
@@ -51,6 +63,15 @@ media:
     alt: "The robot drives itself between the pit of samples and the basket, picking up a sample and scoring it, twice"
     size: half
     caption: "Two autonomous scoring cycles"
+    section: "Autonomy"
+  - type: video
+    src: "/media/ftc/specimen-auto.mp4"
+    poster: "/media/ftc/specimen-auto.jpg"
+    width: 720
+    height: 1280
+    alt: "The robot drives itself between the wall and the bar, picking up red specimens and hanging them one after another"
+    size: half
+    caption: "A specimen autonomous routine"
     section: "Autonomy"
   - type: youtube
     id: "jKsmP8jkICs"

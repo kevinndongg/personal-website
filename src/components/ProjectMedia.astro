@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
 import { withBase } from "../lib/url";
+import ClipPlayer from "./ClipPlayer.astro";
 
 // A project's pictures, clips and before-and-after charts, halves two to a row. The clips play (muted) while they are in view.
 type Project = CollectionEntry<"projects">["data"];
@@ -15,61 +16,50 @@ const { media } = Astro.props;
 
 <div class="media">
   {
-    media.map((m) => (
-      <figure class:list={[m.size]}>
-        {m.type === "image" && <Image src={m.src} alt={m.alt} width={1200} />}
-        {m.type === "video" && (
-          <video
-            data-clip
-            src={withBase(m.src)}
-            poster={withBase(m.poster)}
-            width={m.width}
-            height={m.height}
-            aria-label={m.alt}
-            controls
-            muted
-            loop
-            playsinline
-            preload="none"
-          />
-        )}
-        {m.type === "youtube" && (
-          <a
-            class="youtube"
-            data-youtube={`https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0${m.start ? `&start=${m.start}` : ""}`}
-            href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`}
-            aria-label={`Play video: ${m.title}`}
-          >
-            <img src={withBase(m.poster)} alt="" loading="lazy" decoding="async" />
-            <span aria-hidden="true">▶ Play</span>
-          </a>
-        )}
-        {m.type === "compare" && (
-          <div class="compare">
-            {m.measures.map(({ name, before, after, unit }) => (
-              <table>
-                <caption>{name}</caption>
-                {[
-                  { which: "before", label: m.labels[0], value: before },
-                  { which: "after", label: m.labels[1], value: after },
-                ].map(({ which, label, value }) => (
-                  <tr class={which}>
-                    <th scope="row">{label}</th>
-                    <td>
-                      <div style={`--share: ${value / Math.max(before, after)}`}>
-                        <span class="bar" />
-                        <span class="value">{`${value}${unit}`}</span>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </table>
-            ))}
-          </div>
-        )}
-        {m.caption && <figcaption>{m.caption}</figcaption>}
-      </figure>
-    ))
+    media.map((m) =>
+      m.type === "video" ? (
+        <ClipPlayer src={m.src} poster={m.poster} width={m.width} height={m.height} alt={m.alt} caption={m.caption} size={m.size} gif={m.gif} />
+      ) : (
+        <figure class:list={[m.size]}>
+          {m.type === "image" && <Image src={m.src} alt={m.alt} width={1200} />}
+          {m.type === "youtube" && (
+            <a
+              class="youtube"
+              data-youtube={`https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0${m.start ? `&start=${m.start}` : ""}`}
+              href={`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}s` : ""}`}
+              aria-label={`Play video: ${m.title}`}
+            >
+              <img src={withBase(m.poster)} alt="" loading="lazy" decoding="async" />
+              <span aria-hidden="true">▶ Play</span>
+            </a>
+          )}
+          {m.type === "compare" && (
+            <div class="compare">
+              {m.measures.map(({ name, before, after, unit }) => (
+                <table>
+                  <caption>{name}</caption>
+                  {[
+                    { which: "before", label: m.labels[0], value: before },
+                    { which: "after", label: m.labels[1], value: after },
+                  ].map(({ which, label, value }) => (
+                    <tr class={which}>
+                      <th scope="row">{label}</th>
+                      <td>
+                        <div style={`--share: ${value / Math.max(before, after)}`}>
+                          <span class="bar" />
+                          <span class="value">{`${value}${unit}`}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </table>
+              ))}
+            </div>
+          )}
+          {m.caption && <figcaption>{m.caption}</figcaption>}
+        </figure>
+      )
+    )
   }
 </div>
 
@@ -90,7 +80,7 @@ const { media } = Astro.props;
     grid-column: 1 / -1;
   }
 
-  .media :is(img, video),
+  .media img,
   .media :global(iframe) {
     display: block;
     width: 100%;
@@ -200,8 +190,6 @@ const { media } = Astro.props;
 </style>
 
 <script>
-  let observer: IntersectionObserver | undefined;
-
   document.addEventListener("astro:page-load", () => {
     // nothing is asked of YouTube until the picture is pressed
     for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-youtube]")) {
@@ -215,33 +203,6 @@ const { media } = Astro.props;
         frame.allowFullscreen = true;
         link.replaceWith(frame);
       });
-    }
-
-    observer?.disconnect();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const stoppedByViewer = new WeakSet<HTMLVideoElement>();
-    const stoppedByUs = new WeakSet<HTMLVideoElement>();
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const { target, isIntersecting } of entries) {
-          const video = target as HTMLVideoElement;
-          if (isIntersecting) {
-            if (!stoppedByViewer.has(video)) void video.play().catch(() => {});
-          } else if (!video.paused) {
-            stoppedByUs.add(video);
-            video.pause();
-          }
-        }
-      },
-      { threshold: 0.4 }
-    );
-    for (const video of document.querySelectorAll<HTMLVideoElement>("[data-clip]")) {
-      // a pause we did not cause is the viewer's
-      video.addEventListener("pause", () => {
-        if (!stoppedByUs.delete(video)) stoppedByViewer.add(video);
-      });
-      video.addEventListener("play", () => stoppedByViewer.delete(video));
-      observer.observe(video);
     }
   });
 </script>

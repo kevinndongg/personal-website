@@ -23,6 +23,7 @@ const projects = defineCollection({
         width: z.number(),
         height: z.number(),
         alt: z.string(),
+        gif: z.boolean().optional(), // a short one, that just goes round: no controls on it
         ...placing,
       }),
       // a YouTube video that loads only on click; `poster` is a path under public/, `start` is in seconds
