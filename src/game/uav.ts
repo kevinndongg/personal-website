@@ -95,7 +95,7 @@ export function uavScene(ox: number, oy: number): Scene {
     { sprite: "uav-hydrant", ...at(53, 77), solid: circle(2) },
     { sprite: "uav-parked-taxi", ...at(30, 119.5), angle: 0 },
     { sprite: "uav-parked-white", ...at(72, 119.5), angle: 0 },
-    { sprite: "uav-parked-red", ...at(148, 119.5), angle: 0 },
+    { sprite: "uav-parked-red", ...at(163, 119.5), angle: 0 },
     { sprite: "uav-parked-blue", ...at(128, 51), angle: Math.PI / 2 }
   );
 
@@ -131,7 +131,7 @@ export function uavScene(ox: number, oy: number): Scene {
   for (let y = 48; y < 78; y += 12) fill(0, y, 119, y + 0.8, JOINT);
   for (let x = 14; x < W; x += 12) fill(x, 126, x + 0.8, H, JOINT);
 
-  // the main road: the bike lane (broken where it runs across the side street's mouth), the double line down the middle, the parking bays
+  // the main road: the bike lane (broken where it runs across the side street's mouth), the double line down the middle, the parking bays (none opposite the side street)
   fill(0, 80, 122, 87, BIKE, ["#285f40", "#38805a"]);
   fill(146, 80, W, 87, BIKE, ["#285f40", "#38805a"]);
   for (let x = 124; x < 146; x += 8) fill(x, 80, x + 4, 87, BIKE);
@@ -145,7 +145,7 @@ export function uavScene(ox: number, oy: number): Scene {
     fill(x0, 101, x1, 102, YELLOW);
     fill(x0, 103, x1, 104, YELLOW);
   }
-  for (const x of [10, 50, 92, 130, 168]) fill(x, 115, x + 1, 124, PAINT);
+  for (const x of [10, 50, 92, 150]) fill(x, 115, x + 1, 124, PAINT);
   // the side street: the double line down its middle
   fill(132.5, 0, 133.5, 63, YELLOW);
   fill(134.5, 0, 135.5, 63, YELLOW);
