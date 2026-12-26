@@ -566,7 +566,6 @@ export function startStage(root: HTMLElement, carried?: Carried, transition?: Vi
       if (on === panel.raised) continue;
       panel.raised = on;
       if (!on) panel.pressed = false;
-      panel.open?.toggleAttribute("data-raised", on); // (the page then shows its label)
     }
   }
 
