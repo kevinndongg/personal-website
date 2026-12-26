@@ -573,7 +573,7 @@ export function droneModel(): Group {
   let spin = 0;
   const flight = ({ alt, focus, power, dt, t, aim }: FlightPose) => {
     rig.position.y = alt + (alt > 1 ? 0.6 * Math.sin(t * 2.4) : 0);
-    spin += dt * power * 70;
+    spin += dt * power * 50;
     pivots.forEach((p, i) => (p.rotation.y = spin * (i % 3 === 0 ? 1 : -1) + i));
     for (const m of discs) m.opacity = 0.08 + 0.22 * power;
     const k = smooth((focus - 0.6) / 0.4); // locked on only once it is nearly over them
