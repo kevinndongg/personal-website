@@ -43,7 +43,8 @@ const address = (path: string) => new URL(path, Astro.site).href;
     <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
     <link rel="apple-touch-icon" href={withBase("apple-touch-icon.png")} />
     <meta name="description" content={description} />
-    <title>{title}</title>
+    {/* The tab always reads the same; `title` still names the page in link previews. */}
+    <title>Kevin Dong</title>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Kevin Dong" />
     <meta property="og:title" content={title} />
