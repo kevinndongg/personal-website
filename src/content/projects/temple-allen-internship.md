@@ -16,6 +16,6 @@ hook: "As a summer intern, I built ROS 2 tools for calibrating cameras and tunin
 
 At Temple Allen, I worked on robotics software development and tooling in ROS 2.
 
-I built internal tools for computer vision parameter tuning and camera calibration, replacing slow, manual processes. 
+I built an automated camera calibration pipeline to replace a slow manual process, and an rqt plugin for tuning computer vision parameters in real time, which cut configuration time by 50%.
 
-I also redesigned the state machine architecture to speed up development and iteration, and improved multithreaded synchronization to cut unnecessary thread wake-ups.
+I also redesigned the state machine architecture to speed up development and iteration. I also restructured the condition variables in our multithreaded code, which cut thread wake-ups during initialization by 30%.

@@ -11,13 +11,15 @@ links:
   paper: "https://arc.aiaa.org/doi/abs/10.2514/6.2025-3521"
 order: 5
 cover: "./covers/uav-obstacle-detection.jpg"
-headline: "Object detection for drone landings."
-hook: "I fine-tuned RT-DETR, a transformer-based detector, and compared it with YOLOv8, a CNN, on spotting people, cars and bikes in aerial images."
+headline: "Transformer or CNN for drone landings?"
+hook: "Delivery drones need to spot people, cars and bikes before they land. We tested whether a transformer does that better than a CNN, and found it was more accurate but over 6× slower."
 stat:
   value: "Published"
   label: "at the AIAA Aviation Forum"
 ---
 
-I co-authored an AIAA Aviation Forum paper on helping delivery drones land safely by detecting people, cars and bikes around the landing site.
+*Transformer or CNN? Benchmarking Real-Time Detection Transformer and YOLOv8 for Small UAS Autonomous Landing*
 
-I fine-tuned RT-DETR, a transformer-based detector, and benchmarked it against YOLOv8 on the VisDrone aerial dataset. RT-DETR was more accurate (0.53 vs. 0.49 mAP@0.5) but over 6× slower per frame.
+Delivery drones need to detect people, cars and bikes around a landing site, quickly and accurately. Our paper, published at the AIAA Aviation Forum, compares two kinds of detector for the job.
+
+On the VisDrone aerial dataset, the transformer (RT-DETR) was more accurate than the CNN (YOLOv8), at 0.53 vs. 0.49 mAP@0.5, but over 6× slower per frame. I fine-tuned RT-DETR and ran the benchmark.
