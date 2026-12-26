@@ -6,5 +6,8 @@ export const contactLinks = [
   { label: "GitHub", href: "https://github.com/kevinndongg" },
 ];
 
-/** The same with the resume, for the pages that are not the workshop (which stays as it was). To update it, replace the file in public/. */
-export const siteLinks = [...contactLinks, { label: "Resume", href: withBase("kevin-dong-resume.pdf") }];
+/** For the pages that are not the workshop (which stays as it was): the resume in place of GitHub. To update it, replace the file in public/. */
+export const siteLinks = [
+  ...contactLinks.filter((l) => l.label !== "GitHub"),
+  { label: "Resume", href: withBase("kevin-dong-resume.pdf") },
+];
