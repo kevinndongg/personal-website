@@ -74,7 +74,7 @@ export function quadcopter(scale: number, calmProps = false): Quadcopter {
 
   let spin = 0;
   const turn = (dt: number, power: number) => {
-    spin += dt * power * (calmProps ? 5 : 70);
+    spin += dt * power * (calmProps ? 3.5 : 50);
     pivots.forEach((p, i) => (p.rotation.y = spin * (i % 3 === 0 ? 1 : -1) + i));
     for (const m of discs) m.opacity = 0.08 + (calmProps ? 0.14 : 0.22) * power;
     bladeMat.opacity = 1 - 0.86 * power;
