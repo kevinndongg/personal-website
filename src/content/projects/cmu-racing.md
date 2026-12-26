@@ -46,7 +46,7 @@ compare:
     section: "Finding a flipped sign"
 ---
 
-I lead the localization subteam for CMU's autonomous FSAE car. I've onboarded 10+ new members and plan our projects.
+I lead the localization subteam for CMU's autonomous FSAE car, and we're currently building an online factor-graph SLAM pipeline. I've onboarded 10+ new members and plan our projects.
 
 ## My first season
 
