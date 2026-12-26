@@ -140,7 +140,7 @@ export function uavScene(ox: number, oy: number): Scene {
   for (let x = 124; x < 146; x += 8) fill(x, 87, x + 4, 88, PAINT);
   for (const [x0, x1] of [
     [0, 101],
-    [124, W],
+    [150, W],
   ]) {
     fill(x0, 101, x1, 102, YELLOW);
     fill(x0, 103, x1, 104, YELLOW);
@@ -152,9 +152,9 @@ export function uavScene(ox: number, oy: number): Scene {
   // the two crossings, each from pavement to pavement: over the side street's mouth, and over the main road beside it
   for (let x = 124; x < 144; x += 5) fill(x, 68, x + 2.6, 79, PAINT);
   for (let y = 82; y < 123; y += 5) fill(106, y, 119, y + 2.6, PAINT);
-  // a stop line before each, across the lane that comes up to it
+  // a stop line on each way into the junction, across the lane that comes up to it (the westbound one is east of the side street's mouth)
   fill(122, 64, 132.5, 66, PAINT);
-  fill(122, 88, 124, 101, PAINT);
+  fill(148, 88, 150, 101, PAINT);
   fill(101, 104, 103, 115, PAINT);
 
   return {
