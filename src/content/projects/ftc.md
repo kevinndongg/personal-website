@@ -29,15 +29,6 @@ media:
     caption: "Detections, warped to a top-down projection"
     section: "Vision"
   - type: video
-    src: "/media/ftc/object-detection.mp4"
-    poster: "/media/ftc/object-detection.jpg"
-    width: 538
-    height: 960
-    alt: "The robot finds a sample with OpenCV, then reaches out with its arm and picks it up"
-    size: half
-    caption: "Finding and picking up a sample"
-    section: "Arm"
-  - type: video
     src: "/media/ftc/hang.mp4"
     poster: "/media/ftc/hang.jpg"
     width: 720
@@ -49,8 +40,18 @@ media:
   - type: image
     src: "./ftc-arm-kinematics.jpg"
     alt: "Diagram of the robot's telescoping arm on its chassis, with the arm angle and the position of the arm's base marked"
+    size: half
     caption: "The arm's geometry"
     section: "Arm"
+  - type: video
+    src: "/media/ftc/auto.mp4"
+    poster: "/media/ftc/auto.jpg"
+    width: 720
+    height: 1280
+    alt: "The robot drives itself between the pit of samples and the basket, picking up a sample and scoring it, twice"
+    size: half
+    caption: "Two autonomous scoring cycles"
+    section: "Autonomy"
   - type: youtube
     id: "jKsmP8jkICs"
     title: "A full practice match with robot 6417"
