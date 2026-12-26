@@ -136,7 +136,7 @@ const skills = [
           <div class="words">
             <h1 data-large-name>Kevin Dong</h1>
             {/* (the span is what rises: the header measures where the paragraph is) */}
-            <p><span class="line">I'm a computer science student at Carnegie Mellon, building autonomous systems.</span></p>
+            <p><span class="line">I study computer science at Carnegie Mellon, and most of my code ends up on a robot.</span></p>
             <ul>
               {
                 siteLinks.map((l) => {
@@ -405,7 +405,7 @@ const skills = [
   }
 
   .intro p {
-    max-width: min(20.2em, 32vw);
+    max-width: min(21em, 36vw); /* (two lines: the first, up to the comma, is 20.34em) */
     margin-bottom: var(--space-4);
     font-size: clamp(1.05rem, 1.35vw, 1.4rem);
     line-height: 1.45;
@@ -855,7 +855,8 @@ const skills = [
     }
 
     .intro p {
-      max-width: 20.2em;
+      max-width: 21em;
+      font-size: clamp(0.93rem, calc((100vw - 2 * var(--space-6)) / 20.6), clamp(1.05rem, 1.35vw, 1.4rem)); /* (a little smaller on a phone, for the two lines) */
       margin-bottom: var(--space-3);
     }
   }
