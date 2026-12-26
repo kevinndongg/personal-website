@@ -192,9 +192,7 @@ const skills = [
               <div class="frame" data-frame>
                 {data.cover && <Image src={data.cover} alt="" width={1000} loading="lazy" />}
                 {/* (the same as "Tell me more", which is the one for the keyboard and for screen readers) */}
-                <a class="open" data-open href={withBase(`projects/${id}`)} tabindex="-1" aria-hidden="true" draggable="false">
-                  <span class="pill">Tell me more</span>
-                </a>
+                <a class="open" data-open href={withBase(`projects/${id}`)} tabindex="-1" aria-hidden="true" draggable="false"></a>
               </div>
               <div class="copy project">
                 <p class="title">{data.title}</p>
@@ -642,19 +640,7 @@ const skills = [
     transform: none;
   }
 
-  .open {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-
-  /* (while its scene is up: see game/stage.ts. Not `:hover`, which comes late as the page scrolls, and with a tap too) */
-  .open[data-raised] .pill {
-    opacity: 1;
-    transform: none;
-  }
-
-  :is(.vehicle, .open):hover {
+  .vehicle:hover {
     text-decoration: none;
   }
 
