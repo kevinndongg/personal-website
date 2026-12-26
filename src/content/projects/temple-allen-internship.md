@@ -2,7 +2,7 @@
 title: "Temple Allen Industries"
 image: "./temple-allen-internship.jpg"
 alt: "Temple Allen Industries logo"
-summary: "ROS 2 tools for camera calibration and computer vision tuning."
+summary: "ROS 2 software for an industrial robot, from its state machine and multithreading to camera calibration and vision tuning tools."
 role: "Robotics Software Intern"
 dateRange: "Internship"
 location: "Rockville, MD"
@@ -10,8 +10,8 @@ period: "May 2025 – Aug. 2025"
 techStack: ["C++", "Python", "OpenCV", "ROS 2", "rqt"]
 order: 3
 cover: "./covers/temple-allen-internship.jpg"
-headline: "Internal tools for robot vision."
-hook: "As a summer intern, I built ROS 2 tools for calibrating cameras and tuning computer vision, which had been slow to do by hand. I also reworked the state machine architecture."
+headline: "Software and tools for an industrial robot."
+hook: "As a summer intern, I redesigned the robot's state machine to make it faster to build on, and built ROS 2 tools that replaced slow manual camera calibration and vision tuning."
 ---
 
 At Temple Allen, I worked on robotics software development and tooling in ROS 2.
