@@ -112,7 +112,8 @@ const { src, poster, width, height, alt, caption, size = "full" } = Astro.props;
 
   /* (a touch screen leaves what was tapped last hovered) */
   @media (hover: hover) {
-    .player:hover .controls {
+    video:hover ~ .controls,
+    .controls:hover {
       --open: 1;
       width: min(100% - 2 * var(--space-3), 460px);
     }
