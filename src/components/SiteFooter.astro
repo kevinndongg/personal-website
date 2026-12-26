@@ -1,5 +1,5 @@
 ---
-import { contactLinks } from "../lib/contact";
+import { siteLinks } from "../lib/contact";
 import { withBase } from "../lib/url";
 ---
 
@@ -8,7 +8,7 @@ import { withBase } from "../lib/url";
   <ul>
     <li><a href={withBase("workshop")}>Visit the 3D workshop</a></li>
     {
-      contactLinks.map((l) => {
+      siteLinks.map((l) => {
         const external = !l.href.startsWith("mailto:");
         return (
           <li>

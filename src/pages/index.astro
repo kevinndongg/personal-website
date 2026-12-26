@@ -9,7 +9,7 @@ import boxes from "../assets/vehicles/boxes.json";
 import pickup from "../assets/vehicles/pickup.json";
 import { BLADES, LINKS, MOVERS, SPOTS, TRACKS, VIEW_H, WELCOME_TILT } from "../game/vehicles";
 import type { VehicleId } from "../game/vehicles";
-import { contactLinks } from "../lib/contact";
+import { siteLinks } from "../lib/contact";
 import { sortPhotos } from "../lib/photos";
 import { withBase } from "../lib/url";
 
@@ -139,7 +139,7 @@ const skills = [
             <p><span class="line">I'm a computer science student at Carnegie Mellon, building autonomous systems.</span></p>
             <ul>
               {
-                contactLinks.map((l) => {
+                siteLinks.map((l) => {
                   const external = !l.href.startsWith("mailto:");
                   return (
                     <li>
