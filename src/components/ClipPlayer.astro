@@ -11,12 +11,13 @@ interface Props {
   alt: string;
   caption?: string;
   size?: "half" | "full";
+  gif?: boolean;
 }
 
-const { src, poster, width, height, alt, caption, size = "full" } = Astro.props;
+const { src, poster, width, height, alt, caption, size = "full", gif = false } = Astro.props;
 ---
 
-<figure class:list={["player", size]} data-player>
+<figure class:list={["player", size, { gif }]} data-player>
   <video
     src={withBase(src)}
     poster={withBase(poster)}
@@ -110,10 +111,23 @@ const { src, poster, width, height, alt, caption, size = "full" } = Astro.props;
     width: min(100% - 2 * var(--space-3), 460px);
   }
 
+  /* one that goes round like a gif: nothing on it, but for a play button when it is stopped (by a click on it, or reduced motion) */
+  .gif[data-playing] .controls {
+    display: none;
+  }
+
+  .gif:not([data-playing]) .controls {
+    --open: 0;
+    width: 44px;
+  }
+
+  .gif .controls > :not(.toggle) {
+    display: none;
+  }
+
   /* (a touch screen leaves what was tapped last hovered) */
   @media (hover: hover) {
-    video:hover ~ .controls,
-    .controls:hover {
+    .player:not(.gif) :is(video:hover ~ .controls, .controls:hover) {
       --open: 1;
       width: min(100% - 2 * var(--space-3), 460px);
     }

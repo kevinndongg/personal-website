@@ -29,6 +29,15 @@ media:
     caption: "Detections, warped to a top-down projection"
     section: "Vision"
   - type: video
+    src: "/media/ftc/arm-kinematics.mp4"
+    poster: "/media/ftc/arm-kinematics.jpg"
+    width: 1120
+    height: 630
+    alt: "An animated diagram of the telescoping arm on its chassis, with its lengths and angles marked and the matrix for each joint appearing beside it"
+    gif: true
+    caption: "The arm's geometry, joint by joint"
+    section: "Arm"
+  - type: video
     src: "/media/ftc/heart.mp4"
     poster: "/media/ftc/heart.jpg"
     width: 1280
@@ -36,15 +45,6 @@ media:
     alt: "The robot's arm moves its claw along the outline of a heart"
     size: half
     caption: "Tracing a heart with inverse kinematics"
-    section: "Arm"
-  - type: video
-    src: "/media/ftc/arm-kinematics.mp4"
-    poster: "/media/ftc/arm-kinematics.jpg"
-    width: 1120
-    height: 630
-    alt: "An animated diagram of the telescoping arm on its chassis, with its lengths and angles marked and the matrix for each joint appearing beside it"
-    size: half
-    caption: "The arm's geometry, joint by joint"
     section: "Arm"
   - type: video
     src: "/media/ftc/hang.mp4"

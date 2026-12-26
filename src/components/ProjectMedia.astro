@@ -18,7 +18,7 @@ const { media } = Astro.props;
   {
     media.map((m) =>
       m.type === "video" ? (
-        <ClipPlayer src={m.src} poster={m.poster} width={m.width} height={m.height} alt={m.alt} caption={m.caption} size={m.size} />
+        <ClipPlayer src={m.src} poster={m.poster} width={m.width} height={m.height} alt={m.alt} caption={m.caption} size={m.size} gif={m.gif} />
       ) : (
         <figure class:list={[m.size]}>
           {m.type === "image" && <Image src={m.src} alt={m.alt} width={1200} />}
