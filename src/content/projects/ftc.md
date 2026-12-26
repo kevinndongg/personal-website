@@ -52,6 +52,15 @@ media:
     size: half
     caption: "Two autonomous scoring cycles"
     section: "Autonomy"
+  - type: video
+    src: "/media/ftc/specimen-auto.mp4"
+    poster: "/media/ftc/specimen-auto.jpg"
+    width: 720
+    height: 1280
+    alt: "The robot drives itself between the wall and the bar, picking up red specimens and hanging them one after another"
+    size: half
+    caption: "A specimen autonomous routine"
+    section: "Autonomy"
   - type: youtube
     id: "jKsmP8jkICs"
     title: "A full practice match with robot 6417"

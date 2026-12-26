@@ -21,6 +21,7 @@ const STILLS = resolve(ROOT, "src/content/projects");
 const videos = [
   { from: "blucru/hang.MOV", to: "ftc/hang", filter: "scale=-2:1280", at: 1 }, // (ffmpeg applies the phone's rotation)
   { from: "blucru/IMG_8270.MP4", to: "ftc/auto", filter: "scale=-2:1280", at: 15, start: 15, seconds: 14 },
+  { from: "blucru/IMG_8268.MP4", to: "ftc/specimen-auto", filter: "scale=-2:1280", at: 2 },
   { from: "cmr/skidpad_full_run_1.MOV", to: "cmr/skidpad-run", filter: "scale=-2:720", at: 3 },
   { from: "cmr/skidpad_full_run_vis.mp4", to: "cmr/skidpad-foxglove", filter: "fps=30,crop=1896:1062:548:242", at: 2 }, // (a 120 fps screen recording, cropped to its two 3D panes)
 ];
