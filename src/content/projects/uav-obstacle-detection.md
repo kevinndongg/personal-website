@@ -20,6 +20,6 @@ stat:
 
 *Transformer or CNN? Benchmarking Real-Time Detection Transformer and YOLOv8 for Small UAS Autonomous Landing*
 
-Delivery drones need to detect people, cars and bikes around a landing site, quickly and accurately. Our paper, published at the AIAA Aviation Forum, compares two kinds of detector for the job.
+Delivery drones need to detect people, cars and bikes around a landing site, quickly and accurately. Our paper, published at the AIAA Aviation Forum, compares two kinds of detectors for the job.
 
 On the VisDrone aerial dataset, the transformer (RT-DETR) was more accurate than the CNN (YOLOv8), at 0.53 vs. 0.49 mAP@0.5, but over 6× slower per frame. I fine-tuned RT-DETR and ran the benchmark.
