@@ -31,11 +31,11 @@ Our team placed 3rd overall at the DARPA Triage Challenge finals, where drones a
 
 ## Vision model
 
-I trained a small classifier on frozen DINOv3 features for each triage question, such as whether a person is standing or missing a limb. I also calibrated its confidence scores for our Bayesian network, and got the model running inside the triage pipeline as a Docker inference server. It takes about 59 ms per image on an RTX 2080.
+I trained a small classifier on frozen DINOv3 features for each triage question, such as whether a person is standing or missing a limb. I also calibrated its confidence scores for our Bayesian network, and got the model running inside the triage pipeline as a Docker inference server. It takes about 59 ms per image on an RTX 2080, and matched the accuracy of Cosmos, a vision-language model, at classifying motor alertness with 44 times the throughput.
 
 ## Validation
 
-When I masked out the casualty in a test image, the classifier's answer barely changed, which suggested it was relying on the background. Cropping each image to the person improved its scores on every question, and raised macro F1 for spotting medics from 0.68 to 0.92. I also found near-duplicate images in both the training and validation sets, and regrouped the data so that related images stayed together.
+When I masked out the casualty in a test image, the classifier's answer barely changed, which suggested it was relying on the background. Cropping each image to the person improved its scores on every question, and raised macro F1 for spotting medics from 0.68 to 0.92. I also found near-duplicate images in both the training and validation sets, and keeping related images together lowered the measured accuracy by 12 points.
 
 ## Bayesian network
 
