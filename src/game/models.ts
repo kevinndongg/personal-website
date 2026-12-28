@@ -581,53 +581,44 @@ export function pitWallModel(w: number, d: number): Group {
   return g;
 }
 
-/** Tripod with a spinning-LiDAR puck on top. */
-export function lidarModel(): Group {
+/** The team's cart for testing sensors off the car: a LiDAR and a camera on a mast at the front (+x), a laptop and a battery on the deck. */
+export function sensorCartModel(): Group {
   const g = new Group();
-  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
-    const leg = box(0.8, 9, 0.8, STEEL, Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4);
-    leg.rotation.set(Math.sin(a) * 0.28, 0, -Math.cos(a) * 0.28);
-    g.add(leg);
+  const DECK = 5.4; // the deck's top
+  for (const x of [-7, 7]) {
+    g.add(box(1, 1, 9, STEEL, x, 1.5, 0)); // axle
+    for (const z of [-1, 1]) {
+      g.add(wheel(2, 1.6, x, 2, z * 5.2));
+      g.add(box(1.2, 2.9, 1.2, STEEL, x, 1.5, z * 3.6)); // from the axle up to the deck
+    }
   }
-  g.add(cyl(0.7, 0.7, 4, DKGREY, 0, 8, 0, 8)); // mast
-  g.add(cyl(3, 3, 3.6, NEAR_BLACK, 0, 11.6, 0, 12)); // sensor body
-  g.add(cyl(3.2, 3.2, 0.8, "#7fd6ff", 0, 13, 0, 12)); // window band
-  g.add(cyl(2.4, 2.4, 1, DKGREY, 0, 15.2, 0, 12));
-  return g;
-}
+  g.add(rbox(20, 1, 11, "#d02a2c", 0, DECK - 1, 0, 0.4));
 
-/** Yellow emergency-stop box with a red mushroom button. */
-export function estopModel(): Group {
-  const g = new Group();
-  g.add(box(7, 5, 6, "#f6d02a", 0, 0, 0));
-  g.add(box(7.4, 0.8, 6.4, NEAR_BLACK, 0, 0, 0));
-  g.add(cyl(1.8, 1.8, 2, "#d02a2c", 0, 5, 0, 10));
-  g.add(cyl(2.4, 2.4, 0.5, NEAR_BLACK, 0, 5, 0, 10));
-  return g;
-}
+  // push handle at the back
+  for (const z of [-4.4, 4.4]) g.add(box(0.9, 8, 0.9, STEEL, -9.2, DECK, z));
+  g.add(box(1.3, 1.3, 10.4, NEAR_BLACK, -9.2, DECK + 7.6, 0));
 
-/** Small utility cart with a laptop on it. */
-export function cartModel(): Group {
-  const g = new Group();
-  for (const [x, z] of [
-    [-5, -3],
-    [5, -3],
-    [-5, 3],
-    [5, 3],
-  ])
-    g.add(box(0.9, 5, 0.9, STEEL, x, 0.8, z));
-  g.add(box(12, 1, 8, DKGREY, 0, 5.4, 0));
-  g.add(box(10, 0.8, 6, "#b8bcc4", 0, 4, 0)); // lower shelf
-  const lap = laptopModel();
-  lap.position.set(0, 6.4, 0);
-  g.add(lap);
-  for (const [x, z] of [
-    [-5, -3.6],
-    [5, -3.6],
-    [-5, 3.6],
-    [5, 3.6],
-  ])
-    g.add(cyl(0.9, 0.9, 0.8, NEAR_BLACK, x, 0, z, 6));
+  // mast, standing on a foot: the camera part way up, looking ahead, and the LiDAR on a plate on top
+  const MAST = 7.6;
+  g.add(box(3, 0.6, 4, DKGREY, MAST, DECK, 0));
+  g.add(box(1.2, 9, 1.2, STEEL, MAST, DECK, 0));
+  g.add(box(1.8, 1.8, 4.4, NEAR_BLACK, MAST + 1.2, DECK + 4.6, 0));
+  for (const z of [-1.3, 1.3]) g.add(box(0.3, 1, 1, "#d8dbe2", MAST + 2.2, DECK + 5, z)); // its two lenses
+  g.add(box(4.4, 0.6, 4.4, DKGREY, MAST, DECK + 9, 0));
+  g.add(cyl(2, 2, 0.9, "#b8bcc4", MAST, DECK + 9.6, 0, 12));
+  g.add(cyl(1.9, 1.9, 1.3, NEAR_BLACK, MAST, DECK + 10.5, 0, 12)); // the window it looks out of
+  g.add(cyl(2, 2, 0.7, "#b8bcc4", MAST, DECK + 11.8, 0, 12));
+
+  const laptop = laptopModel();
+  laptop.position.set(1.4, DECK, 0.6);
+  g.add(laptop);
+  const battery = batteryModel();
+  battery.scale.setScalar(0.75);
+  battery.rotation.y = Math.PI / 2;
+  battery.position.set(-5.4, DECK, 0);
+  g.add(battery);
+  g.add(box(10, 0.4, 0.5, NEAR_BLACK, 1.4, DECK, -4)); // cable along the deck, from the battery...
+  for (const [x, z, d] of [[-3.8, -3.4, 1.7], [6.4, -2.9, 2.7]]) g.add(box(0.5, 0.4, d, NEAR_BLACK, x, DECK, z)); // ...to the mast
   return g;
 }
 
@@ -846,12 +837,8 @@ export function createModel(id: string, footprint: Footprint | undefined): Group
   switch (id) {
     case "pitwall":
       return pitWallModel(w, d);
-    case "lidar":
-      return lidarModel();
-    case "estop":
-      return estopModel();
-    case "cart":
-      return cartModel();
+    case "sensorcart":
+      return sensorCartModel();
     case "trailer":
       return trailerModel(w, d);
     case "tent":
