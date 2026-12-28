@@ -841,7 +841,7 @@ export function grillModel(): Group {
     const cycle = Math.floor(t / 3);
     const u = Math.min(1, Math.max(0, (p - 2.1) / 0.7)); // (in step with the cook's arm)
     flip.position.y = 11 + Math.sin(Math.PI * u) * 6;
-    flip.rotation.x = (cycle % 2) * Math.PI + Math.PI * u;
+    flip.rotation.z = (cycle % 2) * Math.PI + Math.PI * u; // end over end, back toward the cook
   };
   markMoving(g, flip, ...puffs);
   return g;
