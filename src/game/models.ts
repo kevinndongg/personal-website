@@ -18,6 +18,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import cmrLogo from "../content/projects/CMR_Logo.png";
 import { carWatch } from "./drive";
 import { crewDoor } from "./errand";
+import { formulaModel } from "./formula";
 import { markMoving } from "./bake";
 import type { WalkerPose } from "./errand";
 import { shade } from "./ground";
@@ -107,14 +108,6 @@ export function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRender
 export function fillRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
-}
-
-function disc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  ctx.fillStyle = color;
-  for (let y = -r; y <= r; y++) {
-    const half = Math.floor(Math.sqrt(r * r - y * y) + 0.5);
-    ctx.fillRect(cx - half, cy + y, half * 2, 1);
-  }
 }
 
 // ---------------------------------------------------------------- buildings
@@ -261,105 +254,6 @@ export function garageModel(w: number, d: number): Group {
   logo.castShadow = false;
   logo.renderOrder = 1;
   g.add(logo);
-  return g;
-}
-
-// ---------------------------------------------------------------- vehicles
-
-/** Number roundel on the nose: white disc, black ring, "46". */
-function roundelTexture(): CanvasTexture {
-  const [c, ctx] = canvasOf(14, 14);
-  disc(ctx, 7, 7, 7, "#16161d");
-  disc(ctx, 7, 7, 6, "#f4f4f4");
-  const digits: Record<string, string[]> = {
-    "4": ["1.1", "1.1", "111", "..1", "..1"],
-    "6": ["111", "1..", "111", "1.1", "111"],
-  };
-  let x0 = 3;
-  for (const ch of "46") {
-    digits[ch].forEach((row, y) => {
-      for (let x = 0; x < 3; x++) if (row[x] === "1") fillRect(ctx, x0 + x, 4 + y, 1, 1, "#16161d");
-    });
-    x0 += 5;
-  }
-  return nearestTexture(c);
-}
-
-/** Parked CMR formula car (red/black, number 46), nose pointing +x.
- *  Proportions are exaggerated so it reads from afar: wheels pushed far outboard, huge wings, long thin nose,
- *  light hubs/wings against the dark asphalt. */
-export function formulaModel(): Group {
-  const RED = "#d02a2c";
-  const BLACK = "#1b1b22";
-  const WING = "#dfe2e8";
-  const HUB = "#aab0bc";
-  const car = new Group();
-
-  // front wing: wide white plane, black rear element, tall red endplates
-  car.add(box(3.4, 0.7, 18.5, WING, 23.5, 0.8, 0));
-  car.add(box(1.4, 0.7, 16.5, BLACK, 21, 1.5, 0));
-  car.add(box(4.4, 3, 0.8, RED, 23.4, 0.8, -9.2));
-  car.add(box(4.4, 3, 0.8, RED, 23.4, 0.8, 9.2));
-
-  // long, thin nose cone and the monocoque
-  car.add(box(4.5, 1.8, 1.8, RED, 19.5, 1.2, 0));
-  car.add(box(7, 2.4, 3.2, RED, 13.5, 1.2, 0));
-  car.add(box(14, 3.4, 5.6, RED, 3, 1.2, 0));
-  car.add(box(5, 0.3, 0.9, BLACK, -2, 4.6, 0)); // black stripe behind the roundel
-  const roundel = new Mesh(new PlaneGeometry(5.4, 5.4), new MeshBasicMaterial({ map: roundelTexture() }));
-  roundel.rotation.x = -Math.PI / 2;
-  const holder = new Group();
-  holder.add(roundel);
-  holder.rotation.y = Math.PI / 2; // digits read upright from the front
-  holder.position.set(9, 4.12, 0);
-  car.add(holder);
-
-  // slim sidepods, clear of the wheels so daylight shows between them
-  for (const z of [-4.8, 4.8]) {
-    car.add(box(11, 3, 2.8, RED, -2.5, 1.2, z));
-    car.add(box(11, 0.3, 0.8, BLACK, -2.5, 4.2, z));
-    car.add(box(2.4, 3, 2.8, BLACK, 4.2, 1.2, z));
-  }
-
-  // engine cover and rear bodywork: closes the tail between the sidepods and the rear wing
-  car.add(box(10, 3.8, 4.4, RED, -10.5, 1.4, 0));
-  car.add(box(8, 0.3, 1.2, BLACK, -10.5, 5.2, 0)); // black stripe on the engine cover
-  car.add(box(3, 2.4, 2.8, BLACK, -7.8, 5.2, 0)); // airbox behind the cockpit
-  car.add(box(4, 2.6, 3.4, BLACK, -15.5, 1.2, 0)); // crash structure under the rear wing
-
-  // roll hoop
-  car.add(box(0.8, 6.4, 0.8, BLACK, -5, 4.4, -2.5));
-  car.add(box(0.8, 6.4, 0.8, BLACK, -5, 4.4, 2.5));
-  car.add(box(0.8, 0.8, 5.8, BLACK, -5, 10.6, 0));
-
-  // rear wing: tall, wide white plane with red endplates on black posts
-  car.add(box(5, 0.8, 15, WING, -17, 9.6, 0));
-  car.add(box(5.4, 5.8, 0.8, RED, -17, 5.2, -7.6));
-  car.add(box(5.4, 5.8, 0.8, RED, -17, 5.2, 7.6));
-  car.add(box(0.8, 5.4, 0.8, BLACK, -15, 4.4, -2.2));
-  car.add(box(0.8, 5.4, 0.8, BLACK, -15, 4.4, 2.2));
-
-  // four slick tires pushed well outboard, light hubs on the outer faces, grey suspension arms
-  for (const z of [-1, 1]) {
-    car.add(wheel(3.3, 3.4, 13, 3.3, z * 8.3));
-    car.add(wheel(3.9, 4.6, -10, 3.9, z * 8.6));
-    for (const [x, y, zz, r, th] of [
-      [13, 3.3, 8.3 + 1.8, 1.5, 0.4],
-      [-10, 3.9, 8.6 + 2.4, 1.8, 0.4],
-    ] as const) {
-      const hub = cyl(r, r, th, HUB, x, y - th / 2, z * zz, 10);
-      hub.rotation.x = Math.PI / 2;
-      hub.position.y = y;
-      car.add(hub);
-    }
-    car.add(box(1, 0.6, 4.4, "#8b909a", 13, 3.2, z * 5.6));
-    car.add(box(1, 0.6, 4.6, "#8b909a", -10, 3.8, z * 5.8));
-  }
-
-  car.position.x = -3; // center the whole model on its footprint
-  const g = new Group();
-  g.add(car);
-
   return g;
 }
 
