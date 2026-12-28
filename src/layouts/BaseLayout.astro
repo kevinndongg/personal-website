@@ -55,12 +55,25 @@ const address = (path: string) => new URL(path, Astro.site).href;
     <meta property="og:image:height" content={String(height)} />
     <meta property="og:image:alt" content={preview.alt} />
     <meta name="twitter:card" content="summary_large_image" />
+    {/* A page that is loaded again further down (a refresh, or a tab that is opened again) goes back to where it was. The router does that, but
+        only once its code has loaded, and until then the top of the page would show. So nothing shows until the page is all there, and it is
+        put in its place then, at the end of the body. (Not on the way from page to page: the document is loaded by then.) */}
+    <style is:inline>html[data-returning] body { opacity: 0; }</style>
+    <script is:inline>
+      if (document.readyState === "loading" && history.state?.scrollY > 0) document.documentElement.dataset.returning = "";
+    </script>
     <ClientRouter />
   </head>
   <body>
     {!hideNav && <SectionNav />}
     <slot />
     {!hideNav && <SiteFooter />}
+    <script is:inline>
+      if ("returning" in document.documentElement.dataset) {
+        scrollTo({ left: history.state.scrollX, top: history.state.scrollY, behavior: "instant" });
+        delete document.documentElement.dataset.returning;
+      }
+    </script>
   </body>
 </html>
 
