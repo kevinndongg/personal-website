@@ -11,7 +11,7 @@ order: 1
 cover: "./covers/cmu-racing.jpg"
 lap: true
 headline: "Localizing an autonomous racecar."
-hook: "I lead the localization subteam for Carnegie Mellon's student-built racecar. We write the software that tells the car where it is on the track."
+hook: "I lead the localization subteam for Carnegie Mellon's student-built racecar. We build the real-time software that tells the car where it is on the track."
 stat:
   value: "2nd place"
   label: "driverless team at FSAE Michigan 2026"
@@ -46,7 +46,7 @@ compare:
     section: "Finding a flipped sign"
 ---
 
-I lead the localization subteam for CMU's autonomous FSAE car, and we're currently building an online factor-graph SLAM pipeline. I've onboarded 10+ new members and plan our projects.
+We're currently building an online factor-graph SLAM pipeline, which maps the track and locates the car on it at the same time. I plan the subteam's projects and have onboarded 10+ new members.
 
 ## My first season
 
