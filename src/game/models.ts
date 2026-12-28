@@ -582,44 +582,54 @@ export function pitWallModel(w: number, d: number): Group {
   return g;
 }
 
-/** The team's cart for testing sensors off the car: a LiDAR and a camera on a mast at the front (+x), a laptop and a battery on the deck. */
+/** The team's cart for testing sensors off the car: a beige plastic utility cart, front to +x. The LiDAR, the camera and the computer
+ *  ride on the top shelf, the power box and a toolbox on the bottom one. */
 export function sensorCartModel(): Group {
   const g = new Group();
-  const DECK = 5.4; // the deck's top
-  for (const x of [-7, 7]) {
-    g.add(box(1, 1, 9, STEEL, x, 1.5, 0)); // axle
-    for (const z of [-1, 1]) {
-      g.add(wheel(2, 1.6, x, 2, z * 5.2));
-      g.add(box(1.2, 2.9, 1.2, STEEL, x, 1.5, z * 3.6)); // from the axle up to the deck
-    }
+  const BEIGE = "#ddd3bd";
+  const TRAY = "#b9ae96"; // the shelves' floors, a shade darker so their rims show
+  const GREEN = "#49e08a"; // status lights
+  const LOW = 3; // the top of each shelf's floor
+  const HIGH = 9.6;
+
+  for (const z of [-1, 1]) {
+    g.add(wheel(1.9, 1.2, -4.8, 1.9, z * 3.6)); // bigger wheels at the handle end
+    g.add(wheel(1.4, 1.2, 4.8, 1.4, z * 3.6));
+    g.add(box(1, 1, 0.8, DKGREY, 4.8, 1.4, z * 2.7)); // caster forks
+    g.add(box(1, 0.6, 0.8, DKGREY, -4.8, 1.7, z * 2.7));
   }
-  g.add(rbox(20, 1, 11, "#d02a2c", 0, DECK - 1, 0, 0.4));
 
-  // push handle at the back
-  for (const z of [-4.4, 4.4]) g.add(box(0.9, 8, 0.9, STEEL, -9.2, DECK, z));
-  g.add(box(1.3, 1.3, 10.4, NEAR_BLACK, -9.2, DECK + 7.6, 0));
+  for (const y of [LOW, HIGH]) {
+    g.add(box(12.4, 1, 8.4, TRAY, 0, y - 1, 0));
+    for (const z of [-1, 1]) g.add(rbox(13, 1.9, 0.7, BEIGE, 0, y - 1.1, z * 4.15, 0.3)); // rim
+    for (const x of [-1, 1]) g.add(rbox(0.7, 1.9, 7.6, BEIGE, x * 6.15, y - 1.1, 0, 0.3));
+  }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(rbox(1.5, HIGH - LOW, 1.5, BEIGE, x * 5.75, LOW - 0.5, z * 3.75, 0.4)); // corner posts
+  g.add(box(0.8, HIGH - LOW - 1, 6.2, BEIGE, -6, LOW, 0)); // closed panel at the handle end
 
-  // mast, standing on a foot: the camera part way up, looking ahead, and the LiDAR on a plate on top
-  const MAST = 7.6;
-  g.add(box(3, 0.6, 4, DKGREY, MAST, DECK, 0));
-  g.add(box(1.2, 9, 1.2, STEEL, MAST, DECK, 0));
-  g.add(box(1.8, 1.8, 4.4, NEAR_BLACK, MAST + 1.2, DECK + 4.6, 0));
-  for (const z of [-1.3, 1.3]) g.add(box(0.3, 1, 1, "#d8dbe2", MAST + 2.2, DECK + 5, z)); // its two lenses
-  g.add(box(4.4, 0.6, 4.4, DKGREY, MAST, DECK + 9, 0));
-  g.add(cyl(2, 2, 0.9, "#b8bcc4", MAST, DECK + 9.6, 0, 12));
-  g.add(cyl(1.9, 1.9, 1.3, NEAR_BLACK, MAST, DECK + 10.5, 0, 12)); // the window it looks out of
-  g.add(cyl(2, 2, 0.7, "#b8bcc4", MAST, DECK + 11.8, 0, 12));
+  // push handle, standing up from the back of the top shelf
+  for (const z of [-3.6, 3.6]) g.add(rbox(1.2, 2.6, 1.1, BEIGE, -6.4, HIGH, z, 0.3));
+  g.add(rbox(1.5, 1.2, 8.4, BEIGE, -6.6, HIGH + 2.2, 0, 0.5));
 
-  const laptop = laptopModel();
-  laptop.position.set(1.4, DECK, 0.6);
-  g.add(laptop);
-  const battery = batteryModel();
-  battery.scale.setScalar(0.75);
-  battery.rotation.y = Math.PI / 2;
-  battery.position.set(-5.4, DECK, 0);
-  g.add(battery);
-  g.add(box(10, 0.4, 0.5, NEAR_BLACK, 1.4, DECK, -4)); // cable along the deck, from the battery...
-  for (const [x, z, d] of [[-3.8, -3.4, 1.7], [6.4, -2.9, 2.7]]) g.add(box(0.5, 0.4, d, NEAR_BLACK, x, DECK, z)); // ...to the mast
+  // top shelf: the computer, the LiDAR on a short stand, and the camera looking ahead over the front rim
+  g.add(box(4.4, 1.8, 5.2, NEAR_BLACK, -2.8, HIGH, 0));
+  for (const z of [-1.6, -0.6, 0.4]) g.add(box(3.4, 0.3, 0.5, DKGREY, -2.8, HIGH + 1.8, z)); // cooling fins
+  g.add(box(0.8, 0.3, 0.8, GREEN, -1.4, HIGH + 1.8, 1.8));
+  g.add(box(2.8, 0.5, 2.8, DKGREY, 1.8, HIGH, 0));
+  g.add(cyl(0.6, 0.6, 2, STEEL, 1.8, HIGH + 0.5, 0, 8));
+  g.add(cyl(1.9, 1.9, 0.9, "#b8bcc4", 1.8, HIGH + 2.5, 0, 12));
+  g.add(cyl(1.8, 1.8, 1.2, NEAR_BLACK, 1.8, HIGH + 3.4, 0, 12)); // the window it looks out of
+  g.add(cyl(1.9, 1.9, 0.7, "#b8bcc4", 1.8, HIGH + 4.6, 0, 12));
+  g.add(box(0.8, 1.4, 1, DKGREY, 4.7, HIGH, 0));
+  g.add(box(1.4, 1.4, 4, NEAR_BLACK, 4.7, HIGH + 1.4, 0));
+  for (const z of [-1.2, 1.2]) g.add(box(0.3, 0.8, 0.8, "#d8dbe2", 5.45, HIGH + 1.7, z)); // its two lenses
+  g.add(box(1.2, 0.3, 0.4, NEAR_BLACK, 0, HIGH, 0.6)); // cable from the computer to the stand
+
+  // bottom shelf: the power box with its light, and a toolbox, toward the open side
+  g.add(rbox(5, 3.6, 5, NEAR_BLACK, 2, LOW, 0.8, 0.5));
+  g.add(box(2.6, 0.5, 0.2, GREEN, 2, LOW + 2.2, 3.35));
+  g.add(rbox(3.6, 2.4, 4.4, "#d02a2c", -3, LOW, 0.8, 0.4));
+  g.add(box(1.8, 0.6, 0.6, NEAR_BLACK, -3, LOW + 2.4, 0.8)); // its handle
   return g;
 }
 
