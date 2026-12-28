@@ -91,7 +91,7 @@ For pickups, I built our camera pipeline, using OpenCV and a homography to find 
 
 ### Arm
 
-To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths. The arm also helped our robot climb. The magnet on the end effector grabbed a hook and raised it onto a bar.
+To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths. The arm also helped our robot climb, using a magnet on its end effector to pick up a hook and place it on a bar.
 
 ### Autonomy
 
