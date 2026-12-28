@@ -194,13 +194,14 @@ export function garageModel(w: number, d: number): Group {
   dressing(1.6, 0, PLINTH, true); // (the plinth stops at the door)
   dressing(2.2, H - 4.4, TEAM_RED, false); // (the band runs on across the lintel, above the door)
 
-  // the side door: light jambs, and a leaf on a hinge at the east jamb that swings out when the crew come through
+  // the side door: light jambs, and a leaf on a hinge at the west jamb that swings out when the crew come through
+  // (they turn east on their way to the grill, so it opens away from them)
   for (const x of [dl + 0.5, dr - 0.5]) g.add(rbox(1, GARAGE_DOOR.h, t + 0.6, "#b8bcc4", x, 0, hz - t / 2, 0.3));
   const hinge = new Group();
-  hinge.position.set(dr - 1, 0, hz - t / 2);
+  hinge.position.set(dl + 1, 0, hz - t / 2);
   const leafW = GARAGE_DOOR.w - 2;
-  hinge.add(rbox(leafW, GARAGE_DOOR.h - 0.6, 0.8, "#aeb4bf", -leafW / 2, 0, 0, 0.3));
-  hinge.add(rbox(0.8, 1.6, 1.4, PLINTH, -leafW + 1, 8, 0, 0.3)); // handle
+  hinge.add(rbox(leafW, GARAGE_DOOR.h - 0.6, 0.8, "#aeb4bf", leafW / 2, 0, 0, 0.3));
+  hinge.add(rbox(0.8, 1.6, 1.4, PLINTH, leafW - 1, 8, 0, 0.3)); // handle
   g.add(hinge);
   let doorOpen = 0;
   let lastT = -1;
@@ -209,7 +210,7 @@ export function garageModel(w: number, d: number): Group {
     const dt = lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     doorOpen += (crewDoor.open - doorOpen) * (1 - Math.exp(-dt * 8));
-    hinge.rotation.y = 1.7 * doorOpen; // (about +z: the free edge swings outward)
+    hinge.rotation.y = -1.7 * doorOpen; // (about +z: the free edge swings outward)
   };
   markMoving(g, hinge);
 
@@ -497,7 +498,7 @@ export function walkerModel(): Group {
   eyes(figure, 1.6, 10.8);
 
   const burger = new Group(); // in his right hand
-  burger.position.set(3.9, 7.2, 2.7);
+  burger.position.set(3.9, 7.2, 1.9); // (in close enough to clear the door jamb)
   burger.add(box(3, 0.8, 3, "#e0b060", 0, 0, 0));
   burger.add(box(3.2, 0.7, 3.2, "#5a3418", 0, 0.8, 0));
   burger.add(box(3.4, 0.3, 3.4, "#5fae4a", 0, 1.5, 0));
@@ -767,9 +768,9 @@ export function grillModel(): Group {
 
   // the patty under the spatula: hops and flips in time with the cook, once every 3 seconds
   const flip = new Group();
-  flip.position.set(-1, 9.7, 0);
-  flip.add(box(3.8, 1.1, 3.8, "#8a5530", 0, -0.55, 0)); // browned side
-  flip.add(box(3.8, 0.5, 3.8, "#3e2412", 0, -0.85, 0)); // other side, darker
+  flip.position.set(-1, 11, 0); // lying on the cook's spatula, which lies on the grate
+  flip.add(box(3.8, 0.7, 3.8, "#8a5530", 0, 0, 0)); // browned side
+  flip.add(box(3.8, 0.7, 3.8, "#3e2412", 0, -0.7, 0)); // other side, darker
   g.add(flip);
 
   // smoke rising from the patty: slow, small and well above the grate so it reads as smoke, not food
@@ -792,8 +793,8 @@ export function grillModel(): Group {
     // once every 3 seconds the patty hops (an arc) and turns over, then lands on its other side
     const p = t % 3;
     const cycle = Math.floor(t / 3);
-    const u = Math.min(1, Math.max(0, (p - 2.2) / 0.6));
-    flip.position.y = 9.6 + Math.sin(Math.PI * u) * 6;
+    const u = Math.min(1, Math.max(0, (p - 2.1) / 0.7)); // (in step with the cook's arm)
+    flip.position.y = 11 + Math.sin(Math.PI * u) * 6;
     flip.rotation.x = (cycle % 2) * Math.PI + Math.PI * u;
   };
   markMoving(g, flip, ...puffs);
@@ -803,24 +804,24 @@ export function grillModel(): Group {
 /** Cook in a white apron and chef hat; faces +x (toward the grill) and flips the patty in front of them. */
 export function cookModel(): Group {
   const g = new Group();
-  g.add(box(1.5, 4.5, 1.5, TROUSERS, -1.1, 0, 0));
-  g.add(box(1.5, 4.5, 1.5, TROUSERS, 1.1, 0, 0)); // legs
-  g.add(box(4.4, 5, 2.8, "#d8322c", 0, 4.5, 0)); // shirt
-  g.add(box(0.5, 4.6, 2.4, "#f4f4f4", 2.3, 4.2, 0)); // apron
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 0, 0, -1.1));
+  g.add(box(1.5, 4.5, 1.5, TROUSERS, 0, 0, 1.1)); // legs
+  g.add(box(2.8, 5, 4.4, "#d8322c", 0, 4.5, 0)); // shirt
+  g.add(box(0.5, 4.6, 3.4, "#f4f4f4", 1.5, 4.2, 0)); // apron
   g.add(box(3.2, 3, 3.2, SKINS[0], 0, 9.5, 0)); // head
   eyes(g, 1.6, 10.8);
   g.add(box(3.8, 1.2, 3.8, "#f4f4f4", 0, 12.4, 0)); // hat band
   g.add(box(3.4, 2.8, 3.4, "#f4f4f4", 0, 13.6, 0)); // hat top
   g.add(box(1, 4, 1.2, "#d8322c", 0, 4.8, -2.7)); // idle arm
   const arm = new Group();
-  arm.position.set(2.2, 8.4, 0); // shoulder, reaching straight ahead
+  arm.position.set(0.6, 8.4, 2.7); // right shoulder, reaching straight ahead
   arm.add(box(4.6, 1.1, 1.3, "#d8322c", 2.3, -0.55, 0)); // forearm
   arm.add(box(3, 0.4, 2.2, "#b8bcc4", 6.1, -0.2, 0)); // spatula
   g.add(arm);
   g.userData.animate = ({ t }: AnimCtx) => {
     const p = t % 3;
     const u = Math.min(1, Math.max(0, (p - 2.1) / 0.7));
-    arm.rotation.z = -0.12 + Math.sin(Math.PI * u) * 0.62; // spatula goes under the patty, lifts, drops
+    arm.rotation.z = -0.0875 + Math.sin(Math.PI * u) * 0.45; // the spatula lies on the grate under the patty, tosses it, drops back
   };
   markMoving(g, arm);
   return g;

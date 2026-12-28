@@ -158,7 +158,7 @@ export type ZoneVariant = "garage" | "construction" | "ftc" | "dtc" | "uav" | "t
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
 /** The side door in the garage's south wall (the one facing the tent): its centre (x from the garage centre), width and height. */
-export const GARAGE_DOOR = { x: -52, w: 9, h: 19 };
+export const GARAGE_DOOR = { x: -52, w: 14, h: 19 };
 
 /** Area size (px, tile multiples) for a variant. */
 export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
@@ -214,7 +214,7 @@ function racingScene(ox: number, oy: number): Scene {
     { sprite: "trailer", ...at(39, 246), solid: rect(58, 28) }, // box truck, no trailer
     { sprite: "tent", ...at(58, 176), solid: rect(28, 28) },
     { sprite: "grill", ...at(26, 176), solid: rect(22, 12) }, // left of the tent
-    { sprite: "cook", ...at(14, 176), angle: 0, solid: circle(3.5) },
+    { sprite: "cook", ...at(14.7, 166), angle: 0, solid: circle(3.5) }, // where his spatula comes under the patty
     { sprite: "sit-r", ...at(42, 190), angle: 0.5, solid: circle(3.5) },
     { sprite: "sit-w", ...at(56, 193), angle: 0.9, solid: circle(3.5) },
     { sprite: "sit-b", ...at(70, 190), angle: 0.3, solid: circle(3.5) },
