@@ -53,13 +53,12 @@ const VISUAL_SCALE: Record<string, number> = {
   laptop: 1.6,
   tirestack: 1.4,
   formula: 0.83, // about half the track width, so it sits comfortably inside the bay and the lane
-  lidar: 2.0,
-  estop: 2.3,
   extinguisher: 2.8,
   grill: 1.2,
   cook: 1.5,
   sit: 1.5,
-  cart: 2.0,
+  sensorcart: 1.25, // its top shelf at the chest of whoever works on it
+  technician: 1.5,
 };
 
 export interface Tile {

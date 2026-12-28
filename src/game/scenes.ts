@@ -158,7 +158,7 @@ export type ZoneVariant = "garage" | "construction" | "ftc" | "dtc" | "uav" | "t
 export const GARAGE_W = 150; // roofed workshop + a 66 px open bay big enough for the formula car
 export const GARAGE_H = 56;
 /** The side door in the garage's south wall (the one facing the tent): its centre (x from the garage centre), width and height. */
-export const GARAGE_DOOR = { x: -52, w: 9, h: 19 };
+export const GARAGE_DOOR = { x: -52, w: 14, h: 19 };
 
 /** Area size (px, tile multiples) for a variant. */
 export function sceneSize(variant: ZoneVariant): { w: number; h: number } {
@@ -198,8 +198,8 @@ function racingScene(ox: number, oy: number): Scene {
     // just outside the mouth: batteries plugged in, crew, a tire stack against the garage's south wall
     { sprite: "battery", ...along(M, 6, -34), angle: ANGLE, solid: rect(8, 5) },
     { sprite: "battery", ...along(M, 18, -34), angle: ANGLE, solid: rect(8, 5) },
-    { sprite: "tirestack", ...along(C, -10, 36), solid: circle(4.5) },
-    { sprite: "extinguisher", ...along(C, 0, 29.4), elevation: 3 }, // mounted on the wall, on the bay side of the tire stack
+    { sprite: "tirestack", ...along(C, -10, 39.2), solid: circle(4.5) }, // just clear of the wall (drawn 1.4x, and 4.5 px north of here)
+    { sprite: "extinguisher", ...along(C, 0, 33), angle: ANGLE, elevation: 3 }, // its bracket flat on the wall, on the bay side of the tire stack
     { sprite: "typist", ...along(M, 14, 42), solid: circle(3) }, // at the laptop; watches the car when it drives
     { sprite: "person-w", ...along(M, 10, -50), solid: circle(3) },
     { sprite: "person-b", ...along(M, -8, -46), solid: circle(3) },
@@ -210,13 +210,12 @@ function racingScene(ox: number, oy: number): Scene {
 
   // team dressing around the garage (all positions area-relative, bottom-center anchors)
   props.push(
-    { sprite: "lidar", ...at(204, 44), solid: circle(5) },
-    { sprite: "estop", ...at(184, 48), solid: rect(10, 8) },
-    { sprite: "cart", ...at(160, 44), solid: rect(18, 12) },
+    { sprite: "sensorcart", ...at(192, 44), angle: 0.35, solid: rect(18, 12) }, // parked in the corner behind the crew
+    { sprite: "technician", ...at(191.4, 35.4), angle: 0.35 + Math.PI / 2, solid: circle(3) }, // on its far side, at the computer
     { sprite: "trailer", ...at(39, 246), solid: rect(58, 28) }, // box truck, no trailer
     { sprite: "tent", ...at(58, 176), solid: rect(28, 28) },
     { sprite: "grill", ...at(26, 176), solid: rect(22, 12) }, // left of the tent
-    { sprite: "cook", ...at(14, 176), angle: 0, solid: circle(3.5) },
+    { sprite: "cook", ...at(14.7, 166), angle: 0, solid: circle(3.5) }, // where his spatula comes under the patty
     { sprite: "sit-r", ...at(42, 190), angle: 0.5, solid: circle(3.5) },
     { sprite: "sit-w", ...at(56, 193), angle: 0.9, solid: circle(3.5) },
     { sprite: "sit-b", ...at(70, 190), angle: 0.3, solid: circle(3.5) },

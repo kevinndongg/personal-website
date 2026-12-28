@@ -21,7 +21,7 @@ const OPENING = 0.6; // the door gets this long to open before he goes out
 const PAUSE = 2.6; // at the grill
 const PICK = 1.2; // seconds into the pause when the burger is in his hand
 const TURN = 0.5; // turning round at the grill
-const DOOR_NEAR = 18; // px along the route within which the door stands open
+const DOOR_NEAR = 30; // px along the route within which the door stands open
 const DOOR_IN = 4; // px from the start, on the way back, at which he is through it
 
 const between = ([a, b]: number[]) => a + Math.random() * (b - a);
