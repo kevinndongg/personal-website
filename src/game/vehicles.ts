@@ -24,7 +24,7 @@ export const DRONE = { scale: 3.2, height: 34, yaw: 0.5 };
 
 /** What a click goes by: the middle of each vehicle above its spot, and its half width and height. */
 export const LINKS: Record<VehicleId, { up: number; hw: number; hh: number }> = {
-  car: { up: 14, hw: 66, hh: 36 },
+  car: { up: 17, hw: 66, hh: 39 },
   drone: { up: DRONE.height + 10, hw: 34, hh: 25 },
   robots: { up: 14, hw: 55, hh: 43 },
 };
