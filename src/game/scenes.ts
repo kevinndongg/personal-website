@@ -199,7 +199,7 @@ function racingScene(ox: number, oy: number): Scene {
     { sprite: "battery", ...along(M, 6, -34), angle: ANGLE, solid: rect(8, 5) },
     { sprite: "battery", ...along(M, 18, -34), angle: ANGLE, solid: rect(8, 5) },
     { sprite: "tirestack", ...along(C, -10, 39.2), solid: circle(4.5) }, // just clear of the wall (drawn 1.4x, and 4.5 px north of here)
-    { sprite: "extinguisher", ...along(C, 0, 29.4), elevation: 3 }, // mounted on the wall, on the bay side of the tire stack
+    { sprite: "extinguisher", ...along(C, 0, 33), angle: ANGLE, elevation: 3 }, // its bracket flat on the wall, on the bay side of the tire stack
     { sprite: "typist", ...along(M, 14, 42), solid: circle(3) }, // at the laptop; watches the car when it drives
     { sprite: "person-w", ...along(M, 10, -50), solid: circle(3) },
     { sprite: "person-b", ...along(M, -8, -46), solid: circle(3) },
