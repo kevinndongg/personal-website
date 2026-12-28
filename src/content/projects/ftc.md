@@ -81,7 +81,7 @@ media:
     caption: "A full practice match"
 ---
 
-I captained the team and wrote our robot's full software stack. We ranked as high as 7th of 7,000+ teams worldwide, and were a playoff captain at the World Championship.
+I captained the team and wrote our robot's full software stack. We ranked as high as 7th of 7,000+ teams worldwide, and captained a playoff alliance at the World Championship.
 
 ## 2024–25
 
@@ -91,7 +91,7 @@ For pickups, I built our camera pipeline, using OpenCV and a homography to find 
 
 ### Arm
 
-To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths. This also helped our robot climb, where a magnet on the end effector attached to a hook, and raised it onto a bar. 
+To reach them, I derived forward and inverse kinematics for our 4-DOF telescoping arm and moved it along Hermite spline paths. The arm also helped our robot climb. The magnet on the end effector grabbed a hook and raised it onto a bar.
 
 ### Autonomy
 

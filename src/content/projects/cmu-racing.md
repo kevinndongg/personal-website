@@ -60,4 +60,4 @@ The cause was an inverted IMU offset vector. Fixing that gave both of these drop
 
 ## What I'm working on now
 
-I've developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of our online factor-graph SLAM pipeline (iSAM2).
+I developed Joint Compatibility Branch and Bound (JCBB) data association, which cut localization RMSE by 15% over Iterative Closest Point (ICP) association. I'm now leading development of the SLAM pipeline, which uses iSAM2.
