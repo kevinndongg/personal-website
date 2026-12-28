@@ -133,9 +133,9 @@ export function formulaModel(): Group {
   for (const s of [-1, 1]) car.add(rod([-5.4, 5, s * 2.5], [-5.4, 12, s * 1.3], 0.5, BLACK));
   car.add(rod([-5.4, 12, -1.7], [-5.4, 12, 1.7], 0.5, BLACK));
 
-  // front wing
-  car.add(box(4.6, 0.6, 18.6, GREY, 23, 0.7, 0));
-  for (const s of [-1, 1]) car.add(box(5.4, 2.4, 0.8, RED, 22.6, 0.6, s * 9.3));
+  // front wing: from just ahead of the tires to just past the tip of the nose, which it lies under
+  car.add(box(6.4, 0.6, 18.6, GREY, 20.2, 0.7, 0));
+  for (const s of [-1, 1]) car.add(box(6.6, 2.4, 0.8, RED, 20.2, 0.6, s * 9.3));
 
   for (const s of [-1, 1]) {
     car.add(box(14.4, 0.7, 4.8, GREY, 1.9, 0.8, s * 5.7)); // floor between the wheels, and its red edge
