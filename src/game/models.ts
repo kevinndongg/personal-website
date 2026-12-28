@@ -651,8 +651,8 @@ export function technicianModel(): Group {
   const head = new Group(); // pivots at the neck
   head.position.set(0, 9.5, 0);
   head.add(box(3.2, 3, 3.2, SKINS[2], 0, 0, 0));
-  head.add(box(3.6, 1.2, 3.6, CLOTHES.dark, 0, 2.5, 0)); // cap
-  head.add(box(1.6, 0.4, 3.2, CLOTHES.dark, 2.4, 2.5, 0)); // its brim
+  head.add(box(3.6, 1.2, 3.6, CLOTHES.white, 0, 2.5, 0)); // cap
+  head.add(box(1.6, 0.4, 3.2, CLOTHES.white, 2.4, 2.5, 0)); // its brim
   eyes(head, 1.6, 1.3);
   g.add(head);
 
