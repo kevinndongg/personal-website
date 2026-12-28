@@ -57,7 +57,8 @@ const VISUAL_SCALE: Record<string, number> = {
   grill: 1.2,
   cook: 1.5,
   sit: 1.5,
-  sensorcart: 1.7,
+  sensorcart: 1.25, // its top shelf at the chest of whoever works on it
+  technician: 1.5,
 };
 
 export interface Tile {

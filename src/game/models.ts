@@ -608,8 +608,8 @@ export function sensorCartModel(): Group {
   g.add(box(0.8, HIGH - LOW - 1, 6.2, BEIGE, -6, LOW, 0)); // closed panel at the handle end
 
   // push handle, standing up from the back of the top shelf
-  for (const z of [-3.6, 3.6]) g.add(rbox(1.2, 2.6, 1.1, BEIGE, -6.4, HIGH, z, 0.3));
-  g.add(rbox(1.5, 1.2, 8.4, BEIGE, -6.6, HIGH + 2.2, 0, 0.5));
+  for (const z of [-3.6, 3.6]) g.add(rbox(1.2, 1.8, 1.1, BEIGE, -6.4, HIGH, z, 0.3));
+  g.add(rbox(1.5, 1.2, 8.4, BEIGE, -6.6, HIGH + 1.3, 0, 0.5));
 
   // top shelf: the computer, the LiDAR on a short stand, and the camera looking ahead over the front rim
   g.add(box(4.4, 1.8, 5.2, NEAR_BLACK, -2.8, HIGH, 0));
@@ -630,6 +630,42 @@ export function sensorCartModel(): Group {
   g.add(box(2.6, 0.5, 0.2, GREEN, 2, LOW + 2.2, 3.35));
   g.add(rbox(3.6, 2.4, 4.4, "#d02a2c", -3, LOW, 0.8, 0.4));
   g.add(box(1.8, 0.6, 0.6, NEAR_BLACK, -3, LOW + 2.4, 0.8)); // its handle
+  return g;
+}
+
+/** The crew member at the sensor cart, facing +x: both hands on the computer on its top shelf, looking up at the LiDAR now and then. */
+export function technicianModel(): Group {
+  const SHIRT = CLOTHES.red;
+  const g = new Group();
+  for (const z of [-1.1, 1.1]) g.add(box(1.5, 4.5, 1.5, TROUSERS, 0, 0, z));
+  g.add(box(2.6, 5, 4.4, SHIRT, 0, 4.5, 0));
+  const arms = [-1, 1].map((side) => {
+    const arm = new Group(); // pivots at the shoulder; rotation.z swings it forward (+x) and up
+    arm.position.set(0, 9.4, side * 2.7);
+    arm.rotation.y = side * 0.36; // (both hands in over the computer)
+    arm.add(box(1, 3.2, 1, SHIRT, 0, -3.2, 0));
+    arm.add(box(1, 0.9, 1, SKINS[2], 0, -4.1, 0)); // hand
+    g.add(arm);
+    return arm;
+  });
+  const head = new Group(); // pivots at the neck
+  head.position.set(0, 9.5, 0);
+  head.add(box(3.2, 3, 3.2, SKINS[2], 0, 0, 0));
+  head.add(box(3.6, 1.2, 3.6, CLOTHES.dark, 0, 2.5, 0)); // cap
+  head.add(box(1.6, 0.4, 3.2, CLOTHES.dark, 2.4, 2.5, 0)); // its brim
+  eyes(head, 1.6, 1.3);
+  g.add(head);
+
+  const REACH = 1.78; // the hands just over the computer
+  g.userData.animate = ({ t }: AnimCtx) => {
+    const p = t % 9; // works, then checks the LiDAR (to the left) for a couple of seconds
+    const look = Math.min(1, Math.max(0, (p - 6) / 0.4)) * Math.min(1, Math.max(0, (8.4 - p) / 0.4));
+    arms.forEach((arm, i) => (arm.rotation.z = REACH + (1 - look) * 0.12 * Math.max(0, Math.sin(t * 5 + i * Math.PI))));
+    head.rotation.y = 0.65 * look;
+    head.rotation.z = -0.15 * (1 - look);
+  };
+  g.userData.animate({ t: 0, pixel: 1 });
+  markMoving(g, head, ...arms);
   return g;
 }
 
@@ -850,6 +886,8 @@ export function createModel(id: string, footprint: Footprint | undefined): Group
       return pitWallModel(w, d);
     case "sensorcart":
       return sensorCartModel();
+    case "technician":
+      return technicianModel();
     case "trailer":
       return trailerModel(w, d);
     case "tent":

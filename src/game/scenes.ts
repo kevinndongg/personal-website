@@ -210,7 +210,8 @@ function racingScene(ox: number, oy: number): Scene {
 
   // team dressing around the garage (all positions area-relative, bottom-center anchors)
   props.push(
-    { sprite: "sensorcart", ...at(192, 40), angle: 0.35, solid: rect(26, 16) }, // parked in the corner behind the crew
+    { sprite: "sensorcart", ...at(192, 44), angle: 0.35, solid: rect(18, 12) }, // parked in the corner behind the crew
+    { sprite: "technician", ...at(191.4, 35.4), angle: 0.35 + Math.PI / 2, solid: circle(3) }, // on its far side, at the computer
     { sprite: "trailer", ...at(39, 246), solid: rect(58, 28) }, // box truck, no trailer
     { sprite: "tent", ...at(58, 176), solid: rect(28, 28) },
     { sprite: "grill", ...at(26, 176), solid: rect(22, 12) }, // left of the tent
